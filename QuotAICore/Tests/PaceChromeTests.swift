@@ -2,9 +2,9 @@ import XCTest
 @testable import QuotAICore
 
 final class PaceChromeTests: XCTestCase {
-    /// Corridor-only chrome: tint from kind; quiet / alerts-off → neutral; blink only significant.
+    /// Corridor tint and significant-pace blink.
     private func chrome(
-        kind: PaceAlertKind,
+        kind: PaceAlertKind?,
         alertsEnabled: Bool = true,
         blinkEnabled: Bool = true
     ) -> PaceChrome {
@@ -15,8 +15,14 @@ final class PaceChromeTests: XCTestCase {
         )
     }
 
-    func testQuietIsNeutralSolid() {
+    func testQuietIsGreenAndSolid() {
         let c = chrome(kind: .quiet)
+        XCTAssertEqual(c.tint, .ok)
+        XCTAssertFalse(c.blink)
+    }
+
+    func testMissingCorridorStatusIsNeutralAndSolid() {
+        let c = chrome(kind: nil)
         XCTAssertEqual(c.tint, .neutral)
         XCTAssertFalse(c.blink)
     }

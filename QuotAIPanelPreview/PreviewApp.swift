@@ -42,18 +42,34 @@ private struct PanelPreviewRoot: View {
     @ObservedObject var store: QuotaStore
     @State private var appearance: PreviewAppearance = .system
     @State private var codexBlock = "Normal"
+    @AppStorage("quotaView") private var quotaView: QuotaViewLayout = .list
+    @AppStorage("showPaceChart") private var showPaceChart = true
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
+            HStack(spacing: 10) {
+                Picker("Layout", selection: $quotaView) {
+                    Text("List").tag(QuotaViewLayout.list)
+                    Text("Cards").tag(QuotaViewLayout.cards)
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .frame(width: 120)
+
+                Toggle("Chart", isOn: $showPaceChart)
+                    .toggleStyle(.checkbox)
+                    .font(.system(size: 11))
+
                 Picker("Codex", selection: $codexBlock) {
                     Text("Normal").tag("Normal")
                     Text("Blocked").tag("Blocked")
                     Text("Exhausted").tag("Exhausted")
                 }
                 .onChange(of: codexBlock) { _, value in store.codex.setPanelPreviewBlock(value) }
-                .frame(width: 145)
-                Spacer()
+                .frame(width: 130)
+
+                Spacer(minLength: 4)
+
                 Picker("Appearance", selection: $appearance) {
                     ForEach(PreviewAppearance.allCases) { mode in
                         Text(mode.rawValue.capitalized).tag(mode)
@@ -61,10 +77,10 @@ private struct PanelPreviewRoot: View {
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
-                .frame(width: 180)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
+                .frame(width: 160)
             }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
             .background(.bar)
 
             MenuBarWindowPanel(

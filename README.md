@@ -4,7 +4,7 @@ macOS menu-bar app for Cursor, Grok Bot, and optional Codex subscription quotas.
 
 ## Install
 
-**[Download QuotAI-0.24.1.dmg](https://github.com/marotron/QuotAI/releases/download/v0.24.1/QuotAI-0.24.1.dmg)** · [latest release](https://github.com/marotron/QuotAI/releases/latest)
+**[Download QuotAI-0.25.0.dmg](https://github.com/marotron/QuotAI/releases/download/v0.25.0/QuotAI-0.25.0.dmg)** · [latest release](https://github.com/marotron/QuotAI/releases/latest)
 
 1. Open the disk image (install steps are on the window background).
 2. Drag **QuotAI** → **Applications**, then double-click **Open QuotAI** (or open it from Applications). It lives in the menu bar.
@@ -19,7 +19,7 @@ Menu bar rings show used % and time to reset. Nested Cursor blinks between Model
 
 ![QuotAI menu bar rings](docs/screenshots/menu-rings.gif)
 
-Settings → Display sets ring style, beside-meter labels, and ring center:
+Settings → Display sets menu-bar style and readings. This screenshot shows the earlier Display layout:
 
 ![QuotAI Settings — Display](docs/screenshots/settings-display.png)
 
@@ -27,22 +27,22 @@ Settings → Alerts draws the smart pace corridors:
 
 ![QuotAI Settings — Alerts](docs/screenshots/settings-alerts.png)
 
-Settings → Menu pins which rows stay on the menu, including Open Cursor Spending:
+Settings → Menu pins controls which actions appear in the dropdown:
 
 ![QuotAI Settings — Menu pins](docs/screenshots/settings-pins.png)
 
 ## Features
 
-- **Optional Codex quotas** use browser sign-in and a separate Keychain credential; no Codex installation or helper is required. Each reported quota window appears in the panel and can have its own menu-bar indicator. The direct quota endpoint is unofficial; availability can vary by account or provider changes.
-- **Experimental Codex 5h→7d ratio** (opt-in under Settings → Account → Codex) records closed ≈5-hour periods and lists them under chart Advanced → Codex 5h→7d; clicking a row can highlight that slice on the live ≈7d pace chart.
-- **Window panel** in the menu bar: meters (used ÷ elapsed = pace · corridor alert → reset), pace history chart, and actions (Refresh / Settings / About / Quit). Click the header version for the in-app changelog. Offline and refresh failures show one notice under the chart that names who failed; failed meters dim and their age badges use amber warning chrome.
-- **Pace history** plots Cursor, Grok and individual Codex windows, with per-meter filters, and shows two-decimal hover readings and translucent markers; zoomed lines track the underlying readings and hover values. End Icons and Labels stagger when tips sit close so series markers do not stack.
+- **Optional Codex quotas** use browser sign-in and a separate Keychain credential; no Codex installation or helper is required. Reported quota windows appear in the dropdown. Display → Codex controls their menu-bar visibility and can hide the 5-hour window while it is idle. The direct quota endpoint is unofficial; availability can vary by account or provider changes.
+- **Experimental Codex 5h→7d ratio** (opt-in under Settings → Account → Codex) estimates the weekly share of a full 5-hour window from saved weekly readings. Ratio details appear under the pace chart in **Advanced → Codex 5-hour windows**.
+- **Window panel** in the menu bar offers a meter **List**, provider **Cards**, and an independent pace chart switch. Cards show quota, segmented elapsed time, reset times and optional corridor markers. Codex Cards include a weekly 5-hour usage strip and a monthly billing view anchored by the plan auto-renewal date in Account settings. Refresh, Settings, About and Quit are available at the bottom of the panel. Click the header version for the in-app changelog. Offline and refresh failures show one notice under the chart that names who failed; failed meters dim and their age badges use amber warning chrome.
+- **Pace history** plots Cursor, Grok Bot and Codex, with per-meter filters and two-decimal hover readings. Open **Advanced** to browse Codex 5-hour windows and Cursor discrepancies. Use either count bubble to toggle its chart regions. Zoomed lines and hover values track the underlying readings. End Icons and Labels stagger when tips sit close so series markers do not stack.
 - **Optional Cursor discrepancy detection** compares local activity with quota changes and selectively checks detailed billing records for unmatched activity, excluding confirmed Free and custom-key requests. Billing lookups are bounded, cached, and run in the background.
-- **Rings** for used % and time to reset: one meter each, nested Cursor (Models + Other), or pace segments. Codex follows the same Display settings, and center icons are dimmed with provider-specific spacing. Optionally divide elapsed rings into hourly or daily segments in Settings → Display.
-- **Nested Cursor** blinks between Models and Other. A corridor alert blinks the quota ring that crossed the band; under paints blue and over paints orange ([pace chrome order](docs/pace-chrome.md)).
+- **Bars and Rings** are the menu-bar styles. Rings can nest the two Cursor meters or combine the Codex 5-hour and weekly windows into one segmented dial. The combined dial can use a full weekly ring while the 5-hour window is idle. Display also controls whether the quota and time rings highlight the amount left.
+- **Nested Cursor** blinks between Models and Other. A corridor alert blinks the quota ring that crossed the band; **By pace** uses green, blue, orange, red and grey for on pace, under pace, over pace, exhausted and unavailable readings ([pace chrome order](docs/pace-chrome.md)).
 - **Automatic refresh** supports optional quiet hours, a wake refresh switch, and configurable high-usage rules for Cursor, Grok Bot and each Codex window. Manual refresh and opening a stale panel remain available during quiet hours.
 - **Dynamic refresh** applies one shared schedule independently to Cursor, Grok Bot and enabled Codex from their reset times. The panel header provides per-provider refresh badges and a refresh-all control, with smooth refresh progress animations.
-- **Corridor alerts** use under/over/exhausted bands for blink / notification / email; quiet stays neutral ([pace chrome](docs/pace-chrome.md)).
+- **Corridor alerts** use under/over/exhausted bands for optional blink, notifications and email ([pace chrome](docs/pace-chrome.md)).
 - **Open Cursor Spending** opens [cursor.com/dashboard/spending](https://cursor.com/dashboard/spending) from the panel.
 - **Settings** separate Account from Refresh, with tabs for display, alerts, email, and menu pins. Refresh contains cadence, manual actions, and automatic refresh rules; Account contains Cursor authentication and activity diagnostics plus optional Codex sign-in. Settings → Menu pins also sets the dropdown layout: `Compact` (smaller text, pinned rows in two columns) or `Normal` (regular text, one column).
 - **About** shows version, short commit SHA, in-app changelog, and a link to GitHub release notes.

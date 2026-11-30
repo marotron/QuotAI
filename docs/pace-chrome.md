@@ -1,6 +1,6 @@
 # Pace chrome (ring / bar color + blink)
 
-How QuotAI picks **fill color** and **blink** for each quota meter when color mode is by level.
+How QuotAI picks **fill color** and **blink** for each quota meter when Color mode is set to By pace.
 
 **Code:** `PaceChromeResolver` in QuotAICore · tests: `PaceChromeTests`  
 **Settings:** Alerts (per-family Cursor | Grok Bot corridor dials + blink toggle)
@@ -21,14 +21,17 @@ How QuotAI picks **fill color** and **blink** for each quota meter when color mo
 
 ```mermaid
 flowchart TD
-  start["Meter sample: used % + elapsed %"] --> alerts{"Corridor alerts on?"}
+  start["Meter sample: used % + elapsed %"] --> fresh{"Reading available and update succeeded?"}
+  fresh -->|no| grey["Tint grey · no blink"]
+  fresh -->|yes| alerts{"Corridor alerts on?"}
   alerts -->|no| neutralOff["Tint neutral · no blink"]
   alerts -->|yes| band["Evaluate corridors → quiet / under / over / exhausted"]
-  band --> kind{"Kind"}
+  band --> kind{"Kind or unavailable status"}
   kind -->|under| blue["Tint under blue"]
   kind -->|over| orange["Tint over orange"]
   kind -->|exhausted| red["Tint exhausted red"]
-  kind -->|quiet| neutralQuiet["Tint neutral · no blink"]
+  kind -->|quiet| green["Tint green · no blink"]
+  kind -->|missing| unknown["Tint neutral · no blink"]
   blue --> blinkOn["Blink if Blink on significant pace is on"]
   orange --> blinkOn
   red --> blinkOn
@@ -36,9 +39,9 @@ flowchart TD
 
 **Short rule**
 
-1. Corridor alerts **off** → always **neutral** (no ratio fallback).
-2. Corridor **quiet** → **neutral**, solid.
-3. Corridor **under / over / exhausted** → that color; **blink** if the blink toggle is on.
+1. Unavailable readings and failed refreshes use grey (`#9C9CA3`) and keep any last-known amount. Cursor and Grok retain their own failure state until a successful refresh for that family. Codex uses its own refresh status.
+2. For available readings with corridor alerts on, quota fills use green (`#79D08E`) on pace, blue (`#69B2FD`) under pace, orange (`#FCBF5E`) over pace and red (`#FC8780`) when exhausted. Significant pace can blink.
+3. With corridor alerts off, an available reading uses neutral ink. A reading with timing unavailable also uses neutral ink unless it is exhausted.
 
 Panel meter pace text is always neutral `N%` (no under/over/on-pace words). Notify / email use the same corridor significance, with a cooldown — separate from live blink.
 
@@ -48,9 +51,10 @@ The menu pace history chart can **X-zoom** elapsed % (brush select, ×10 cap, se
 
 | # | Corridor alerts | Corridor kind | Chrome |
 |---|-------------|----------------|--------|
-| 1 | on | quiet | neutral solid |
+| 1 | on | quiet | green solid |
 | 2 | on | under | blue blink |
 | 3 | on | over | orange blink |
 | 4 | on | exhausted | red blink |
 | 5 | off | any | neutral solid |
 | 6 | on | under, blink off | blue solid |
+| 7 | either | failed or unavailable reading | grey solid |
