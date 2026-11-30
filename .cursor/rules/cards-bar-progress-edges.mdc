@@ -1,0 +1,17 @@
+---
+description: Keep Cards usage and elapsed progress edges uniform (straight).
+globs: QuotAI/**/*{Quota,Bar,Billing,Corridor}*.swift
+alwaysApply: false
+---
+
+# Cards bar progress edges
+
+Cards usage bars, elapsed segments, week-strip marks, and monthly billing fills share one progress geometry:
+
+- **Track shell** may use a rounded rectangle (usage 4 pt, elapsed segment 2 pt).
+- **Progress frontier** (the moving used / elapsed edge) is a **straight vertical cut** — never a pill or rounded end on the fill itself.
+- Do not `clipShape(RoundedRectangle…)` the fill layer alone; that reintroduces round used regions while elapsed stays square.
+- Corridor border ticks and **Current elapsed** markers stay 1 pt capsules via shared `CardsBarMarkChrome` (white outline at 50% opacity in light, dark outline in dark; ±extend peek). Elapsed marks use `Color.primary` (same as monthly billing Now). Same chrome on usage, elapsed, monthly timeline, calendar day tiles, and the 5-hour-in-weekly strip when Settings → **Current elapsed mark** is on.
+- Corridor ticks are a **used-%** axis; current elapsed is an **elapsed/time** axis. Do not expect the elapsed mark to sit on the under/over ticks.
+
+When changing any Cards bar, match the other bars’ progress look before shipping.

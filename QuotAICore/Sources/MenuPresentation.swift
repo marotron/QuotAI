@@ -71,29 +71,48 @@ public struct QuotaMeter: Equatable, Sendable {
     }
 }
 
+/// Dropdown quota presentation: existing meter matrix or provider cards.
+public enum QuotaViewLayout: String, CaseIterable, Hashable, Sendable {
+    case list
+    case cards
+}
+
 /// User setting: how the menu bar icon is colored.
 public enum IconColorMode: String, CaseIterable, Hashable, Sendable {
     case monochrome
     case byLevel
 }
 
-/// User setting: bars vs ring-dial menu bar glyph.
+/// Menu-bar quota presentation. Provider-specific ring options are separate preferences.
 public enum IconLook: String, CaseIterable, Hashable, Sendable {
-    /// Linear tracks (existing `BarIcon`).
     case bars
-    /// Proto A — one ring per meter + timeline.
-    case ringsPerQuota
-    /// Proto B — Cursor concentric + Grok + timeline; used % blinks Models ↔ Other.
-    case ringsPaired
-    /// Proto G — pace segments with pale under-slack (no timeline track).
-    case ringsPace
+    case rings
 
-    /// Elapsed % ↔ time to reset shares one beside slot on every ring style.
-    public var alternatesElapsedAndRemaining: Bool {
-        switch self {
-        case .ringsPerQuota, .ringsPaired, .ringsPace: return true
-        case .bars: return false
+    public static let storageKey = "iconLook"
+    public static let nestCursorRingsKey = "nestCursorRings"
+
+    /// Elapsed % and time to reset can share a beside slot when using rings.
+    public var alternatesElapsedAndRemaining: Bool { self == .rings }
+
+    public func usesCombinedCodexRing(whenEnabled enabled: Bool) -> Bool {
+        self == .rings && enabled
+    }
+
+    public static func migrateStoredPreference(in defaults: UserDefaults) {
+        let nested: Bool
+        switch defaults.string(forKey: storageKey) {
+        case "ringsPerQuota":
+            nested = false
+        case "ringsPaired", "ringsPace":
+            nested = true
+        default:
+            return
         }
+
+        if defaults.object(forKey: nestCursorRingsKey) == nil {
+            defaults.set(nested, forKey: nestCursorRingsKey)
+        }
+        defaults.set(Self.rings.rawValue, forKey: storageKey)
     }
 }
 

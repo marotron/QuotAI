@@ -10,6 +10,14 @@ final class QuotaStore: ObservableObject {
         case all
         case cursor
         case grok
+
+        fileprivate var paceFamilies: [PaceAlertFamily] {
+            switch self {
+            case .all: return [.cursor, .grok]
+            case .cursor: return [.cursor]
+            case .grok: return [.grok]
+            }
+        }
     }
 
     @Published var cursorModels = QuotaMeter(name: "Cursor Models")
@@ -19,6 +27,8 @@ final class QuotaStore: ObservableObject {
     @Published var authError: String?
     /// Last fetch failed. Shown in the menu; the rings stay up with the previous meters.
     @Published var refreshError: String?
+    /// Keep each family's last failed reading distinct across scoped refreshes and retries.
+    @Published private(set) var failedQuotaFamilies: Set<PaceAlertFamily> = []
     @Published var isRefreshing = false
     /// True for the full coordinated Refresh All operation, including Codex.
     @Published private(set) var isRefreshingAll = false
@@ -38,6 +48,7 @@ final class QuotaStore: ObservableObject {
 
     let paceHistoryStore: PaceHistorySampleStore
     let fiveHourWeeklyRatioStore: CodexFiveHourWeeklyRatioStore
+    let windowObservationStore: CodexWindowObservationStore
     private let fiveHourWeeklyRatioTracker = CodexFiveHourWeeklyRatioTracker()
     let codex: CodexQuotaStore
     private var codexChanges: AnyCancellable?
@@ -270,6 +281,7 @@ final class QuotaStore: ObservableObject {
         #endif
         paceHistoryStore = PaceHistorySampleStore()
         fiveHourWeeklyRatioStore = CodexFiveHourWeeklyRatioStore()
+        windowObservationStore = CodexWindowObservationStore()
         _ = try? fiveHourWeeklyRatioStore.purgePeakZeroArtifacts()
         fiveHourWeeklyRatioRecords = fiveHourWeeklyRatioStore.records
         cursorActivityStore = CursorActivityStore()
@@ -292,7 +304,9 @@ final class QuotaStore: ObservableObject {
         codex.onScheduleChange = { [weak self] in self?.restartPollingIfFireChanged() }
         codex.onHistoryReset = { [weak self] in
             guard let self else { return }
+            self.fiveHourWeeklyRatioTracker.abandonOpenPeriod()
             try self.paceHistoryStore.removeCodexHistory()
+            try self.windowObservationStore.removeAll()
             self.paceHistoryEpoch &+= 1
         }
         codex.onHistorySample = { [weak self] windows, accountID, stamp in
@@ -321,6 +335,10 @@ final class QuotaStore: ObservableObject {
             fiveHourWeeklyRatioStore = CodexFiveHourWeeklyRatioStore(
                 fileURL: previewHistoryFileURL.deletingLastPathComponent()
                     .appendingPathComponent("codex-5h-weekly-ratio.json")
+            )
+            windowObservationStore = CodexWindowObservationStore(
+                fileURL: previewHistoryFileURL.deletingLastPathComponent()
+                    .appendingPathComponent("codex-window-observations.json")
             )
             _ = try? fiveHourWeeklyRatioStore.purgePeakZeroArtifacts()
             fiveHourWeeklyRatioRecords = fiveHourWeeklyRatioStore.records
@@ -627,6 +645,9 @@ final class QuotaStore: ObservableObject {
         } catch {
             refreshError = Self.refreshFailureMessage(error)
         }
+        if authError != nil || refreshError != nil {
+            failedQuotaFamilies.formUnion(scope.paceFamilies)
+        }
     }
 
     private func codexNormalInterval(now: Date) -> TimeInterval {
@@ -769,6 +790,7 @@ final class QuotaStore: ObservableObject {
             // Do not await: Agent Host log scan must not stall meters / Keychain return.
             scheduleCursorDiscrepancyDetector(at: stamp, accessToken: result.credentials.accessToken)
         }
+        failedQuotaFamilies.subtract(scope.paceFamilies)
         authError = nil
         refreshError = nil
         didAttemptAuthFailureReimport = false
@@ -782,6 +804,9 @@ final class QuotaStore: ObservableObject {
     }
 
     private func recordCodexHistory(_ windows: [CodexQuotaWindow], accountID: String?, at stamp: Date) {
+        let weekly = CodexFiveHourWeeklyRatioWindows.weeklyWindow(from: windows)
+        // Read before appending, since the first reading of a new week replaces the old series.
+        let weeklyHistory = weekly.map { paceHistoryStore.series(for: .codex($0.id)) } ?? []
         let samples = windows.compactMap { $0.paceHistorySample(at: stamp) }
         if !samples.isEmpty {
             do {
@@ -792,11 +817,30 @@ final class QuotaStore: ObservableObject {
                 codexHistoryError = "Could not save Codex history."
             }
         }
+        do {
+            try windowObservationStore.observe(windows: windows, accountID: accountID, at: stamp)
+        } catch {
+            codexHistoryError = "Could not save Codex window observations."
+        }
         guard codex.trackFiveHourWeeklyRatio else {
             fiveHourWeeklyRatioTracker.abandonOpenPeriod()
             return
         }
-        if let record = fiveHourWeeklyRatioTracker.observe(windows: windows, accountID: accountID, at: stamp) {
+        if let weekly, let accountID {
+            do {
+                if try fiveHourWeeklyRatioStore.repairWeeklyBaselines(
+                    accountID: accountID, weeklyWindow: weekly, weeklyHistory: weeklyHistory,
+                    observations: windowObservationStore.records(accountID: accountID)
+                ) > 0 {
+                    fiveHourWeeklyRatioRecords = fiveHourWeeklyRatioStore.records
+                }
+            } catch {
+                codexHistoryError = "Could not repair Codex 5h→7d ratio history."
+            }
+        }
+        if let record = fiveHourWeeklyRatioTracker.observe(
+            windows: windows, accountID: accountID, at: stamp, weeklyHistory: weeklyHistory
+        ) {
             do {
                 try fiveHourWeeklyRatioStore.append(record)
                 fiveHourWeeklyRatioRecords = fiveHourWeeklyRatioStore.records

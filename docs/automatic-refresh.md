@@ -2,7 +2,7 @@
 
 Decision date: 2026-11-14. Status: **0.20.0 release; acceptance verification remains incomplete**. Release authorized on 2026-11-14 with the outstanding checks below. This contract covers [#31](https://github.com/marotron/QuotAI/issues/31) and [#55](https://github.com/marotron/QuotAI/issues/55).
 
-Candidate extension, 2026-11-14: **0.21.0-rc.1** adds opt-in rules per reported Codex quota window, sharing one provider read and this scheduler's quiet-hours/wake/manual gates. Cursor/Grok rules remain unchanged. See [Codex quota](codex-quota.md) for decisions and candidate acceptance; this extension is not shipped 0.20.0 behavior.
+Shipped in **0.21.0**. Opt-in rules apply per reported Codex quota window, sharing one provider read and the same quiet-hours, wake, manual, and retry gates. Cursor and Grok retain their own rules. See the [Codex quota contract](codex-quota.md) for the remaining running-app checks.
 
 ## Quiet hours
 

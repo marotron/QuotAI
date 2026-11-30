@@ -18,6 +18,10 @@ open .scratch/quotai/window-prototypes/index.html
 
 The native Settings content is 460 × 620 pt, About is 400 pt wide, dropdown is 470 pt wide, and Changelog has a 480 × 420 pt minimum. Browser material, font metrics, SF glyph rasterization and chart details can differ. References are **not verified pixel-equivalent baselines**; the dropdown has a seeded native light/dark comparison. The catalog and manifest record this explicitly. Browser OAuth pages and OS permission sheets are external surfaces rather than QuotAI-owned windows.
 
+## Settings help text
+
+In grouped Settings forms, place help for an individual control immediately below its label in the same row. Use the Settings row helper to align the text with the label and keep dividers between controls. Use plain secondary text at the macOS small system font size (11 pt), matching System Settings. Put help shared by several controls in the section footer, using the same font size. Use the same style beneath an action for its result or status.
+
 ## Iteration and promotion
 
 1. Find the corresponding baseline. If missing or incomplete for the affected area, reconcile it with source and the current native window first. Capture seeded, non-sensitive examples of loading, missing data and errors relevant to the change.

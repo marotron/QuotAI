@@ -10,13 +10,16 @@ struct PaceHistoryChart: View {
     var showOtherModels: Bool
     /// Precomputed discrepancy clusters for soft grey bands + advanced strip.
     var discrepancyClusters: [CursorDiscrepancyCluster] = []
-    /// Closed Codex 5h→7d ratio records (append order); Advanced → Codex tab.
+    var cursorPeriod: ClosedRange<Date>? = nil
+    /// Closed Codex 5h→7d ratio records; sorted by close date in Advanced.
     var fiveHourWeeklyRatioRecords: [CodexFiveHourWeeklyRatioRecord] = []
-    /// Settings toggle; drives empty copy when the Codex Advanced tab has no rows.
+    /// When off, suppress ratio rows and details even when old records exist.
     var fiveHourWeeklyRatioTrackingEnabled: Bool = false
     /// Live Codex ≈7d window for mapping a selected 5h slice onto chart X.
     var fiveHourWeeklyRatioPeriodStart: Date? = nil
     var fiveHourWeeklyRatioPeriodEnd: Date? = nil
+    var codexWeeklyMeterID: PaceHistoryMeterId? = nil
+    var codexWeeklyShortWindows: [CodexWeeklyShortWindow] = []
     var seriesNames: [PaceHistoryMeterId: String] = [:]
     /// Meter-avatar filter from the panel (solo / hide / all).
     var seriesFilter: PaceHistorySeriesFilter = .all
@@ -34,16 +37,24 @@ struct PaceHistoryChart: View {
     @State private var brush: BrushSelection?
     /// Advanced disclosure only — not persisted across launches / chart remounts.
     @State private var advancedOpen = false
-    @State private var advancedTab: AdvancedTab = .discrepancies
+    @State private var advancedTab: AdvancedTab? = .discrepancies
     @State private var stripBodyOpen = false
     @State private var selectedClusterID: String?
-    @State private var selectedRatioID: UUID?
-    /// Hover-expanding legend chip title (Over / Under / Ideal / Discrepancies).
+    @State private var selectedCodexWindowID: CodexAdvancedWindow.ID?
+    @State private var selectedDiscrepancyEventID: CursorDiscrepancyEvent.ID?
+    /// Hover-expanding legend chip title (Over / Under / Ideal).
     @State private var hoveredLegendChip: String?
 
     private enum AdvancedTab: String, Hashable {
         case discrepancies
-        case ratio
+        case codex
+
+        var chartLayer: PaceHistoryChartLayer {
+            switch self {
+            case .discrepancies: return .disc
+            case .codex: return .codexWindows
+            }
+        }
     }
     /// Zoom badge hover — "Reset" turns blue while the pointer is over the capsule.
     @State private var zoomBadgeHovered = false
@@ -64,6 +75,10 @@ struct PaceHistoryChart: View {
 
     private var visibleLayers: Set<PaceHistoryChartLayer> {
         Set(PaceHistoryChartLayer.allCases).subtracting(hiddenLayers)
+    }
+
+    private func showsAdvancedLayer(_ layer: PaceHistoryChartLayer) -> Bool {
+        advancedOpen && visibleLayers.contains(layer)
     }
 
     private func toggleLayer(_ layer: PaceHistoryChartLayer) {
@@ -95,10 +110,8 @@ struct PaceHistoryChart: View {
     private static let overFill = Color(red: 1, green: 0x9f / 255, blue: 0x0a / 255)
     private static let underFill = Color(red: 0x0a / 255, green: 0x84 / 255, blue: 1)
     private static let tertiary = Color(red: 0x8e / 255, green: 0x8e / 255, blue: 0x93 / 255)
-    /// Discrepancy band / chip grey (proto `--disc`).
-    private static let discColor = Color(red: 0x8e / 255, green: 0x8e / 255, blue: 0x93 / 255)
-    /// Codex / ratio highlight teal (matches Codex · primary series).
-    private static let ratioBandColor = Color(red: 0x14 / 255, green: 0xb8 / 255, blue: 0xa6 / 255)
+    private static let discColor = Color(red: 0x7c / 255, green: 0x3a / 255, blue: 0xed / 255)
+    private static let codexBandColor = Color(red: 0x14 / 255, green: 0xb8 / 255, blue: 0xa6 / 255)
     /// ~1.5pt min band width in elapsed-% space at `plotW`.
     private var discMinElapsedSpan: Double { Double(1.5 / plotW * 100) }
 
@@ -131,16 +144,18 @@ struct PaceHistoryChart: View {
                 // `.ended`; clear so the dashed RuleMark does not stick on the right.
                 .onHover { if $0 { hoverElapsed = nil } }
 
+            if advancedOpen { advancedContent }
         }
     }
 
     private var chartBody: some View {
         Chart {
             discBandMarks
-            ratioBandMarks
+            codexShortWindowMarks
             overMarks
             underMarks
             evenMarks
+            advancedSelectionMarks
             seriesMarks
             hoverMarks
         }
@@ -427,32 +442,77 @@ struct PaceHistoryChart: View {
 
     @ChartContentBuilder
     private var discBandMarks: some ChartContent {
-        if visibleLayers.contains(.disc) {
+        if showsAdvancedLayer(.disc) {
             ForEach(discrepancyClusters) { cluster in
                 let span = paintedDiscSpan(for: cluster)
-                let active = cluster.id == resolvedSelectedClusterID
                 RectangleMark(
                     xStart: .value("DiscStart", span.lo),
                     xEnd: .value("DiscEnd", span.hi),
                     yStart: .value("Bottom", 0.0),
                     yEnd: .value("Top", 100.0)
                 )
-                .foregroundStyle(Self.discColor.opacity(active ? 0.26 : 0.14))
+                .foregroundStyle(Self.discColor.opacity(0.13))
             }
         }
     }
 
     @ChartContentBuilder
-    private var ratioBandMarks: some ChartContent {
-        if let span = selectedRatioPaintedSpan {
-            RectangleMark(
-                xStart: .value("RatioStart", span.lo),
-                xEnd: .value("RatioEnd", span.hi),
-                yStart: .value("Bottom", 0.0),
-                yEnd: .value("Top", 100.0)
-            )
-            .foregroundStyle(Self.ratioBandColor.opacity(0.26))
+    private var codexShortWindowMarks: some ChartContent {
+        if showsAdvancedLayer(.codexWindows), weeklySeriesVisible,
+           let start = fiveHourWeeklyRatioPeriodStart, let end = fiveHourWeeklyRatioPeriodEnd {
+            ForEach(codexWeeklyShortWindows) { window in
+                if let span = CodexFiveHourWeeklyRatioChartSpan.elapsedPercentSpan(
+                    start: window.start, end: window.end, periodStart: start, periodEnd: end
+                ), span.lo < xDomain.upperBound, span.hi > xDomain.lowerBound {
+                    RectangleMark(
+                        xStart: .value("Window start", max(span.lo, xDomain.lowerBound)),
+                        xEnd: .value("Window end", min(span.hi, xDomain.upperBound)),
+                        yStart: .value("Bottom", 0.0),
+                        yEnd: .value("Top", 100.0)
+                    )
+                    .foregroundStyle(Self.codexBandColor.opacity(0.12))
+                }
+            }
         }
+    }
+
+    @ChartContentBuilder
+    private var advancedSelectionMarks: some ChartContent {
+        if showsAdvancedLayer(.codexWindows),
+           let id = selectedCodexWindowID,
+           let row = codexAdvancedRows.first(where: { $0.id == id }),
+           let span = chartSpan(for: row), let clipped = clippedToDomain(span) {
+            selectedBand(clipped, color: Self.codexBandColor)
+        }
+        if showsAdvancedLayer(.disc), advancedTab == .discrepancies,
+           let eventID = selectedDiscrepancyEventID,
+           let event = selectedCluster?.events.first(where: { $0.id == eventID }),
+           let elapsed = elapsed(for: event) {
+            // Keep a point event visible at any zoom. The rule marks its actual timestamp.
+            let halfWidth = (xDomain.upperBound - xDomain.lowerBound) * 3 / plotW
+            if let clipped = clippedToDomain((lo: elapsed - halfWidth, hi: elapsed + halfWidth)) {
+                selectedBand(clipped, color: Self.discColor)
+            }
+            if xDomain.contains(elapsed) {
+                RuleMark(x: .value("Discrepancy event", elapsed))
+                    .foregroundStyle(Self.discColor.opacity(0.8))
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+            }
+        } else if showsAdvancedLayer(.disc), advancedTab == .discrepancies,
+                  stripBodyOpen, let cluster = selectedCluster,
+                  let clipped = clippedToDomain(paintedDiscSpan(for: cluster)) {
+            selectedBand(clipped, color: Self.discColor)
+        }
+    }
+
+    private func selectedBand(_ span: (lo: Double, hi: Double), color: Color) -> some ChartContent {
+        RectangleMark(
+            xStart: .value("Selection start", span.lo),
+            xEnd: .value("Selection end", span.hi),
+            yStart: .value("Bottom", 0.0),
+            yEnd: .value("Top", 100.0)
+        )
+        .foregroundStyle(color.opacity(0.34))
     }
 
     @ChartContentBuilder
@@ -647,17 +707,16 @@ struct PaceHistoryChart: View {
         }
     }
 
-    /// Primary row matches v0.18; advanced opens a second row for the Discrepancies chip.
     private var legend: some View {
         VStack(alignment: .leading, spacing: 6) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) {
-                    corridorGroup
+                    burnChipGroup
                     Spacer(minLength: 4)
                     legendTrailing
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    corridorGroup
+                    burnChipGroup
                     HStack(spacing: 0) {
                         Spacer(minLength: 0)
                         legendTrailing
@@ -676,13 +735,6 @@ struct PaceHistoryChart: View {
         HStack(spacing: 6) {
             visibilityGroup
             advancedToggle
-        }
-    }
-
-    private var corridorGroup: some View {
-        HStack(spacing: 8) {
-            burnChipGroup
-            discChipGroup
         }
     }
 
@@ -736,20 +788,6 @@ struct PaceHistoryChart: View {
         }
     }
 
-    private var discChipGroup: some View {
-        chipGroup {
-            legendChip(.disc, title: "Discrepancies", titleVisibility: .onHover) {
-                RoundedRectangle(cornerRadius: 1)
-                    .fill(Self.discColor.opacity(0.28))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 1)
-                            .strokeBorder(Self.discColor.opacity(0.55), lineWidth: 0.5)
-                    )
-                    .frame(width: 8, height: 10)
-            }
-        }
-    }
-
     private var visibilityGroup: some View {
         chipGroup {
             legendChip(.names, title: "Labels", titleVisibility: .never) {
@@ -768,7 +806,7 @@ struct PaceHistoryChart: View {
 
     private var advancedToggle: some View {
         let discCount = discrepancyEventCount
-        let ratioCount = fiveHourWeeklyRatioRecords.count
+        let shortCount = codexAdvancedRows.count
         return Button {
             setAdvancedOpen(!advancedOpen)
         } label: {
@@ -784,30 +822,27 @@ struct PaceHistoryChart: View {
         .help(advancedOpen ? "Hide advanced" : "Advanced")
         .accessibilityLabel(
             advancedOpen
-                ? "Advanced, \(discCount) discrepancies, \(ratioCount) Codex 5h to 7d records"
-                : "Show advanced, \(discCount) discrepancies, \(ratioCount) Codex 5h to 7d records"
+                ? "Advanced, \(discCount) discrepancies, \(shortCount) Codex 5-hour windows"
+                : "Show advanced, \(discCount) discrepancies, \(shortCount) Codex 5-hour windows"
         )
         .accessibilityAddTraits(advancedOpen ? .isSelected : [])
-        .popover(isPresented: $advancedOpen, arrowEdge: .bottom) {
-            advancedPopover
-        }
-        .onChange(of: advancedOpen) { _, open in
-            if !open {
-                stripBodyOpen = false
-                selectedRatioID = nil
-            } else if selectedClusterID == nil {
-                selectedClusterID = discrepancyClusters.first?.id
-            }
-        }
     }
 
     private var discrepancyEventCount: Int {
         discrepancyClusters.reduce(0) { $0 + $1.events.count }
     }
 
-    private var advancedPopover: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            advancedTabBar
+    private var codexAdvancedRows: [CodexAdvancedWindow] {
+        CodexAdvancedWindow.rows(
+            windows: codexWeeklyShortWindows,
+            ratios: fiveHourWeeklyRatioTrackingEnabled ? fiveHourWeeklyRatioRecords : []
+        )
+    }
+
+    private var advancedContent: some View {
+        let codexRows = codexAdvancedRows
+        return VStack(alignment: .leading, spacing: 8) {
+            advancedTabBar(codexCount: codexRows.count)
             Group {
                 switch advancedTab {
                 case .discrepancies:
@@ -819,30 +854,32 @@ struct PaceHistoryChart: View {
                         discrepancyStrip
                             .onHover { if $0 { hoverElapsed = nil } }
                     }
-                case .ratio:
-                    fiveHourWeeklyRatioStrip
+                case .codex:
+                    codexWindowsList(codexRows)
+                case nil:
+                    EmptyView()
                 }
             }
         }
         .font(.system(size: 11))
         .foregroundStyle(.secondary)
-        // Width matches the chart; height hugs content so collapse/expand
-        // does not leave empty popover chrome (safe — this is not MenuBarExtra).
-        .frame(width: plotW, alignment: .topLeading)
-        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 4)
     }
 
-    private var advancedTabBar: some View {
+    private func advancedTabBar(codexCount: Int) -> some View {
         HStack(spacing: 0) {
             advancedTabButton(
                 .discrepancies,
                 title: "Discrepancies",
-                count: discrepancyEventCount
+                count: discrepancyEventCount,
+                color: Self.discColor
             )
             advancedTabButton(
-                .ratio,
-                title: "Codex 5h→7d",
-                count: fiveHourWeeklyRatioRecords.count
+                .codex,
+                title: "Codex 5-hour windows",
+                count: codexCount,
+                color: Self.codexBandColor
             )
         }
         .padding(2)
@@ -858,102 +895,176 @@ struct PaceHistoryChart: View {
         .accessibilityLabel("Advanced")
     }
 
-    private func advancedTabButton(_ tab: AdvancedTab, title: String, count: Int) -> some View {
-        let selected = advancedTab == tab
-        return Button {
-            if tab != .ratio {
-                selectedRatioID = nil
-            }
-            advancedTab = tab
-        } label: {
-            HStack(spacing: 4) {
+    private func setAdvancedTab(_ tab: AdvancedTab?) {
+        guard advancedTab != tab else { return }
+        selectedCodexWindowID = nil
+        selectedDiscrepancyEventID = nil
+        if tab == .discrepancies { selectedClusterID = nil }
+        advancedTab = tab
+    }
+
+    private func advancedTabButton(_ tab: AdvancedTab, title: String, count: Int, color: Color) -> some View {
+        let expanded = advancedTab == tab
+        let shown = visibleLayers.contains(tab.chartLayer)
+
+        return HStack(spacing: 0) {
+            Button {
+                setAdvancedTab(expanded ? nil : tab)
+            } label: {
                 Text(title)
+                    .fontWeight(expanded ? .semibold : .regular)
+                    .foregroundStyle(expanded ? Color.primary : Color.secondary)
+                    .padding(.leading, 9)
+                    .padding(.trailing, 4)
+                    .frame(minHeight: 22)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(expanded ? "Collapse \(title)" : "Expand \(title)")
+            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+
+            Button {
+                toggleLayer(tab.chartLayer)
+                if !shown { setAdvancedTab(tab) }
+            } label: {
                 Text("\(count)")
                     .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(shown ? Color.primary : Color.secondary)
                     .padding(.horizontal, 5)
                     .padding(.vertical, 1)
                     .background(
-                        Capsule().fill(
-                            selected
-                                ? Color(red: 0x14 / 255, green: 0xb8 / 255, blue: 0xa6 / 255).opacity(0.22)
-                                : Color.primary.opacity(0.08)
-                        )
+                        Capsule().fill(shown ? color.opacity(0.28) : Color.primary.opacity(0.08))
                     )
+                    .padding(.trailing, 6)
+                    .frame(minHeight: 22)
+                    .contentShape(Rectangle())
             }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 3)
-            .background(
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(selected ? Color.primary.opacity(0.10) : Color.clear)
-            )
-            .fontWeight(selected ? .semibold : .regular)
-            .foregroundStyle(selected ? Color.primary : Color.secondary)
+            .buttonStyle(.plain)
+            .help(shown ? "Hide \(title) regions on chart" : "Show \(title) regions on chart and expand list")
+            .accessibilityLabel("\(title) chart regions, \(count) records")
+            .accessibilityValue(shown ? "Shown" : "Hidden")
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? [.isSelected] : [])
-        .accessibilityLabel("\(title), \(count)")
+        .background(
+            RoundedRectangle(cornerRadius: 4)
+                .fill(expanded ? Color.primary.opacity(0.10) : Color.clear)
+        )
     }
 
-    private var fiveHourWeeklyRatioStrip: some View {
+    private func codexWindowsList(_ rows: [CodexAdvancedWindow]) -> some View {
         Group {
-            if !fiveHourWeeklyRatioTrackingEnabled && fiveHourWeeklyRatioRecords.isEmpty {
-                Text("Tracking off")
-                    .foregroundStyle(Self.tertiary)
-                    .padding(.vertical, 4)
-            } else if fiveHourWeeklyRatioRecords.isEmpty {
-                Text("No closed 5h periods yet")
+            if rows.isEmpty {
+                Text("No observed Codex 5-hour windows")
                     .foregroundStyle(Self.tertiary)
                     .padding(.vertical, 4)
             } else {
-                let rows = Array(fiveHourWeeklyRatioRecords.reversed())
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(rows.enumerated()), id: \.element.id) { offset, record in
-                            if offset > 0 {
-                                Divider().opacity(0.35)
+                ScrollViewReader { proxy in
+                    advancedHistoryList(count: rows.count) {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            ForEach(rows) { row in
+                                codexWindowRow(row)
+                                    .id(row.id)
                             }
-                            ratioRowButton(record)
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .task(id: selectedCodexWindowID) {
+                        guard let id = selectedCodexWindowID else { return }
+                        await Task.yield()
+                        if !Task.isCancelled { proxy.scrollTo(id) }
+                    }
                 }
-                .frame(height: discEventListHeight(for: rows.count))
             }
         }
-        .padding(.horizontal, 2)
-        .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func ratioRowButton(_ record: CodexFiveHourWeeklyRatioRecord) -> some View {
-        let selected = record.id == selectedRatioID
-        return Button {
-            selectedRatioID = record.id
-        } label: {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(selected ? Self.ratioBandColor.opacity(0.85) : Color.secondary.opacity(0.45))
-                    .frame(width: 6, height: 6)
-                Text(ratioWhenLabel(record.closedAt))
-                    .fontWeight(selected ? .semibold : .regular)
-                    .foregroundStyle(selected ? Color.primary : Color.secondary)
-                    .lineLimit(1)
-                Text(ratioDetailLabel(record))
-                    .foregroundStyle(
-                        selected
-                            ? Color.secondary
-                            : (record.sampleComplete ? Color.secondary : Self.tertiary)
-                    )
-                    .lineLimit(1)
-                Spacer(minLength: 4)
+    private func codexWindowRow(_ row: CodexAdvancedWindow) -> some View {
+        let expanded = selectedCodexWindowID == row.id
+        return VStack(alignment: .leading, spacing: 0) {
+            Button {
+                toggleCodexWindow(row)
+            } label: {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(Self.codexBandColor.opacity(expanded ? 0.9 : 0.55))
+                        .frame(width: 6, height: 6)
+                    Text(codexWindowDateLabel(row))
+                        .fontWeight(expanded ? .semibold : .regular)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    if !expanded, let implied = row.ratio?.weeklyEstimate {
+                        Text("≈\(formatRatioPercent(implied))% of 7d")
+                            .foregroundStyle(.secondary)
+                            .fixedSize()
+                        chipDivider
+                            .accessibilityHidden(true)
+                    }
+                    if let used = row.observed?.usedPercent {
+                        Text("\(QuotaPercent.format(used)) used")
+                    } else if let ratio = row.ratio {
+                        Text("\(formatRatioPercent(ratio.peak5h))% peak")
+                    }
+                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 8, weight: .semibold))
+                        .frame(width: 9)
+                }
+                .font(.system(size: 11).monospacedDigit())
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
             }
-            .font(.system(size: 11))
-            .padding(.vertical, 4)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(expanded ? [.isSelected] : [])
+            .accessibilityHint(expanded ? "Collapse window details" : "Expand window details")
+            if expanded {
+                let outsideDisplayedWeek = chartSpan(for: row) == nil
+                if row.ratio != nil || outsideDisplayedWeek {
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let ratio = row.ratio {
+                            Text("5h→7d · \(ratioDetailLabel(ratio))")
+                        }
+                        if outsideDisplayedWeek {
+                            Text("Outside the displayed Codex week")
+                                .foregroundStyle(Self.tertiary)
+                        }
+                    }
+                    .font(.system(size: 11))
+                    .padding(.leading, 12)
+                    .padding(.bottom, 5)
+                }
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityLabel("Codex 5h to 7d record \(ratioWhenLabel(record.closedAt))")
+        .padding(.horizontal, 3)
+        .background {
+            if expanded {
+                RoundedRectangle(cornerRadius: 4).fill(Self.codexBandColor.opacity(0.12))
+            }
+        }
+    }
+
+    private func toggleCodexWindow(_ row: CodexAdvancedWindow) {
+        if selectedCodexWindowID == row.id {
+            selectedCodexWindowID = nil
+            return
+        }
+        selectedCodexWindowID = row.id
+        if showsAdvancedLayer(.codexWindows), let span = chartSpan(for: row),
+           clippedToDomain(span) == nil {
+            resetZoom()
+        }
+    }
+
+    private func codexWindowDateLabel(_ row: CodexAdvancedWindow) -> String {
+        if let observed = row.observed {
+            return "\(ratioWhenLabel(observed.start)) – \(ratioWhenLabel(observed.end))"
+        }
+        guard let ratio = row.ratio else { return "—" }
+        if let end = ratio.shortResetsAt {
+            let duration = ratio.shortDurationSeconds ?? CodexFiveHourWeeklyRatioChartSpan.defaultShortDuration
+            if duration.isFinite, duration > 0 {
+                let start = end.addingTimeInterval(-duration)
+                return "\(ratioWhenLabel(start)) – \(ratioWhenLabel(end))"
+            }
+        }
+        return "Closed \(ratioWhenLabel(ratio.closedAt))"
     }
 
     private func ratioWhenLabel(_ date: Date) -> String {
@@ -961,9 +1072,7 @@ struct PaceHistoryChart: View {
     }
 
     private func ratioDetailLabel(_ record: CodexFiveHourWeeklyRatioRecord) -> String {
-        if record.sampleComplete,
-           let delta = record.weeklyDelta,
-           let implied = record.impliedWeeklyPctForFull5h {
+        if let implied = record.weeklyEstimate, let delta = record.weeklyDelta {
             let peak = formatRatioPercent(record.peak5h)
             let deltaText = formatSignedRatioPercent(delta)
             let impliedText = formatRatioPercent(implied)
@@ -974,9 +1083,12 @@ struct PaceHistoryChart: View {
         case .weeklyResetMidPeriod: reason = "7d reset mid-period"
         case .peakZero: reason = "peak 0%"
         case .missingUsage: reason = "missing usage"
-        case .none: reason = "incomplete"
+        case .missingWeeklyBaseline: reason = "no weekly reading before the window"
+        case .missingWeeklyEnd: reason = "no reliable weekly reading near the end"
+        case .noMeasurableWeeklyChange: reason = "no measurable weekly change"
+        case .none: reason = "not enough weekly data for an estimate"
         }
-        return "incomplete · \(reason)"
+        return "Weekly estimate unavailable · \(reason)"
     }
 
     private func formatRatioPercent(_ value: Double) -> String {
@@ -1122,6 +1234,7 @@ struct PaceHistoryChart: View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
                 stripBodyOpen.toggle()
+                if !stripBodyOpen { selectedDiscrepancyEventID = nil }
             } label: {
                 HStack(spacing: 6) {
                     Text("\(cluster.events.count)")
@@ -1169,36 +1282,18 @@ struct PaceHistoryChart: View {
                 }
                 .padding(.top, 6)
 
-                // ScrollView + maxHeight alone often collapses to 0 in a VStack; pin an
-                // explicit height capped at discEventListMaxHeight so rows stay visible.
-                // LazyVStack keeps large clusters (100+) from laying out every row up front.
-                ScrollView {
+                advancedHistoryList(count: cluster.events.count) {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(cluster.events.enumerated()), id: \.offset) { offset, event in
+                        ForEach(Array(cluster.events.enumerated()), id: \.element.id) { offset, event in
                             if offset > 0 {
                                 Divider().opacity(0.35)
                             }
-                            HStack(spacing: 6) {
-                                Circle()
-                                    .fill(meterDotColor(event.meter))
-                                    .frame(width: 6, height: 6)
-                                Text("\(kindLabel(event.kind)) · \(meterLabel(event.meter))")
-                                    .lineLimit(1)
-                                Text(event.displayModelLabel)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                Spacer(minLength: 4)
-                                Text(discEventTimeLabel(event.timestamp))
-                                    .foregroundStyle(Self.tertiary)
-                                    .monospacedDigit()
-                            }
-                            .font(.system(size: 11))
-                            .padding(.vertical, 4)
+                            discrepancyEventRow(event)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(height: discEventListHeight(for: cluster.events.count))
+                .id(cluster.id)
                 .padding(.top, 4)
             }
         }
@@ -1207,13 +1302,61 @@ struct PaceHistoryChart: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private func discrepancyEventRow(_ event: CursorDiscrepancyEvent) -> some View {
+        let selected = selectedDiscrepancyEventID == event.id
+        return Button {
+            toggleDiscrepancyEvent(event)
+        } label: {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(meterDotColor(event.meter))
+                    .frame(width: 6, height: 6)
+                Text("\(kindLabel(event.kind)) · \(meterLabel(event.meter))")
+                    .fontWeight(selected ? .semibold : .regular)
+                    .lineLimit(1)
+                Text(event.displayModelLabel)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Text(discEventTimeLabel(event.timestamp))
+                    .foregroundStyle(selected ? Self.discColor : Self.tertiary)
+                    .monospacedDigit()
+            }
+            .font(.system(size: 11))
+            .padding(.horizontal, 3)
+            .padding(.vertical, 4)
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 4).fill(Self.discColor.opacity(0.13))
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+        .accessibilityHint(selected ? "Clear highlight" : "Highlight this time on the chart")
+    }
+
+    private func toggleDiscrepancyEvent(_ event: CursorDiscrepancyEvent) {
+        hoverElapsed = nil
+        if selectedDiscrepancyEventID == event.id {
+            selectedDiscrepancyEventID = nil
+            return
+        }
+        selectedDiscrepancyEventID = event.id
+        if showsAdvancedLayer(.disc), let elapsed = elapsed(for: event),
+           !xDomain.contains(elapsed) {
+            resetZoom()
+        }
+    }
+
     /// Never indexes an empty cluster list — 0.23.0 crashed Advanced on `discrepancyClusters[0]`.
     private var selectedCluster: CursorDiscrepancyCluster? {
         if let id = resolvedSelectedClusterID,
            let match = discrepancyClusters.first(where: { $0.id == id }) {
             return match
         }
-        return discrepancyClusters.first
+        return discrepancyClusters.last
     }
 
     private var selectedClusterIndex: Int {
@@ -1226,7 +1369,7 @@ struct PaceHistoryChart: View {
            discrepancyClusters.contains(where: { $0.id == selectedClusterID }) {
             return selectedClusterID
         }
-        return discrepancyClusters.first?.id
+        return discrepancyClusters.last?.id
     }
 
     private func paintedDiscSpan(for cluster: CursorDiscrepancyCluster) -> (lo: Double, hi: Double) {
@@ -1235,32 +1378,40 @@ struct PaceHistoryChart: View {
         return (lo, min(hi, 100))
     }
 
-    private var selectedRatioPaintedSpan: (lo: Double, hi: Double)? {
-        guard let selectedRatioID,
-              let record = fiveHourWeeklyRatioRecords.first(where: { $0.id == selectedRatioID }),
-              let periodStart = fiveHourWeeklyRatioPeriodStart,
-              let periodEnd = fiveHourWeeklyRatioPeriodEnd,
-              let span = CodexFiveHourWeeklyRatioChartSpan.elapsedPercentSpan(
-                record: record,
-                periodStart: periodStart,
-                periodEnd: periodEnd
-              )
-        else { return nil }
-        let lo = span.lo
-        let hi = max(span.hi, lo + discMinElapsedSpan)
-        return (lo, min(hi, 100))
+    private func elapsed(for event: CursorDiscrepancyEvent) -> Double? {
+        guard let cursorPeriod else { return nil }
+        return CursorDiscrepancyElapsed.percent(at: event.timestamp,
+            periodStart: cursorPeriod.lowerBound, periodEnd: cursorPeriod.upperBound)
     }
 
-    /// Advanced content lives in a separate content-sized popover, so this
-    /// state change never resizes the MenuBarExtra panel.
+    private func chartSpan(for row: CodexAdvancedWindow) -> (lo: Double, hi: Double)? {
+        guard let start = fiveHourWeeklyRatioPeriodStart, let end = fiveHourWeeklyRatioPeriodEnd else { return nil }
+        if let observed = row.observed {
+            return CodexFiveHourWeeklyRatioChartSpan.elapsedPercentSpan(
+                start: observed.start, end: observed.end, periodStart: start, periodEnd: end)
+        }
+        guard let ratio = row.ratio else { return nil }
+        return CodexFiveHourWeeklyRatioChartSpan.elapsedPercentSpan(record: ratio, periodStart: start, periodEnd: end)
+    }
+
+    private func clippedToDomain(_ span: (lo: Double, hi: Double)) -> (lo: Double, hi: Double)? {
+        let lo = max(span.lo, xDomain.lowerBound)
+        let hi = min(span.hi, xDomain.upperBound)
+        return lo < hi ? (lo, hi) : nil
+    }
+
+    private var weeklySeriesVisible: Bool {
+        codexWeeklyMeterID.map { plottedMeterIds.contains($0) } ?? false
+    }
+
     private func setAdvancedOpen(_ open: Bool) {
         hoverElapsed = nil
         advancedOpen = open
         if !open {
             stripBodyOpen = false
-            selectedRatioID = nil
-        } else if selectedClusterID == nil {
-            selectedClusterID = discrepancyClusters.first?.id
+            selectedCodexWindowID = nil
+            selectedDiscrepancyEventID = nil
+            selectedClusterID = nil
         }
     }
 
@@ -1268,6 +1419,8 @@ struct PaceHistoryChart: View {
         guard let cluster = hoverDiscCluster(at: elapsed) else { return }
         hoverElapsed = nil
         selectedClusterID = cluster.id
+        selectedCodexWindowID = nil
+        selectedDiscrepancyEventID = nil
         advancedTab = .discrepancies
         advancedOpen = true
         stripBodyOpen = true
@@ -1275,7 +1428,7 @@ struct PaceHistoryChart: View {
 
     /// Cluster under the cursor when the Discrepancies layer is visible.
     private func hoverDiscCluster(at elapsed: Double) -> CursorDiscrepancyCluster? {
-        guard visibleLayers.contains(.disc) else { return nil }
+        guard showsAdvancedLayer(.disc) else { return nil }
         let pad = 0.4
         return discrepancyClusters.first(where: {
             let span = paintedDiscSpan(for: $0)
@@ -1287,6 +1440,7 @@ struct PaceHistoryChart: View {
         guard !discrepancyClusters.isEmpty else { return }
         let next = (selectedClusterIndex + delta + discrepancyClusters.count) % discrepancyClusters.count
         selectedClusterID = discrepancyClusters[next].id
+        selectedDiscrepancyEventID = nil
         stripBodyOpen = true
     }
 
@@ -1347,12 +1501,28 @@ struct PaceHistoryChart: View {
         }.joined(separator: " · ")
     }
 
-    private static let discEventListMaxHeight: CGFloat = 120
-    private static let discEventRowHeight: CGFloat = 26
+    private static let advancedHistoryMaxHeight: CGFloat = 120
+    private static let advancedHistoryRowHeight: CGFloat = 26
 
-    private func discEventListHeight(for count: Int) -> CGFloat {
-        guard count > 0 else { return 0 }
-        return min(Self.discEventListMaxHeight, CGFloat(count) * Self.discEventRowHeight)
+    @ViewBuilder
+    private func advancedHistoryList<Rows: View>(
+        count: Int,
+        @ViewBuilder rows: () -> Rows
+    ) -> some View {
+        if CGFloat(count) * Self.advancedHistoryRowHeight > Self.advancedHistoryMaxHeight {
+            // A fixed height keeps the nested scroll view visible inside the menu panel.
+            if #available(macOS 15, *) {
+                ScrollView { rows() }
+                    .defaultScrollAnchor(.bottom, for: .initialOffset)
+                    .frame(height: Self.advancedHistoryMaxHeight)
+            } else {
+                ScrollView { rows() }
+                    .defaultScrollAnchor(.bottom)
+                    .frame(height: Self.advancedHistoryMaxHeight)
+            }
+        } else {
+            rows()
+        }
     }
 
     // MARK: - Data

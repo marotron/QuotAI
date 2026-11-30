@@ -30,6 +30,18 @@ public enum RingDialSegments {
         }
     }
 
+    /// Keep the same clockwise boundary when the bright part represents what is left.
+    public static func progressRange(_ percent: Double?, showsRemaining: Bool) -> Range<Double>? {
+        guard let percent, percent.isFinite else { return nil }
+        let boundary = clampPct(percent)
+        return showsRemaining ? boundary..<100 : 0..<boundary
+    }
+
+    public static func readout(_ percent: Double?, showsRemaining: Bool) -> Double? {
+        guard let percent, percent.isFinite else { return nil }
+        return showsRemaining ? 100 - clampPct(percent) : percent
+    }
+
     /// Ordered arcs covering used/elapsed for one quota ring. Pale empty track is not included.
     public static func arcs(
         usedPct: Double,

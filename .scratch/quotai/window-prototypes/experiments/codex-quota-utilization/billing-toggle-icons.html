@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QuotAI · Billing toggle icon variants</title>
+  <style>
+    :root {
+      --bg: #ececec;
+      --panel: #f6f6f6;
+      --text: #1d1d1f;
+      --secondary: #6e6e73;
+      --divider: #d2d2d7;
+      --menu-hover: #0a82ff;
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1e1e1e;
+        --panel: #2a2a2a;
+        --text: #f5f5f7;
+        --secondary: #a1a1a6;
+        --divider: #3a3a3c;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 20px 80px;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+    }
+    h1 { margin: 0 0 6px; font-size: 20px; font-weight: 650; }
+    .note { margin: 0 0 22px; color: var(--secondary); font-size: 13px; max-width: 40rem; }
+    .note code { font-size: 12px; }
+    section { margin-bottom: 28px; }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--secondary);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 10px;
+      max-width: 920px;
+    }
+    .card {
+      display: grid;
+      gap: 8px;
+      justify-items: center;
+      padding: 14px 10px 12px;
+      border-radius: 10px;
+      background: var(--panel);
+      border: 1px solid var(--divider);
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      text-align: center;
+    }
+    .card:hover {
+      border-color: color-mix(in srgb, var(--menu-hover) 45%, var(--divider));
+    }
+    .card:focus-visible {
+      outline: 2px solid var(--menu-hover);
+      outline-offset: 2px;
+    }
+    .card.is-selected {
+      border-color: var(--menu-hover);
+      box-shadow: 0 0 0 1px var(--menu-hover);
+    }
+    .preview {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 20px;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--secondary);
+    }
+    .btn.is-on {
+      background: color-mix(in srgb, var(--text) 8%, transparent);
+      color: var(--text);
+    }
+    .btn svg { width: 12px; height: 12px; display: block; }
+    .btn.lg { width: 36px; height: 32px; }
+    .btn.lg svg { width: 20px; height: 20px; }
+    .meta {
+      text-align: center;
+      font-size: 11px;
+      color: var(--secondary);
+      line-height: 1.35;
+    }
+    .meta strong { display: block; color: var(--text); font-weight: 600; margin-bottom: 2px; }
+    .row-current {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      align-items: center;
+      margin: 0 0 18px;
+      padding: 10px 12px;
+      width: fit-content;
+      max-width: 100%;
+      border-radius: 8px;
+      background: var(--panel);
+      border: 1px solid var(--divider);
+      font-size: 12px;
+      color: var(--secondary);
+    }
+    .row-current .set {
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .row-current .ids {
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      font-weight: 600;
+    }
+    .row-current .copy {
+      margin-inline-start: 4px;
+      padding: 3px 8px;
+      border: 1px solid var(--divider);
+      border-radius: 5px;
+      background: transparent;
+      color: var(--secondary);
+      font: inherit;
+      cursor: pointer;
+    }
+    .row-current .copy:hover,
+    .row-current .copy:focus-visible {
+      color: var(--text);
+      border-color: color-mix(in srgb, var(--text) 28%, var(--divider));
+    }
+  </style>
+</head>
+<body>
+  <h1>Billing toggle icon variants</h1>
+  <p class="note">Scratch board only — not wired into <code>index.html</code>. Stroke style matches List / Cards (16×16, 1.2). Click one option in each group; the set above updates. Reply with those IDs to promote.</p>
+
+  <div class="row-current" id="current-row" aria-live="polite" aria-label="Selected icon set"></div>
+
+  <div id="boards"></div>
+
+  <script>
+    const stroke = 'fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"';
+    const svg = (body, attrs = stroke) =>
+      `<svg viewBox="0 0 16 16" ${attrs} aria-hidden="true">${body}</svg>`;
+
+    const current = {
+      segments: svg('<path d="M1.5 3.5h2.6a1.8 1.8 0 0 1 1.8 1.8v5.4a1.8 1.8 0 0 1-1.8 1.8H1.5"/><path d="M14.5 3.5h-2.6a1.8 1.8 0 0 0-1.8 1.8v5.4a1.8 1.8 0 0 0 1.8 1.8H14.5"/>'),
+      days: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="2.5"/><text x="8" y="11.8" text-anchor="middle" font-size="8.5" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, system-ui, sans-serif" fill="currentColor" stroke="none">31</text></svg>`,
+      calendar: svg('<rect x="1.5" y="1.9" width="13" height="11.8" rx="1.8"/><path d="M1.5 5.4h13M5.05 1.1v2.2M10.95 1.1v2.2"/><circle cx="4.76" cy="8.38" r="0.82" fill="currentColor" stroke="none"/><circle cx="8" cy="8.38" r="0.82" fill="currentColor" stroke="none"/><circle cx="11.24" cy="8.38" r="0.82" fill="currentColor" stroke="none"/><circle cx="4.76" cy="11.15" r="0.82" fill="currentColor" stroke="none"/><circle cx="8" cy="11.15" r="0.82" fill="currentColor" stroke="none"/><circle cx="11.24" cy="11.15" r="0.82" fill="currentColor" stroke="none"/>', 'fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"'),
+    };
+
+    const variants = {
+      Segments: [
+        { id: 'S0', name: '3 pills', icon: svg('<rect x="2.5" y="4" width="2.75" height="8" rx="1"/><rect x="6.625" y="4" width="2.75" height="8" rx="1"/><rect x="10.75" y="4" width="2.75" height="8" rx="1"/>', 'fill="none" stroke="currentColor" stroke-width="1.2"') },
+        { id: 'S1', name: '4 thin pills', icon: svg('<rect x="2.2" y="3.5" width="2" height="9" rx="0.9"/><rect x="5.4" y="3.5" width="2" height="9" rx="0.9"/><rect x="8.6" y="3.5" width="2" height="9" rx="0.9"/><rect x="11.8" y="3.5" width="2" height="9" rx="0.9"/>', 'fill="none" stroke="currentColor" stroke-width="1.2"') },
+        { id: 'S2', name: 'Filled pills', icon: svg('<rect x="2.5" y="4" width="2.75" height="8" rx="1" fill="currentColor" stroke="none"/><rect x="6.625" y="4" width="2.75" height="8" rx="1" fill="currentColor" stroke="none"/><rect x="10.75" y="4" width="2.75" height="8" rx="1" fill="currentColor" stroke="none"/>', '') },
+        { id: 'S3', name: 'Dashed continuum', icon: svg('<path d="M2.5 8h2.2M6.1 8h2.2M9.7 8h2.2M13.3 8h.2" stroke-dasharray="0"/>') },
+        { id: 'S4', name: 'Split rectangle', icon: svg('<rect x="2.5" y="3.5" width="11" height="9" rx="1.5"/><path d="M6.2 3.5v9M9.8 3.5v9"/>') },
+        { id: 'S8', name: 'Split · round cells', icon: svg('<rect x="2.5" y="3.5" width="3.1" height="9" rx="1.5"/><rect x="6.45" y="3.5" width="3.1" height="9" rx="1.5"/><rect x="10.4" y="3.5" width="3.1" height="9" rx="1.5"/>', 'fill="none" stroke="currentColor" stroke-width="1.2"') },
+        { id: 'S9', name: 'Current · two open cells', icon: current.segments },
+        { id: 'S10', name: 'Two open · filled', icon: svg('<path d="M1.5 3.5h2.6a1.8 1.8 0 0 1 1.8 1.8v5.4a1.8 1.8 0 0 1-1.8 1.8H1.5z"/><path d="M14.5 3.5h-2.6a1.8 1.8 0 0 0-1.8 1.8v5.4a1.8 1.8 0 0 0 1.8 1.8H14.5z"/>', 'fill="currentColor" stroke="none"') },
+        { id: 'S5', name: 'Uneven heights', icon: svg('<rect x="2.5" y="5" width="2.75" height="8" rx="1"/><rect x="6.625" y="3" width="2.75" height="10" rx="1"/><rect x="10.75" y="4.5" width="2.75" height="8.5" rx="1"/>', 'fill="none" stroke="currentColor" stroke-width="1.2"') },
+        { id: 'S6', name: 'Mask gaps', icon: svg('<path d="M2.5 4.5h2.4a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H2.5"/><path d="M6.8 4.5h2.4a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H6.8"/><path d="M11.1 4.5H13.5v7h-2.4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z"/>') },
+        { id: 'S7', name: 'Rounded slots', icon: svg('<rect x="2" y="4" width="12" height="8" rx="2"/><path d="M5.3 4v8M8 4v8M10.7 4v8"/>') },
+      ],
+      Days: [
+        { id: 'D0', name: 'Ticks + marks', icon: svg('<path d="M2.5 12.5h11"/><path d="M4.5 12.5V8M8 12.5V6.5M11.5 12.5V8"/><path d="M3.6 5.2h1.8M7.1 3.8h1.8M10.6 5.2h1.8" stroke-width="1.1"/>') },
+        { id: 'D1', name: 'Literal 123', icon: `<svg viewBox="0 0 16 16" aria-hidden="true"><text x="8" y="11.2" text-anchor="middle" font-size="7.2" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, system-ui, sans-serif" fill="currentColor">123</text></svg>` },
+        { id: 'D2', name: 'Current · 31 badge', icon: current.days },
+        { id: 'D3', name: 'Hash / number', icon: svg('<path d="M5.2 3.5 4 12.5M12 3.5 10.8 12.5M3.2 6.2h9.6M2.8 9.8h9.6"/>') },
+        { id: 'D4', name: 'Track + dots', icon: svg('<path d="M2.5 11.5h11"/><circle cx="4.5" cy="7" r="1.1" fill="currentColor" stroke="none"/><circle cx="8" cy="5.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="11.5" cy="7" r="1.1" fill="currentColor" stroke="none"/><path d="M4.5 8.2v3.3M8 6.7v4.8M11.5 8.2v3.3"/>') },
+        { id: 'D5', name: 'Aa → 12', icon: `<svg viewBox="0 0 16 16" aria-hidden="true"><text x="8" y="11.2" text-anchor="middle" font-size="6.5" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, system-ui, sans-serif" fill="currentColor">1 2</text></svg>` },
+        { id: 'D6', name: 'Ruler ticks', icon: svg('<path d="M2.5 12h11"/><path d="M3.5 12V9.2M5.2 12V7.5M6.9 12V9.2M8.6 12V6.5M10.3 12V9.2M12 12V7.5M13.2 12V9.2"/>') },
+        { id: 'D7', name: 'Calendar day chip', icon: svg('<rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11"/><path d="M5.5 2.8v2M10.5 2.8v2"/><path d="M6.2 9.2h1.1V12M8.7 9.2c.9 0 1.5.5 1.5 1.35S9.6 12 8.7 12H7.8" />') },
+        { id: 'D8', name: 'Underline 15', icon: `<svg viewBox="0 0 16 16" aria-hidden="true"><text x="8" y="10" text-anchor="middle" font-size="7" font-weight="650" font-family="-apple-system, BlinkMacSystemFont, system-ui, sans-serif" fill="currentColor">15</text><path d="M4.5 12.2h7" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>` },
+      ],
+      Calendar: [
+        { id: 'C0', name: 'Current · page + dots', icon: current.calendar },
+        { id: 'C1', name: 'Empty page', icon: svg('<rect x="1.5" y="1.9" width="13" height="11.8" rx="1.8"/><path d="M1.5 5.4h13M5.05 1.1v2.2M10.95 1.1v2.2"/>') },
+        { id: 'C2', name: 'Grid lines', icon: svg('<rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2.5v2M10.5 2.5v2M6.2 6.5v7M9.8 6.5v7M2.5 9.5h11M2.5 12h11"/>') },
+        { id: 'C3', name: 'Single date block', icon: svg('<rect x="2.5" y="3" width="11" height="11" rx="1.5"/><path d="M2.5 6h11"/><rect x="5.2" y="8" width="5.6" height="4" rx="0.8" fill="currentColor" stroke="none"/>') },
+        { id: 'C4', name: '7-dot week', icon: svg('<rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2.5v2M10.5 2.5v2"/><circle cx="4.2" cy="9.2" r="0.55" fill="currentColor" stroke="none"/><circle cx="5.7" cy="9.2" r="0.55" fill="currentColor" stroke="none"/><circle cx="7.2" cy="9.2" r="0.55" fill="currentColor" stroke="none"/><circle cx="8.7" cy="9.2" r="0.55" fill="currentColor" stroke="none"/><circle cx="10.2" cy="9.2" r="0.55" fill="currentColor" stroke="none"/><circle cx="11.7" cy="9.2" r="0.55" fill="currentColor" stroke="none"/><circle cx="4.2" cy="11.3" r="0.55" fill="currentColor" stroke="none"/>', 'fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"') },
+        { id: 'C5', name: 'Filled header', icon: svg('<path d="M4 4.2h8a2 2 0 0 1 2 2v6.3a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6.2a2 2 0 0 1 2-2z"/><path d="M2 6.8h12" /><path d="M5.2 3v2.2M10.8 3v2.2"/><rect x="2" y="4.2" width="12" height="2.6" fill="currentColor" stroke="none" opacity="0.22"/>') },
+        { id: 'C6', name: 'Stack of pages', icon: svg('<rect x="3.5" y="4.5" width="10" height="9" rx="1.3"/><path d="M3.5 7.2h10"/><path d="M2.2 3.2h10a1.3 1.3 0 0 1 1.3 1.3"/><path d="M5.5 2.3v2M9.8 2.3v2"/>') },
+        { id: 'C7', name: 'Minimal rings', icon: svg('<rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M5.5 2.5v2M10.5 2.5v2"/><circle cx="6" cy="9.5" r="1.4"/><circle cx="10.2" cy="9.5" r="1.4"/>') },
+      ],
+    };
+
+    const roles = [
+      { key: 'segments', title: 'Segments', param: 's', fallback: 'S0' },
+      { key: 'days', title: 'Days', param: 'd', fallback: 'D0' },
+      { key: 'calendar', title: 'Calendar', param: 'c', fallback: 'C0' },
+    ];
+
+    const byId = Object.fromEntries(
+      Object.values(variants).flat().map(item => [item.id, item])
+    );
+
+    const params = new URLSearchParams(location.search);
+    const defaults = { segments: 'S9', days: 'D2', calendar: 'C0' };
+    const selected = Object.fromEntries(roles.map(({ key, param }) => {
+      const id = params.get(param)?.toUpperCase();
+      return [key, byId[id] ? id : defaults[key]];
+    }));
+
+    const cardsByRole = { segments: new Map(), days: new Map(), calendar: new Map() };
+    const row = document.getElementById('current-row');
+
+    function selectedIds() {
+      return roles.map(({ key }) => selected[key]).join(' · ');
+    }
+
+    function selectedIcons() {
+      return roles.map(({ key }) => byId[selected[key]].icon);
+    }
+
+    function syncUrl() {
+      const next = new URLSearchParams();
+      for (const { key, param } of roles) next.set(param, selected[key].toLowerCase());
+      history.replaceState(null, '', `?${next}`);
+    }
+
+    function renderRow() {
+      const [segments, days, calendar] = selectedIcons();
+      const ids = selectedIds();
+      row.innerHTML = `
+        <span>Selected:</span>
+        <span class="set">
+          <span class="btn is-on">${segments}</span>
+          <span class="btn is-on">${days}</span>
+          <span class="btn is-on">${calendar}</span>
+        </span>
+        <span class="ids">${ids}</span>
+        <button type="button" class="copy" data-copy>Copy IDs</button>`;
+      row.querySelector('[data-copy]').onclick = async () => {
+        const button = row.querySelector('[data-copy]');
+        try {
+          await navigator.clipboard.writeText(ids);
+          button.textContent = 'Copied';
+          setTimeout(() => { button.textContent = 'Copy IDs'; }, 1200);
+        } catch {
+          button.textContent = ids;
+        }
+      };
+    }
+
+    function select(role, id) {
+      if (!byId[id] || selected[role] === id) return;
+      const previous = cardsByRole[role].get(selected[role]);
+      previous?.classList.remove('is-selected');
+      previous?.setAttribute('aria-pressed', 'false');
+      selected[role] = id;
+      const next = cardsByRole[role].get(id);
+      next?.classList.add('is-selected');
+      next?.setAttribute('aria-pressed', 'true');
+      renderRow();
+      syncUrl();
+    }
+
+    const boards = document.getElementById('boards');
+    for (const { key, title } of roles) {
+      const items = variants[title];
+      const section = document.createElement('section');
+      section.innerHTML = `<h2 id="heading-${key}">${title}</h2>`;
+      const grid = document.createElement('div');
+      grid.className = 'grid';
+      grid.setAttribute('role', 'group');
+      grid.setAttribute('aria-labelledby', `heading-${key}`);
+      for (const item of items) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'card';
+        card.dataset.id = item.id;
+        card.setAttribute('aria-pressed', item.id === selected[key] ? 'true' : 'false');
+        if (item.id === selected[key]) card.classList.add('is-selected');
+        card.innerHTML = `
+          <div class="preview">
+            <span class="btn">${item.icon}</span>
+            <span class="btn is-on">${item.icon}</span>
+            <span class="btn lg is-on">${item.icon}</span>
+          </div>
+          <div class="meta"><strong>${item.id}</strong>${item.name}</div>`;
+        card.addEventListener('click', () => select(key, item.id));
+        cardsByRole[key].set(item.id, card);
+        grid.append(card);
+      }
+      section.append(grid);
+      boards.append(section);
+    }
+
+    renderRow();
+    syncUrl();
+  </script>
+</body>
+</html>

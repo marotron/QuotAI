@@ -13,7 +13,6 @@ private struct RingIconPreview: View {
 
     private func sample(background: NSColor, foreground: NSColor) -> some View {
         Image(nsImage: RingIcon.image(
-            look: .ringsPerQuota,
             dials: [
                 dial(avatar: .cursor, used: 38, elapsed: 52, remaining: "12d"),
                 dial(avatar: .cursor, used: 100, elapsed: 74, remaining: "6d"),
@@ -25,10 +24,7 @@ private struct RingIconPreview: View {
             showRemainingBeside: true,
             ringCenter: .icon,
             colorMode: .monochrome,
-            onPaceLo: 0.9,
-            onPaceHi: 1.1,
-            foreground: foreground,
-            paceColor: { _ in foreground }
+            foreground: foreground
         ))
         .padding(.horizontal, 6)
         .frame(height: 24)

@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+## 0.25.0 — 2026-11-30
+
+### Added
+
+- Choose **List** or **Cards** in the dropdown header or Settings → Display. The pace chart can be shown or hidden separately. Cards show usage, segmented elapsed time and reset details for Cursor, Grok Bot and Codex.
+- Codex Cards can show active 5-hour windows inside the weekly bar and a monthly billing timeline with Segments, Days and Calendar views. Set **Plan auto-renewal date** under Account → Codex to use the actual billing cycle.
+- In Rings mode, optionally combine the ordinary Codex 5-hour and weekly quotas in one segmented dial. The weekly ring can fill the circle while the 5-hour window is idle. Independently choose whether quota and time rings highlight the amount left.
+- Cards offer colored elapsed corridors, optional corridor border lines or dots, a lighter unused track, and a current elapsed mark.
+
+### Changed
+
+- **Bars** and **Rings** are the two menu-bar styles and both apply to Codex. Display has separate Cursor and Codex controls, including Cursor ring nesting and the option to hide the Codex 5-hour window until it starts.
+- **By pace** colors show green on pace, blue under pace, orange over pace, red when exhausted, and grey for unavailable or failed updates.
+- Chart **Advanced** combines Codex window and optional 5h→7d details in one chronological list. The Discrepancies list can highlight individual events. Each count bubble controls its group's colored chart regions while Advanced is open.
+- Settings help appears below the relevant control.
+
+### Fixed
+
+- Codex 5h→7d estimates use a saved weekly reading from before the 5-hour window. The app can correct understated history when the original readings are available, and omits the estimate when weekly readings are insufficient or show no measurable increase.
+- Codex calculations ignore idle 5-hour observations, match only the ordinary allowance windows, and avoid double counting weekly windows when reset timestamps shift.
+
 ## 0.24.1 — 2026-11-23
 
 ### Fixed

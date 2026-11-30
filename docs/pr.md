@@ -6,9 +6,13 @@ Last updated: 2026-11-14
 
 **0.21.0** implements optional direct-native Codex subscription quotas. The [Codex quota contract](codex-quota.md) records confirmed scope, credentials, per-window display, refresh rules and outstanding running-app verification.
 
-**0.24.0** ships the experimental opt-in Codex **5h→7d ratio** tracker (closed periods only; Advanced list with click-to-highlight band on the pace chart; idle peak-zero junk purged on load), unified below-chart refresh-failure notices, and pace-chart end-label stagger. See [codex-quota](codex-quota.md) and [`.scratch/codex-5h-weekly-ratio/spec.md`](../.scratch/codex-5h-weekly-ratio/spec.md).
+**0.24.0** ships the experimental opt-in Codex **5h→7d ratio** tracker (closed periods only; Advanced list with click-to-highlight band on the pace chart; idle peak-zero junk purged on load), unified below-chart refresh-failure notices, and pace-chart end-label stagger. See [codex-quota](codex-quota.md) and [`.scratch/codex-5h-weekly-ratio/spec.md`](../.scratch/codex-5h-weekly-ratio/spec.md). The 0.25 candidate measures weekly change from the saved reading before the short window opened.
 
 **0.24.1** fixes pace-chart Advanced crashing when opened with no discrepancy clusters (`discrepancyClusters[0]` trap while measuring the popover).
+
+Candidate decision 2026-11-29. The pace chart’s Advanced section has an expandable list for Codex 5-hour windows, with ratio details when tracking is enabled, and a selectable Discrepancies list. Both lists open at the latest record. Each Advanced tab’s count bubble independently controls the teal Codex or purple discrepancy regions. Showing a region opens its list. Hiding it keeps the current list state. Clicking the tab label expands or collapses the history independently of region visibility. Closing Advanced hides both layers until it is reopened. See the [Codex quota contract](codex-quota.md).
+
+**0.25.0**: dropdown **List** / **Cards** layout and optional pace chart; provider allowance cards; Codex week-strip and monthly billing section; Settings **Plan auto-renewal date** for cycle bounds; account-scoped window observation history; optional **Hide 5-hour window until started**; Cards timing typography aligned to proto; optional **Color elapsed by corridor**, **Corridor markers**, and **Wash unused usage track** on Cards. Handoff: [`.scratch/codex-quota-utilization/spec.md`](../.scratch/codex-quota-utilization/spec.md).
 
 Locked target 2026-11-15: optional segmented menu-bar elapsed rings use the wider-gap prototype treatment. See the [segmented elapsed ring contract](segmented-elapsed-ring.md) for scope, open details and pending acceptance; implemented for 0.23.0; the supplied menu-bar appearance was approved, with remaining acceptance checks pending.
 
@@ -25,8 +29,10 @@ macOS menu-bar app for understanding Cursor Spending quota, time to reset, and c
 ## Meters and presentation — existing baseline
 
 - **Meters:** Cursor Models, optional Other Models, and Grok Bot. Cursor Models and Other share a billing cycle; Grok has its own reported start/reset.
-- **Menu bar:** bars, individual quota rings, nested Cursor rings, or pace segments; configurable labels, ring center content, and colors. Center icons are drawn at 50% opacity with per-icon inset inside the innermost ring: Cursor 0.55 pt, Grok 0.6 pt, and Codex 0.7 pt (candidate decision 2026-11-15; running-app check pending). Candidate decision 2026-11-15: adjacent ring dials use consistent spacing across providers (visual verification pending). Nested Cursor alternates Models and Other; corridor alerts can blink the affected ring.
-- **Window panel:** used %, elapsed %, neutral pace %, corridor status, reset time, pace-history chart, and actions. Menu pins choose action/display rows; Compact uses two columns and Normal one.
+- **Menu bar:** Bars or Rings, with configurable labels, ring center content, and colors. In By pace mode, quota fills use the light Cards palette and turn grey when the reading is unavailable or a refresh fails. Settings → Display → Cursor groups Show Other Models and Nest Cursor rings. Nesting puts the two Cursor quotas in one dial when Rings is selected and Other Models is visible. Center icons are drawn at 50% opacity with per-icon inset inside the innermost ring: Cursor 0.55 pt, Grok 0.6 pt, and Codex 0.7 pt (candidate decision 2026-11-15; running-app check pending). Candidate decision 2026-11-15: adjacent ring dials use consistent spacing across providers (visual verification pending). Nested Cursor alternates Models and Other; corridor alerts can blink the affected ring.
+- **Codex display:** Settings → Display → Codex contains the menu-bar visibility and idle 5-hour window switches.
+- **Codex split ring:** optional segmented dial for the ordinary 5-hour and weekly windows in Rings mode, with independent quota-left and time-left readings on dials with separate bands. Bars shows each visible Codex window as a bar. See the [Codex quota contract](codex-quota.md).
+- **Window panel:** used %, elapsed %, neutral pace %, corridor status, reset time, pace-history chart, and actions. Menu pins choose action/display rows; Compact uses two columns and Normal one. Decision 2026-11-25: optional **List** (meter matrix) or **Cards** (provider allowance cards) via header controls, Settings → Display, and an optional Actions shortcut; pace chart visibility is independent (defaults on). Status: included in 0.25.0. See the [Codex quota contract](codex-quota.md) for verification coverage.
 - **Actions:** Refresh all / Cursor / Grok Bot, Settings, About, Quit, and **Open Cursor Spending** → `https://cursor.com/dashboard/spending`.
 - **Unavailable data:** never fabricate a zero. Missing Grok does not make a valid Cursor meter unavailable. Transient refresh failures retain prior values and show error/freshness information.
 - **About:** version, short commit SHA, embedded changelog, and release links; panel version opens the changelog. The panel version text aligns with the right edge of the meter text, including on hover (2026-11-14; visual verification pending).
@@ -51,7 +57,7 @@ macOS menu-bar app for understanding Cursor Spending quota, time to reset, and c
 
 - Pace ratio is `r = percentUsed / (100 × elapsedFraction)`, with the existing early-period clamp. Panel pace text is a neutral percentage; missing period information yields unavailable pace.
 - Ratio and corridor significance are separate. Corridors on the used/elapsed plane determine quiet / under / over / exhausted; the old ratio dead zone is not the chrome rule.
-- Cursor Models and Other share a corridor profile; Grok has its own. In by-level color mode, quiet/alerts-off is neutral, under blue, over orange, exhausted red; blink is configurable. [Pace chrome](pace-chrome.md) is the detailed color/blink contract.
+- Cursor Models and Other share a corridor profile; Grok has its own. In By pace mode, the quota fill is green on pace, blue under pace, orange over pace, and red when exhausted. With corridor alerts off, fills are neutral. Significant pace can blink. [Pace chrome](pace-chrome.md) is the detailed color/blink contract.
 - Blink, notification, and email use corridor significance; notification/email apply cooldown and de-duplication. Discrepancy notifications are separate.
 - The surplus/deficit pace redesign remains undecided; it is not adopted by this specification.
 
@@ -78,6 +84,8 @@ Activity-interval matching requires valid same-meter readings before activity an
 Settings cover account/auth, refresh, display, menu pins/density, pace alerts, and optional discrepancy detection/notifications. Distribution is GitHub Releases with DMGs and manual updates; builds are ad-hoc signed unless signing/notarization is configured. See [CI/CD](agents/ci-cd.md).
 
 Decision 2026-11-14, 0.20.0: Settings separates **Account** (Cursor authentication, spending link, and activity diagnostics) from **Refresh** (status, manual refresh, cadence, and automatic refresh policies). The implementation is pending running-app layout verification; see [automatic refresh](automatic-refresh.md).
+
+Decision 2026-11-25, 0.25.0-rc.7: Account’s shared auth block (Re-auth / Paste token / Open Spending) uses the section label **Cursor & Grok Bot**, matching Codex’s labeled section; Grok Bot has no separate credentials.
 
 - xAI Management API
 - Extending AIMonitor
@@ -115,3 +123,6 @@ Decision 2026-11-15: refresh indicators continue rotating for one second after c
 Decision 2026-11-16: the Codex blocked-usage notice is suppressed when an ordinary Codex window is exhausted; otherwise it appears below the chart after any discrepancy notice. See [Codex quota contract](codex-quota.md). Seeded native notice states verified 2026-11-16; live account acceptance pending.
 
 Decision 2026-11-17: offline and other refresh failures show one below-chart notice (same chrome as discrepancy) naming who failed; dim failed meters and amber-tint only those providers’ age badges. See [Codex quota contract](codex-quota.md).
+
+
+Decision 2026-11-30: Display → Corridor markers chooses None, Border lines or colored Dots just above Cards usage bars. The dots fit between stacked usage bars at the existing spacing. Existing enabled border-line preferences remain enabled until explicitly changed.
