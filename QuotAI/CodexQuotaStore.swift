@@ -47,8 +47,18 @@ final class CodexQuotaStore: ObservableObject {
         didSet {
             guard !preview else { return }
             defaults.set(enabled, forKey: "codexEnabled")
-            if enabled { loadCredentials() }
-            else { generation += 1; loginTask?.cancel(); isSigningIn = false }
+            if enabled {
+                loadCredentials()
+            } else {
+                generation += 1
+                loginTask?.cancel()
+                isSigningIn = false
+                // Drop observation + pace Codex history with disable (spec §6).
+                try? onHistoryReset?()
+                windows = []
+                ordinaryUsageAllowed = nil
+                lastRefreshed = nil
+            }
             changed()
         }
     }
@@ -64,7 +74,24 @@ final class CodexQuotaStore: ObservableObject {
         }
     }
     static let trackFiveHourWeeklyRatioKey = "codexTrackFiveHourWeeklyRatio"
+    /// When on, hide the ≈5-hour window from menu bar and dropdown until used % > 0. Off by default.
+    @Published var hideUnstartedFiveHourWindow: Bool {
+        didSet {
+            guard !preview else { return }
+            defaults.set(hideUnstartedFiveHourWindow, forKey: Self.hideUnstartedFiveHourWindowKey)
+            changed()
+        }
+    }
+    static let hideUnstartedFiveHourWindowKey = "codexHideUnstartedFiveHourWindow"
     @Published private(set) var windows: [CodexQuotaWindow] = []
+
+    /// Windows shown in the menu bar and dropdown (respects `hideUnstartedFiveHourWindow`).
+    var displayWindows: [CodexQuotaWindow] {
+        CodexFiveHourWeeklyRatioWindows.displayWindows(
+            windows,
+            hideUnstartedShort: hideUnstartedFiveHourWindow
+        )
+    }
     @Published private(set) var lastRefreshed: Date?
     @Published private(set) var error: String?
     @Published private(set) var email: String?
@@ -73,6 +100,8 @@ final class CodexQuotaStore: ObservableObject {
     @Published private(set) var isSigningIn = false
     @Published private(set) var ordinaryUsageAllowed: Bool?
     @Published private(set) var rules: [String: CodexRefreshRule] = [:]
+
+    var activeAccountID: String? { credentials?.accountID }
 
     var onScheduleChange: (() -> Void)?
     var onHistoryReset: (() throws -> Void)?
@@ -93,6 +122,7 @@ final class CodexQuotaStore: ObservableObject {
         enabled = !preview && defaults.bool(forKey: "codexEnabled")
         showInMenuBar = !preview && defaults.bool(forKey: "codexShowInMenuBar")
         trackFiveHourWeeklyRatio = !preview && defaults.bool(forKey: Self.trackFiveHourWeeklyRatioKey)
+        hideUnstartedFiveHourWindow = !preview && defaults.bool(forKey: Self.hideUnstartedFiveHourWindowKey)
         if !preview {
             if let data = defaults.data(forKey: "codexRefreshRules"),
                let decoded = try? JSONDecoder().decode([String: CodexRefreshRule].self, from: data) {

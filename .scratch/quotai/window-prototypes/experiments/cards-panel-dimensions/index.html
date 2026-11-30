@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cards panel dimensions · QuotAI</title>
+  <style>
+    :root {
+      --bg: #e8e9ec;
+      --ink: #1d1d1f;
+      --muted: #6e6e73;
+      --card: #f6f6f8;
+      --line: #c7c7cc;
+      --accent: #007aff;
+      --meas: #ff2d55;
+      --swift: #34c759;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 32px 64px;
+      background: var(--bg);
+      color: var(--ink);
+      font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    }
+    h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: -0.02em; }
+    .lede { color: var(--muted); max-width: 72ch; margin: 0 0 18px; }
+    .meta {
+      display: flex; flex-wrap: wrap; gap: 8px 14px;
+      margin: 0 0 22px; color: var(--muted); font-size: 12px;
+    }
+    .meta code {
+      font: 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: #fff8; border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px;
+    }
+    .controls {
+      display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center;
+      margin: 0 0 18px; padding: 10px 12px; background: var(--card);
+      border: 1px solid var(--line); border-radius: 8px;
+    }
+    .controls label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(320px, 520px) minmax(320px, 1fr);
+      gap: 22px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .pane {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px;
+      box-shadow: 0 10px 28px #0001;
+    }
+    .pane h2 {
+      margin: 0 0 10px;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .shot-wrap {
+      position: relative;
+      width: 100%;
+      background:
+        linear-gradient(45deg, #d0d0d4 25%, transparent 25%) 0 0 / 16px 16px,
+        linear-gradient(-45deg, #d0d0d4 25%, transparent 25%) 0 0 / 16px 16px,
+        #bbb;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .shot-wrap img {
+      display: block;
+      width: 100%;
+      height: auto;
+      vertical-align: top;
+    }
+    .shot-wrap svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .shot-wrap svg .box {
+      fill: color-mix(in srgb, var(--c, var(--accent)) 12%, transparent);
+      stroke: var(--c, var(--accent));
+      stroke-width: 1.25;
+      vector-effect: non-scaling-stroke;
+    }
+    .shot-wrap svg .label {
+      font: 600 11px/1.2 -apple-system, BlinkMacSystemFont, sans-serif;
+      fill: var(--c, var(--accent));
+      paint-order: stroke fill;
+      stroke: #fff; stroke-width: 3px; stroke-linejoin: round;
+    }
+    .schematic {
+      width: 100%;
+      max-width: 470px;
+      margin: 0 auto;
+      background: #efeff2;
+      border-radius: 10px;
+      border: 0.5px solid #0002;
+      overflow: hidden;
+    }
+    .schematic svg { display: block; width: 100%; height: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-top: 14px;
+    }
+    th, td {
+      text-align: left;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
+    td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    td.ok { color: #1a7f37; }
+    td.warn { color: #a15c00; }
+    .swatch {
+      display: inline-block; width: 8px; height: 8px; border-radius: 2px;
+      margin-right: 6px; vertical-align: middle;
+    }
+    .note {
+      margin-top: 12px; padding: 10px 12px; border-radius: 8px;
+      background: #fff8; border: 1px solid var(--line); color: var(--muted); font-size: 12px;
+    }
+    .legend { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <h1>Cards panel dimensions</h1>
+  <p class="lede">
+    Side-by-side of a native <strong>0.25.0-rc.13</strong> Cards screenshot and a dimension plot.
+    Pixel boxes are calibrated from the Grok 100% usage track
+    (<code>774px = 422pt</code> → scale <code>~1.834 px/pt</code>).
+    Swift source values are the contract; screenshot values are measured.
+  </p>
+  <div class="meta">
+    <span>Source <code>native-rc13-cards.png</code> 946×1024</span>
+    <span>Panel contract <code>470 pt</code> wide</span>
+    <span>Bottom pad (swift) <code>5 pt</code> · measured under Quit row ≈ <code>6.2 pt</code></span>
+  </div>
+
+  <div class="controls">
+    <label><input type="checkbox" id="tog-overlay" checked /> Screenshot overlays</label>
+    <label><input type="checkbox" id="tog-labels" checked /> Overlay labels</label>
+    <label><input type="checkbox" id="tog-rules" checked /> Rules</label>
+    <label><input type="checkbox" id="tog-cards" checked /> Cards</label>
+    <label><input type="checkbox" id="tog-quit" checked /> Quit / bottom pad</label>
+  </div>
+
+  <div class="grid">
+    <section class="pane">
+      <h2>Native screenshot · measured</h2>
+      <div class="shot-wrap" id="shot">
+        <img src="native-rc13-cards.png" alt="QuotAI menu panel Cards view, 0.25.0-rc.13" width="946" height="1024" />
+        <svg id="overlay" viewBox="0 0 946 1024" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+      </div>
+      <div class="legend">
+        <span><i class="swatch" style="background:#007aff"></i>Panel</span>
+        <span><i class="swatch" style="background:#34c759"></i>Cards</span>
+        <span><i class="swatch" style="background:#ff3b30"></i>Usage bar</span>
+        <span><i class="swatch" style="background:#ff9500"></i>Quit row</span>
+        <span><i class="swatch" style="background:#ff2d55"></i>Bottom pad</span>
+        <span><i class="swatch" style="background:#8e8e93"></i>Rules</span>
+      </div>
+    </section>
+
+    <section class="pane">
+      <h2>Swift layout plot · pt</h2>
+      <div class="schematic" id="schematic"></div>
+      <div class="note">
+        Schematic uses Swift constants (not screenshot pixels). Cards heights in the table below
+        are screenshot-measured; stack spacing is <code>7</code>, card pad <code>10</code>, outer inset <code>14</code>.
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>Element</th><th>Swift (pt)</th><th>Screenshot (pt)</th><th>Notes</th></tr>
+        </thead>
+        <tbody id="dim-table"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <script>
+    const M = {
+      scale: 774 / 422,
+      panel: { x: 86 - 24 * (774 / 422), y: 35, w: 470 * (774 / 422), h: 939 },
+      cards: [
+        { name: "Cursor", y0: 109, y1: 276, h: 72.51 },
+        { name: "Grok Bot", y0: 298, y1: 432, h: 54.52 },
+        { name: "Codex", y0: 454, y1: 632, h: 78.51 },
+      ],
+      cardLR: [67, 878],
+      usage: { x: 86, y: 349, w: 774, h: 25 },
+      rules: [/* filled from measured */],
+      quit: {
+        rowTop: 35 + 483.24 * (774 / 422),
+        rowH: 22 * (774 / 422),
+        padBelow: 6.17,
+      },
+      swift: {
+        panelW: 470, padTop: 5, padBottom: 5,
+        statusMinH: 20, statusPadH: 14, statusPadV: 2,
+        rulePadV: 5, rulePadH: 14, ruleLine: 1,
+        cardsOuter: 14, cardsTop: 2, cardsBottom: 4, cardsGap: 7,
+        cardPad: 10, cardRadius: 8, headerH: 12, headerGap: 8,
+        usageH: 14, elapsedH: 4, timingH: 12, contentGap: 4,
+        weekStripH: 4, subtleToggleH: 16,
+        actionOuter: 5, actionInset: 9, actionRowH: 22, actionFont: 11,
+      },
+    };
+
+    // Measured hairlines that look like PanelRule (padH 14)
+    M.rules = [35 + 133.58 * M.scale, 35 + 327.68 * M.scale, 35 + 475.43 * M.scale];
+
+    const rows = [
+      ["Panel width", "470", "≈470 (calibrated)", "frame width"],
+      ["Panel height", "content-sized", "512.0", "screenshot opaque span"],
+      ["Panel pad top / bottom", "5 / 5", "— / ≈6.2 under Quit row", "rc.13 bottom matches side inset"],
+      ["Status row min height", "20", "—", "padH 14 · padV 2 · font 10"],
+      ["PanelRule (plain)", "5+1+5 = 11", "hairlines @ 133.6 / 327.7 / 475.4", "padH 14"],
+      ["Cards outer inset", "14", "≈13.6–14.2", "aligns with chart well"],
+      ["Cards stack spacing", "7", "≈12 gap (incl. soft edges)", "VStack spacing"],
+      ["Card padding", "10", "≈10.4", "radius 8"],
+      ["Card header", "12 + 8 below", "—", "avatar 12 · title 10 semibold"],
+      ["Cursor card height", "content", "72.5", "2 usage + elapsed + timing"],
+      ["Grok Bot card height", "content", "54.5", "1 usage + elapsed + timing"],
+      ["Codex card height", "content", "78.5", "weekly + week strip + timing"],
+      ["Usage split bar", "14", "13.6 (Grok 100%)", "radius 4 · calibration track"],
+      ["Usage track width", "422", "422 (774px)", "470 − 28 − 20"],
+      ["Elapsed segment bar", "4", "—", "segment gap 3 · radius 2"],
+      ["Timing row", "10 / line box 12", "—", "no minimumScaleFactor"],
+      ["Week sessions strip", "4 (+ caption)", "—", "Codex only"],
+      ["Subtle toggle", "16 × padH 6", "—", "font 10"],
+      ["Action row (compact)", "minH 22 · font 11 · inset 9", "Quit row ≈22", "outer .padding H 5"],
+      ["Quit text inset", "5 + 9 = 14", "≈20 (glyph ink)", "bearing / AA beyond layout box"],
+      ["Bottom pad under Quit", "5", "≈6.2", "matches L/R outer 5"],
+    ];
+
+    function deltaClass(swift, meas) {
+      if (!meas || meas === "—" || swift.includes("content")) return "";
+      const sn = parseFloat(String(swift).replace(/[^0-9.]/g, ""));
+      const mn = parseFloat(String(meas).replace(/[^0-9.]/g, ""));
+      if (!Number.isFinite(sn) || !Number.isFinite(mn)) return "";
+      return Math.abs(sn - mn) <= 1.5 ? "ok" : "warn";
+    }
+
+    const tbody = document.getElementById("dim-table");
+    for (const [el, sw, me, note] of rows) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${el}</td><td class="num">${sw}</td><td class="num ${deltaClass(sw, me)}">${me}</td><td>${note}</td>`;
+      tbody.appendChild(tr);
+    }
+
+    function drawOverlay() {
+      const svg = document.getElementById("overlay");
+      const show = document.getElementById("tog-overlay").checked;
+      const labels = document.getElementById("tog-labels").checked;
+      const showRules = document.getElementById("tog-rules").checked;
+      const showCards = document.getElementById("tog-cards").checked;
+      const showQuit = document.getElementById("tog-quit").checked;
+      svg.innerHTML = "";
+      if (!show) return;
+
+      const add = (x, y, w, h, color, label, group) => {
+        if (group === "rules" && !showRules) return;
+        if (group === "cards" && !showCards) return;
+        if (group === "quit" && !showQuit) return;
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        g.style.setProperty("--c", color);
+        const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        r.setAttribute("class", "box");
+        r.setAttribute("x", x); r.setAttribute("y", y);
+        r.setAttribute("width", Math.max(w, 1)); r.setAttribute("height", Math.max(h, 1));
+        r.setAttribute("rx", 2);
+        g.appendChild(r);
+        if (labels && label) {
+          const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          t.setAttribute("class", "label");
+          t.setAttribute("x", x + 4);
+          t.setAttribute("y", Math.max(12, y - 4));
+          t.textContent = label;
+          g.appendChild(t);
+        }
+        svg.appendChild(g);
+      };
+
+      add(M.panel.x, M.panel.y, M.panel.w, M.panel.h, "#007aff", "Panel 470 × 512 pt", "panel");
+      M.cards.forEach((c, i) => {
+        add(M.cardLR[0], c.y0, M.cardLR[1] - M.cardLR[0], c.y1 - c.y0 + 1, "#34c759",
+          `${c.name} · ${c.h.toFixed(1)} pt`, "cards");
+      });
+      add(M.usage.x, M.usage.y, M.usage.w, M.usage.h, "#ff3b30", "Usage 14 pt (meas 13.6)", "cards");
+      M.rules.forEach((y, i) => {
+        add(M.panel.x + 14 * M.scale, y, (470 - 28) * M.scale, Math.max(2, M.scale * 0.6),
+          "#8e8e93", `Rule`, "rules");
+      });
+      add(M.panel.x + 5 * M.scale, M.quit.rowTop, (470 - 10) * M.scale, M.quit.rowH,
+        "#ff9500", "Quit row 22", "quit");
+      const padY = M.quit.rowTop + M.quit.rowH;
+      const padH = M.panel.y + M.panel.h - padY;
+      add(M.panel.x, padY, M.panel.w, padH, "#ff2d55",
+        `Bottom pad ≈${M.quit.padBelow.toFixed(1)} (swift 5)`, "quit");
+    }
+
+    function drawSchematic() {
+      const s = M.swift;
+      const W = 470;
+      // Approximate vertical stack for illustration (not pixel-matched to screenshot heights)
+      const cardsH = [72.5, 54.5, 78.5];
+      let y = 0;
+      const parts = [];
+      const push = (h, fill, label, dim) => {
+        parts.push({ y, h, fill, label, dim });
+        y += h;
+      };
+      push(s.padTop, "#007aff22", "pad top", "5");
+      push(s.statusMinH + s.statusPadV * 2, "#00000008", "Status row", "minH 20 · padH 14");
+      push(s.rulePadV * 2 + s.ruleLine, "#8e8e9322", "Rule", "11");
+      push(s.cardsTop, "#af52de22", "cards padTop", "2");
+      cardsH.forEach((ch, i) => {
+        push(ch, "#34c75918", ["Cursor", "Grok Bot", "Codex"][i] + " card", `h ${ch} · pad 10`);
+        if (i < cardsH.length - 1) push(s.cardsGap, "#0000", "gap", "7");
+      });
+      push(s.cardsBottom, "#af52de22", "cards padBottom", "4");
+      push(s.rulePadV * 2 + s.ruleLine + 8, "#8e8e9322", "ACTIONS rule", "titled ~13");
+      // pins omitted in this screenshot state
+      push(s.rulePadV * 2 + s.ruleLine, "#8e8e9322", "Rule", "11");
+      push(s.actionRowH, "#ff950028", "Settings… / About", "22 compact");
+      push(s.rulePadV * 2 + s.ruleLine, "#8e8e9322", "Rule", "11");
+      push(s.actionRowH, "#ff950028", "Quit QuotAI", "22");
+      push(s.padBottom, "#ff2d5528", "pad bottom", "5");
+
+      const H = y;
+      const svgNS = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(svgNS, "svg");
+      const topGutter = 28;
+      svg.setAttribute("viewBox", `-48 ${-topGutter} ${W + 96} ${H + topGutter}`);
+      svg.setAttribute("role", "img");
+      svg.setAttribute("aria-label", "Swift layout schematic in points");
+
+      // Outer panel
+      const panel = document.createElementNS(svgNS, "rect");
+      panel.setAttribute("x", 0); panel.setAttribute("y", 0);
+      panel.setAttribute("width", W); panel.setAttribute("height", H);
+      panel.setAttribute("rx", 10);
+      panel.setAttribute("fill", "#f4f4f6");
+      panel.setAttribute("stroke", "#0002");
+      svg.appendChild(panel);
+
+      // Horizontal width dims
+      const widthLine = document.createElementNS(svgNS, "path");
+      widthLine.setAttribute("d", `M0,-16 H${W} M0,-20 V-12 M${W},-20 V-12`);
+      widthLine.setAttribute("stroke", "#007aff");
+      widthLine.setAttribute("fill", "none");
+      widthLine.setAttribute("stroke-width", "1");
+      svg.appendChild(widthLine);
+      const widthLabel = document.createElementNS(svgNS, "text");
+      widthLabel.setAttribute("x", W / 2); widthLabel.setAttribute("y", -22);
+      widthLabel.setAttribute("text-anchor", "middle");
+      widthLabel.setAttribute("fill", "#007aff");
+      widthLabel.setAttribute("font-size", "11");
+      widthLabel.setAttribute("font-weight", "600");
+      widthLabel.textContent = "470 pt";
+      svg.appendChild(widthLabel);
+
+      // Left inset markers for cards
+      const inset = document.createElementNS(svgNS, "rect");
+      const cardsTopY = parts.find(p => p.label.startsWith("Cursor")).y;
+      const cardsBot = parts.find(p => p.label.startsWith("Codex"));
+      const cardsBottomY = cardsBot.y + cardsBot.h;
+      inset.setAttribute("x", s.cardsOuter);
+      inset.setAttribute("y", cardsTopY);
+      inset.setAttribute("width", W - s.cardsOuter * 2);
+      inset.setAttribute("height", cardsBottomY - cardsTopY);
+      inset.setAttribute("fill", "none");
+      inset.setAttribute("stroke", "#af52de");
+      inset.setAttribute("stroke-dasharray", "4 3");
+      inset.setAttribute("stroke-width", "1");
+      svg.appendChild(inset);
+
+      parts.forEach((p) => {
+        if (p.h <= 0) return;
+        const r = document.createElementNS(svgNS, "rect");
+        r.setAttribute("x", p.label.includes("card") ? s.cardsOuter : 0);
+        r.setAttribute("y", p.y);
+        r.setAttribute("width", p.label.includes("card") ? W - s.cardsOuter * 2 : W);
+        r.setAttribute("height", p.h);
+        r.setAttribute("fill", p.fill);
+        if (p.label.includes("card")) {
+          r.setAttribute("rx", "8");
+          r.setAttribute("stroke", "#34c75999");
+          r.setAttribute("stroke-width", "1");
+        }
+        svg.appendChild(r);
+
+        // Inner card pad guide
+        if (p.label.includes("card")) {
+          const inner = document.createElementNS(svgNS, "rect");
+          inner.setAttribute("x", s.cardsOuter + s.cardPad);
+          inner.setAttribute("y", p.y + s.cardPad);
+          inner.setAttribute("width", W - (s.cardsOuter + s.cardPad) * 2);
+          inner.setAttribute("height", Math.max(4, p.h - s.cardPad * 2));
+          inner.setAttribute("fill", "none");
+          inner.setAttribute("stroke", "#ff3b3088");
+          inner.setAttribute("stroke-dasharray", "3 2");
+          svg.appendChild(inner);
+        }
+
+        if (p.label && p.h >= 5) {
+          const t = document.createElementNS(svgNS, "text");
+          t.setAttribute("x", (p.label.includes("card") ? s.cardsOuter : 0) + 8);
+          t.setAttribute("y", p.y + Math.min(p.h - 2, 12));
+          t.setAttribute("fill", "#1d1d1f");
+          t.setAttribute("font-size", "10");
+          t.textContent = p.label;
+          svg.appendChild(t);
+        }
+
+        // Right-side dimension ticks
+        if (p.dim && p.h >= 4) {
+          const x0 = W + 8;
+          const mid = p.y + p.h / 2;
+          const tick = document.createElementNS(svgNS, "path");
+          tick.setAttribute("d", `M${x0},${p.y} V${p.y + p.h} M${x0 - 3},${p.y} H${x0 + 3} M${x0 - 3},${p.y + p.h} H${x0 + 3}`);
+          tick.setAttribute("stroke", "#6e6e73");
+          tick.setAttribute("fill", "none");
+          tick.setAttribute("stroke-width", "1");
+          svg.appendChild(tick);
+          const dt = document.createElementNS(svgNS, "text");
+          dt.setAttribute("x", x0 + 6);
+          dt.setAttribute("y", mid + 3);
+          dt.setAttribute("fill", "#6e6e73");
+          dt.setAttribute("font-size", "9");
+          dt.setAttribute("font-variant-numeric", "tabular-nums");
+          dt.textContent = p.dim;
+          svg.appendChild(dt);
+        }
+      });
+
+      // Side inset callouts
+      const leftInset = document.createElementNS(svgNS, "text");
+      leftInset.setAttribute("x", -6);
+      leftInset.setAttribute("y", cardsTopY + 40);
+      leftInset.setAttribute("text-anchor", "end");
+      leftInset.setAttribute("fill", "#af52de");
+      leftInset.setAttribute("font-size", "9");
+      leftInset.textContent = "14";
+      svg.appendChild(leftInset);
+
+      const bottomCall = document.createElementNS(svgNS, "text");
+      bottomCall.setAttribute("x", W / 2);
+      bottomCall.setAttribute("y", H - 1.5);
+      bottomCall.setAttribute("text-anchor", "middle");
+      bottomCall.setAttribute("fill", "#ff2d55");
+      bottomCall.setAttribute("font-size", "9");
+      bottomCall.setAttribute("font-weight", "600");
+      bottomCall.textContent = "bottom 5 = side 5";
+      svg.appendChild(bottomCall);
+
+      document.getElementById("schematic").appendChild(svg);
+    }
+
+    ["tog-overlay", "tog-labels", "tog-rules", "tog-cards", "tog-quit"].forEach((id) => {
+      document.getElementById(id).addEventListener("change", drawOverlay);
+    });
+
+    drawOverlay();
+    drawSchematic();
+  </script>
+</body>
+</html>

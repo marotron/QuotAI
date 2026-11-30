@@ -7,6 +7,7 @@ public enum MenuPin: String, CaseIterable, Hashable, Sendable {
     case refreshGrok = "pinRefreshGrok"
     case refreshInterval = "pinRefreshInterval"
     case openCursorSpending = "pinOpenCursorSpending"
+    case showQuotaViewSwitch = "pinShowQuotaViewSwitch"
     case iconLook = "pinIconLook"
     case colorMode = "pinColorMode"
     case showOtherModels = "pinShowOtherModels"
@@ -20,7 +21,7 @@ public enum MenuPin: String, CaseIterable, Hashable, Sendable {
 
     public var group: MenuPinGroup {
         switch self {
-        case .refreshAll, .refreshCursor, .refreshGrok, .refreshInterval, .openCursorSpending:
+        case .refreshAll, .refreshCursor, .refreshGrok, .refreshInterval, .openCursorSpending, .showQuotaViewSwitch:
             return .actions
         case .iconLook, .colorMode, .showOtherModels, .ringCenterContent:
             return .display

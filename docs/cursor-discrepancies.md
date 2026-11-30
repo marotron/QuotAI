@@ -73,6 +73,8 @@ These are semantic outcomes, not a requirement for a particular enum/schema desi
 
 Only warning-eligible results are clustered into warning chart bands/strip and selected for the primary notice. External activity without a verified Cursor debit expectation and cases lacking observation coverage are not warning-eligible. Adequately observed no-increase cases must not all be discarded as noise: the dataset includes a confirmed genuine cluster. Their automatic eligibility policy must be resolved against both positive and negative examples before release. When no eligible results remain, the old warning/marks clear. Existing advanced-list layout can be reused; this contract does not require a new screen or manual confirmation feature.
 
+In the chart’s **Advanced → Discrepancies** tab, the latest cluster is selected by default. Expanding its details opens at the newest event. Events run from oldest to newest, and the arrows navigate between clusters. Select an event to mark its timestamp with a purple band and line on the pace chart. The count bubble in **Advanced → Discrepancies** controls purple bands and markers independently of the teal Codex layer. Showing the bands opens the list. Hiding the bands preserves the current list state. The chart only shows the bands while Advanced is open.
+
 Discrepancy delivery is separate from corridor blink/notify/email. Respect detection and discrepancy-notification settings, evaluate current eligibility before delivery, and preserve stable de-duplication for unchanged eligible results. Reconciliation/migration must not notify about removed or downgraded historical warnings. It cannot retract notifications already delivered by macOS.
 
 ## Persistence, migration, and ingestion

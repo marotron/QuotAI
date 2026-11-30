@@ -24,6 +24,11 @@ final class CodexFiveHourWeeklyRatioTests: XCTestCase {
         )
     }
 
+    private func weeklySample(_ used: Double, at stamp: Date, periodStart: Date? = nil) -> PaceHistorySample {
+        PaceHistorySample(meterId: .codex("codex.secondary"), usedPct: used,
+            elapsedPct: 0, timestamp: stamp, periodStart: periodStart ?? t0.addingTimeInterval(-86_400))
+    }
+
     // MARK: - Window pair by duration
 
     func testSelectsShortAndLongWindowsByDurationNotSlot() {
@@ -58,19 +63,135 @@ final class CodexFiveHourWeeklyRatioTests: XCTestCase {
         XCTAssertNil(CodexFiveHourWeeklyRatioWindows.selectPair(from: []))
     }
 
+    func testRatioPairDoesNotUseWeeklyWindowFromAnotherBucket() {
+        let short = window(id: "codex.primary", slot: "primary", used: 10, duration: shortDuration, resetsAt: t0)
+        let additional = window(id: "research.secondary", slot: "secondary", used: 5, duration: longDuration, resetsAt: t0)
+        let weekly = window(id: "codex.secondary", slot: "secondary", used: 20, duration: longDuration, resetsAt: t0)
+        XCTAssertNil(CodexFiveHourWeeklyRatioWindows.selectPair(from: [short, additional]))
+        XCTAssertEqual(CodexFiveHourWeeklyRatioWindows.selectPair(from: [additional, short, weekly])?.long.id, weekly.id)
+        XCTAssertEqual(CodexFiveHourWeeklyRatioWindows.weeklyWindow(from: [additional, weekly])?.id, weekly.id)
+    }
+
+    // MARK: - Hide unstarted short window
+
+    func testMenuBarSplitUsesOnlyVisibleOrdinaryWindows() {
+        let short = window(id: "codex.secondary", slot: "secondary", used: 0, duration: shortDuration, resetsAt: nil)
+        let weekly = window(id: "codex.primary", slot: "primary", used: 28, duration: longDuration, resetsAt: nil)
+        let extraShort = window(id: "research.primary", slot: "primary", used: 10, duration: shortDuration, resetsAt: nil)
+        let windows = [extraShort, weekly, short]
+
+        let pair = CodexFiveHourWeeklyRatioWindows.menuBarSplitPair(from: windows)
+        XCTAssertEqual(pair?.short.id, short.id)
+        XCTAssertEqual(pair?.long.id, weekly.id)
+        XCTAssertNil(CodexFiveHourWeeklyRatioWindows.menuBarSplitPair(from: [extraShort, weekly]))
+        let visible = CodexFiveHourWeeklyRatioWindows.displayWindows(windows, hideUnstartedShort: true)
+        XCTAssertNil(CodexFiveHourWeeklyRatioWindows.menuBarSplitPair(from: visible))
+    }
+
+    func testIdleMenuBarLayoutCanExpandOrKeepEitherSplitPresentation() {
+        let idle = window(id: "codex.primary", slot: "primary", used: 0, duration: shortDuration, resetsAt: nil)
+        var unavailable = idle
+        unavailable.usedPercent = nil
+        var started = idle
+        started.usedPercent = 0.1
+
+        for hide in [false, true] {
+            XCTAssertEqual(CodexFiveHourWeeklyRatioWindows.menuBarSplitLayout(
+                short: idle, hideUnstartedShort: hide, expandIdle: true), .fullWeekly)
+            XCTAssertEqual(CodexFiveHourWeeklyRatioWindows.menuBarSplitLayout(
+                short: unavailable, hideUnstartedShort: hide, expandIdle: true), .fullWeekly)
+            XCTAssertEqual(CodexFiveHourWeeklyRatioWindows.menuBarSplitLayout(
+                short: idle, hideUnstartedShort: hide, expandIdle: false), .split(showShort: !hide))
+            for expand in [false, true] {
+                XCTAssertEqual(CodexFiveHourWeeklyRatioWindows.menuBarSplitLayout(
+                    short: started, hideUnstartedShort: hide, expandIdle: expand), .split(showShort: true))
+            }
+        }
+    }
+
+    func testDisplayWindowsHidesIdleShortWhenEnabled() {
+        let short = window(
+            id: "codex.primary",
+            slot: "primary",
+            used: 0,
+            duration: shortDuration,
+            resetsAt: t0.addingTimeInterval(shortDuration)
+        )
+        let long = window(
+            id: "codex.secondary",
+            slot: "secondary",
+            used: 28,
+            duration: longDuration,
+            resetsAt: t0.addingTimeInterval(longDuration)
+        )
+        let raw = [short, long]
+        XCTAssertEqual(
+            CodexFiveHourWeeklyRatioWindows.displayWindows(raw, hideUnstartedShort: false).map(\.id),
+            ["codex.primary", "codex.secondary"]
+        )
+        XCTAssertEqual(
+            CodexFiveHourWeeklyRatioWindows.displayWindows(raw, hideUnstartedShort: true).map(\.id),
+            ["codex.secondary"]
+        )
+    }
+
+    func testDisplayWindowsKeepsShortOnceUsageStarts() {
+        let short = window(
+            id: "codex.primary",
+            slot: "primary",
+            used: 0.1,
+            duration: shortDuration,
+            resetsAt: t0.addingTimeInterval(shortDuration)
+        )
+        let long = window(
+            id: "codex.secondary",
+            slot: "secondary",
+            used: 28,
+            duration: longDuration,
+            resetsAt: t0.addingTimeInterval(longDuration)
+        )
+        XCTAssertEqual(
+            CodexFiveHourWeeklyRatioWindows.displayWindows([short, long], hideUnstartedShort: true).map(\.id),
+            ["codex.primary", "codex.secondary"]
+        )
+    }
+
+    func testUnstartedShortTreatsMissingUsageAsIdle() {
+        let short = window(
+            id: "codex.primary",
+            slot: "primary",
+            used: nil,
+            duration: shortDuration,
+            resetsAt: t0.addingTimeInterval(shortDuration)
+        )
+        XCTAssertTrue(CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(short))
+        XCTAssertFalse(
+            CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(
+                window(
+                    id: "codex.secondary",
+                    slot: "secondary",
+                    used: 0,
+                    duration: longDuration,
+                    resetsAt: t0.addingTimeInterval(longDuration)
+                )
+            )
+        )
+    }
+
     // MARK: - Open → observe → close
 
     func testClosesPeriodWhenShortResetsAtChanges() {
         let tracker = CodexFiveHourWeeklyRatioTracker()
         let shortResetA = t0.addingTimeInterval(shortDuration)
         let shortResetB = shortResetA.addingTimeInterval(shortDuration)
-        let longReset = t0.addingTimeInterval(longDuration)
+        let longReset = t0.addingTimeInterval(longDuration - 86_400)
 
         let first = [
             window(id: "codex.primary", slot: "primary", used: 40, duration: shortDuration, resetsAt: shortResetA),
             window(id: "codex.secondary", slot: "secondary", used: 10, duration: longDuration, resetsAt: longReset),
         ]
-        XCTAssertNil(tracker.observe(windows: first, accountID: "acct", at: t0))
+        XCTAssertNil(tracker.observe(windows: first, accountID: "acct", at: t0,
+            weeklyHistory: [weeklySample(10, at: t0.addingTimeInterval(-60))]))
 
         let mid = [
             window(id: "codex.primary", slot: "primary", used: 97, duration: shortDuration, resetsAt: shortResetA),
@@ -158,7 +279,7 @@ final class CodexFiveHourWeeklyRatioTests: XCTestCase {
         let tracker = CodexFiveHourWeeklyRatioTracker()
         let shortResetA = t0.addingTimeInterval(shortDuration)
         let shortResetB = shortResetA.addingTimeInterval(shortDuration)
-        let longReset = t0.addingTimeInterval(longDuration)
+        let longReset = t0.addingTimeInterval(longDuration - 86_400)
 
         XCTAssertNil(tracker.observe(
             windows: [
@@ -174,7 +295,8 @@ final class CodexFiveHourWeeklyRatioTests: XCTestCase {
                 window(id: "codex.secondary", slot: "secondary", used: 11, duration: longDuration, resetsAt: longReset),
             ],
             accountID: "acct",
-            at: t0.addingTimeInterval(30)
+            at: t0.addingTimeInterval(30),
+            weeklyHistory: [weeklySample(10, at: t0.addingTimeInterval(-60))]
         ))
         XCTAssertNil(tracker.observe(
             windows: [
@@ -194,7 +316,7 @@ final class CodexFiveHourWeeklyRatioTests: XCTestCase {
         )
         XCTAssertNotNil(record)
         XCTAssertEqual(record?.peak5h ?? -1, 40, accuracy: 0.0001)
-        XCTAssertEqual(record?.weeklyStart ?? -1, 11, accuracy: 0.0001)
+        XCTAssertEqual(record?.weeklyStart ?? -1, 10, accuracy: 0.0001)
         XCTAssertEqual(record?.weeklyEnd ?? -1, 15, accuracy: 0.0001)
         XCTAssertTrue(record?.sampleComplete == true)
         // New window is idle again — do not open until usage returns.
@@ -233,6 +355,141 @@ final class CodexFiveHourWeeklyRatioTests: XCTestCase {
         XCTAssertEqual(record?.sampleComplete, false)
         XCTAssertEqual(record?.incompleteReason, .missingUsage)
         XCTAssertNil(record?.impliedWeeklyPctForFull5h)
+    }
+
+    func testLateFirstObservationUsesSavedPreWindowBaseline() {
+        let shortEnd = t0.addingTimeInterval(shortDuration)
+        let weekEnd = t0.addingTimeInterval(longDuration - 86_400)
+        let tracker = CodexFiveHourWeeklyRatioTracker()
+
+        func read(short: Double, weekly: Double, reset: Date) -> [CodexQuotaWindow] {
+            [
+                window(id: "codex.primary", slot: "primary", used: short, duration: shortDuration, resetsAt: reset),
+                window(id: "codex.secondary", slot: "secondary", used: weekly, duration: longDuration, resetsAt: weekEnd),
+            ]
+        }
+
+        let history = [
+            weeklySample(43, at: t0.addingTimeInterval(-600)),
+            weeklySample(44, at: t0.addingTimeInterval(-180)),
+            weeklySample(59, at: t0.addingTimeInterval(10_800)),
+        ]
+        XCTAssertNil(tracker.observe(windows: read(short: 92, weekly: 59, reset: shortEnd), accountID: "acct",
+            at: t0.addingTimeInterval(10_800), weeklyHistory: history))
+        XCTAssertNil(tracker.observe(windows: read(short: 100, weekly: 60, reset: shortEnd),
+            accountID: "acct", at: t0.addingTimeInterval(17_640)))
+        let record = tracker.observe(windows: read(short: 1, weekly: 62, reset: shortEnd.addingTimeInterval(shortDuration)),
+            accountID: "acct", at: shortEnd.addingTimeInterval(600))
+        XCTAssertEqual(record?.weeklyStart, 44)
+        XCTAssertEqual(record?.weeklyEnd, 60)
+        XCTAssertEqual(record?.weeklyDelta, 16)
+        XCTAssertEqual(record?.impliedWeeklyPctForFull5h, 16)
+        XCTAssertEqual(record?.sampleComplete, true)
+    }
+
+    func testMissingBaselineRejectsStaleAndOtherCycleReadings() {
+        let weekEnd = t0.addingTimeInterval(longDuration - 86_400)
+        let shortEnd = t0.addingTimeInterval(shortDuration)
+        let weekly = window(id: "codex.secondary", slot: "secondary", used: 60, duration: longDuration, resetsAt: weekEnd)
+        var short = window(id: "codex.primary", slot: "primary", used: 100, duration: shortDuration, resetsAt: shortEnd)
+        let tracker = CodexFiveHourWeeklyRatioTracker()
+        let history = [
+            weeklySample(44, at: t0.addingTimeInterval(-4_000)),
+            weeklySample(44, at: t0.addingTimeInterval(-180), periodStart: t0.addingTimeInterval(-200_000)),
+            weeklySample(59, at: t0.addingTimeInterval(600)),
+        ]
+        _ = tracker.observe(windows: [short, weekly], accountID: "acct",
+            at: t0.addingTimeInterval(1_000), weeklyHistory: history)
+        short.resetsAt = shortEnd.addingTimeInterval(shortDuration)
+        short.usedPercent = 0
+        let record = tracker.observe(windows: [short, weekly], accountID: "acct", at: shortEnd.addingTimeInterval(60))
+        XCTAssertEqual(record?.incompleteReason, .missingWeeklyBaseline)
+        XCTAssertNil(record?.impliedWeeklyPctForFull5h)
+    }
+
+    func testOfflineGapLeavesWeeklyEstimateUnavailableButKeepsShortUsage() {
+        let shortEnd = t0.addingTimeInterval(shortDuration)
+        let weekEnd = t0.addingTimeInterval(longDuration - 86_400)
+        var short = window(id: "codex.primary", slot: "primary", used: 18,
+            duration: shortDuration, resetsAt: shortEnd)
+        var weekly = window(id: "codex.secondary", slot: "secondary", used: 44,
+            duration: longDuration, resetsAt: weekEnd)
+        let tracker = CodexFiveHourWeeklyRatioTracker()
+        _ = tracker.observe(windows: [short, weekly], accountID: "acct", at: t0.addingTimeInterval(3_800),
+            weeklyHistory: [weeklySample(43, at: t0.addingTimeInterval(-600))])
+        short.resetsAt = shortEnd.addingTimeInterval(28_800)
+        short.usedPercent = 0
+        weekly.usedPercent = 45
+        let record = tracker.observe(windows: [short, weekly], accountID: "acct",
+            at: shortEnd.addingTimeInterval(10_400))
+        XCTAssertEqual(record?.peak5h, 18)
+        XCTAssertEqual(record?.incompleteReason, .missingWeeklyEnd)
+        XCTAssertNil(record?.weeklyDelta)
+        XCTAssertNil(record?.weeklyEstimate)
+    }
+
+    func testUnchangedWeeklyReadingsDoNotReportZeroEstimate() {
+        let shortEnd = t0.addingTimeInterval(shortDuration)
+        let weekEnd = t0.addingTimeInterval(longDuration - 86_400)
+        var short = window(id: "codex.primary", slot: "primary", used: 18,
+            duration: shortDuration, resetsAt: shortEnd)
+        let weekly = window(id: "codex.secondary", slot: "secondary", used: 44,
+            duration: longDuration, resetsAt: weekEnd)
+        let tracker = CodexFiveHourWeeklyRatioTracker()
+        _ = tracker.observe(windows: [short, weekly], accountID: "acct", at: t0.addingTimeInterval(3_800),
+            weeklyHistory: [weeklySample(44, at: t0.addingTimeInterval(-600))])
+        short.resetsAt = shortEnd.addingTimeInterval(28_800)
+        short.usedPercent = 0
+        let record = tracker.observe(windows: [short, weekly], accountID: "acct",
+            at: shortEnd.addingTimeInterval(10_400))
+        XCTAssertEqual(record?.peak5h, 18)
+        XCTAssertEqual(record?.incompleteReason, .noMeasurableWeeklyChange)
+        XCTAssertNil(record?.weeklyDelta)
+        XCTAssertNil(record?.weeklyEstimate)
+
+        let legacy = CodexFiveHourWeeklyRatioRecord(
+            closedAt: shortEnd.addingTimeInterval(10_400), accountID: "acct", peak5h: 18,
+            weeklyStart: 44, weeklyEnd: 44, weeklyDelta: 0, impliedWeeklyPctForFull5h: 0,
+            shortResetsAt: shortEnd, longResetsAt: weekEnd, sampleComplete: true, incompleteReason: nil)
+        XCTAssertNil(legacy.weeklyEstimate)
+    }
+
+    func testRepairsStoredBaselineOnlyWithAccountAndWindowEvidence() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("quotai-ratio-\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = CodexFiveHourWeeklyRatioStore(fileURL: url)
+        let weekEnd = t0.addingTimeInterval(longDuration - 86_400)
+        let shortEnd = t0.addingTimeInterval(shortDuration)
+        let original = CodexFiveHourWeeklyRatioRecord(
+            closedAt: shortEnd.addingTimeInterval(60), accountID: "acct", peak5h: 100,
+            weeklyStart: 59, weeklyEnd: 60, weeklyDelta: 1, impliedWeeklyPctForFull5h: 1,
+            shortResetsAt: shortEnd, longResetsAt: weekEnd, shortDurationSeconds: shortDuration,
+            sampleComplete: true, incompleteReason: nil
+        )
+        try store.append(original)
+        let weekly = window(id: "codex.secondary", slot: "secondary", used: 62, duration: longDuration, resetsAt: weekEnd)
+        let history = [
+            weeklySample(44, at: t0.addingTimeInterval(-180)),
+            weeklySample(60, at: shortEnd.addingTimeInterval(-360)),
+            weeklySample(62, at: shortEnd.addingTimeInterval(600)),
+        ]
+        let observation = CodexWindowObservationRecord(accountID: "acct", windowID: "codex.primary", bucketName: "Codex",
+            durationSeconds: shortDuration, resetsAt: shortEnd, usedPercent: 100,
+            observedAt: shortEnd.addingTimeInterval(-360), transition: .stableUpdate, coverage: .dated)
+        XCTAssertEqual(try store.repairWeeklyBaselines(accountID: "other", weeklyWindow: weekly,
+            weeklyHistory: history, observations: [observation]), 0)
+        XCTAssertEqual(try store.repairWeeklyBaselines(accountID: "acct", weeklyWindow: weekly,
+            weeklyHistory: history, observations: []), 0)
+        XCTAssertEqual(try store.repairWeeklyBaselines(accountID: "acct", weeklyWindow: weekly,
+            weeklyHistory: history, observations: [observation]), 1)
+        XCTAssertEqual(try store.repairWeeklyBaselines(accountID: "acct", weeklyWindow: weekly,
+            weeklyHistory: history, observations: [observation]), 0)
+        let repaired = try XCTUnwrap(CodexFiveHourWeeklyRatioStore(fileURL: url).records.first)
+        XCTAssertEqual(repaired.id, original.id)
+        XCTAssertEqual(repaired.weeklyStart, 44)
+        XCTAssertEqual(repaired.weeklyEnd, 60)
+        XCTAssertEqual(repaired.weeklyDelta, 16)
+        XCTAssertEqual(repaired.impliedWeeklyPctForFull5h, 16)
     }
 
     // MARK: - Append-only store

@@ -2378,5 +2378,91 @@ grid.addEventListener('click', e=>{const button=e.target.closest('.chart-avatar'
 SERIES_KEYS.push('codex5','codex7'); SERIES.codex5=[[0,0],[8,8],[16,15],[24.67,23]]; SERIES.codex7=[[0,0],[5,12],[10,25],[15.48,37]]; LABELS.codex5='Codex · 5h'; LABELS.codex7='Codex · 7d'; SERIES.cursor=[[0,0],[20,22],[40,38],[60,61],[75,78],[86,91]];SERIES.other=[[0,0],[20,40],[40,45],[60,71],[75,88],[86,100]];SERIES.grok=[[0,0],[15,18],[30,30],[45,39]];document.querySelectorAll('#variant-D .chart-host').forEach(el=>el.dataset.annotate='0');paintCharts();showVariant('D');document.querySelector('#prev').disabled=true;document.querySelector('#next').disabled=true;render();
 })();
 </script>
+<style>
+#variant-D [data-history-region][hidden] { display: none; }
+#variant-D .region-tabs { display: inline-flex; margin-top: 8px; padding: 2px; border: 1px solid var(--divider); border-radius: 6px; }
+#variant-D .region-tab { display: flex; align-items: center; border-radius: 4px; }
+#variant-D .region-tab:has([aria-expanded="true"].region-label) { background: rgba(128,128,128,.14); }
+#variant-D .region-tabs button { border: 0; background: transparent; color: inherit; font: inherit; font-size: 11px; min-height: 22px; cursor: pointer; }
+#variant-D .region-label { padding: 0 6px 0 9px; }
+#variant-D .region-label[aria-expanded="true"] { font-weight: 600; }
+#variant-D .region-toggle { padding: 0 6px 0 0; }
+#variant-D .region-count { padding: 1px 5px; border-radius: 9px; background: rgba(128,128,128,.15); font-weight: 600; font-variant-numeric: tabular-nums; }
+#variant-D .region-toggle[aria-pressed="true"] .region-count { background: color-mix(in srgb, var(--region-color) 28%, transparent); }
+#variant-D .region-samples { font-size: 11px; padding: 8px 4px 2px; }
+#variant-D .region-samples li { list-style: none; margin: 0 0 6px; }
+</style>
+<script>
+(() => {
+  const chart = document.querySelector('#variant-D .chart-well');
+  const disclosure = chart.querySelector('.extra-toggle');
+  const advanced = document.createElement('div');
+  advanced.hidden = true;
+  advanced.innerHTML = '<div class="region-tabs" role="group" aria-label="Advanced"></div><ul class="region-samples"></ul>';
+  chart.append(advanced);
+  const tabs = advanced.querySelector('.region-tabs');
+  const list = advanced.querySelector('.region-samples');
+  const groups = [
+    { name: 'Discrepancies', key: 'disc', color: '#7c3aed', rows: ['Unattributed · Cursor Models · 28 Nov 16:30', 'Unattributed · Cursor Models · 28 Nov 23:26'], spans: [[28, 31]] },
+    { name: 'Codex 5-hour windows', key: 'codexWindows', color: '#14b8a6', rows: ['28 Nov 16:28 – 21:28 · 58% used', '29 Nov 21:03 – 30 Nov 02:03 · 65% used'], spans: [[22, 25], [68, 71]] },
+  ];
+  const svg = chart.querySelector('.chart-host svg');
+  const axis = svg.querySelector('.axis');
+  const [x, y, width, height] = ['x', 'y', 'width', 'height'].map(key => Number(axis.getAttribute(key)));
+  const labels = [];
+  const updateRegions = [];
+  let active = null;
+  function select(index) {
+    active = index;
+    labels.forEach((label, i) => label.setAttribute('aria-expanded', String(i === index)));
+    list.hidden = index === null;
+    list.replaceChildren(...(groups[index]?.rows ?? []).map(text => {
+      const item = document.createElement('li');
+      item.textContent = text;
+      return item;
+    }));
+  }
+  groups.forEach((group, index) => {
+    const bands = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    bands.dataset.historyRegion = group.key;
+    bands.setAttribute('fill', group.color);
+    bands.setAttribute('opacity', '.19');
+    for (const [start, end] of group.spans) {
+      const band = document.createElementNS(svg.namespaceURI, 'rect');
+      for (const [key, value] of Object.entries({ x: x + width * start / 100, y, width: width * (end - start) / 100, height })) {
+        band.setAttribute(key, value);
+      }
+      bands.append(band);
+    }
+    axis.after(bands);
+    const tab = document.createElement('div');
+    tab.className = 'region-tab';
+    tab.style.setProperty('--region-color', group.color);
+    tab.innerHTML = `<button type="button" class="region-label">${group.name}</button><button type="button" class="region-toggle" aria-label="${group.name} chart regions" aria-pressed="true"><span class="region-count">${group.rows.length}</span></button>`;
+    tabs.append(tab);
+    const label = tab.querySelector('.region-label');
+    labels.push(label);
+    label.onclick = () => select(active === index ? null : index);
+    const bubble = tab.querySelector('.region-toggle');
+    const updateRegion = () => {
+      bands.toggleAttribute('hidden', advanced.hidden || bubble.getAttribute('aria-pressed') === 'false');
+    };
+    updateRegions.push(updateRegion);
+    bubble.onclick = () => {
+      const show = bubble.getAttribute('aria-pressed') === 'false';
+      bubble.setAttribute('aria-pressed', String(show));
+      if (show) select(index);
+      updateRegion();
+    };
+    updateRegion();
+  });
+  disclosure.onclick = () => {
+    advanced.hidden = !advanced.hidden;
+    disclosure.setAttribute('aria-expanded', String(!advanced.hidden));
+    updateRegions.forEach(update => update());
+  };
+  select(0);
+})();
+</script>
 </body>
 </html>

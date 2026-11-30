@@ -6,15 +6,25 @@ struct SettingsView: View {
     @ObservedObject var store: QuotaStore
 
     @AppStorage("iconColorMode") private var iconColorMode: IconColorMode = .monochrome
-    @AppStorage("iconLook") private var iconLook: IconLook = .bars
+    @AppStorage(IconLook.storageKey) private var iconLook: IconLook = .bars
     @AppStorage("showRemaining") private var showRemaining = false
     @AppStorage("showPercent") private var showUsedPercent = true
     @AppStorage("showElapsedPercent") private var showElapsedPercent = true
     @AppStorage("alternateElapsedRemaining") private var alternateElapsedRemaining = false
     @AppStorage("showAvatars") private var showAvatars = true
     @AppStorage("segmentElapsedRing") private var segmentElapsedRing = false
+    @AppStorage(RingIcon.Reading.quotaRemainingKey) private var ringQuotaShowsRemaining = false
+    @AppStorage(RingIcon.Reading.timeRemainingKey) private var ringTimeShowsRemaining = false
     @AppStorage("ringCenterContent") private var ringCenterContent: RingCenterContent = .remaining
     @AppStorage("showOtherModels") private var showOtherModels = false
+    @AppStorage(IconLook.nestCursorRingsKey) private var nestCursorRings = false
+    @AppStorage("quotaView") private var quotaView: QuotaViewLayout = .list
+    @AppStorage("blinkIncompleteElapsedSegments") private var blinkIncompleteElapsedSegments = false
+    @AppStorage("colorElapsedByCorridor") private var colorElapsedByCorridor = false
+    @AppStorage("showCorridorBorderLines") private var showCorridorBorderLines = false
+    @AppStorage("corridorMarkerStyle") private var corridorMarkerStyle = ""
+    @AppStorage("washUnusedUsageTrack") private var washUnusedUsageTrack = false
+    @AppStorage(CardsBarMarkerMetrics.showCurrentElapsedKey) private var showCurrentElapsedMark = false
     @AppStorage("blinkSignificantPace") private var blinkSignificantPace = false
 
     @AppStorage("useSmartPaceAlerts") private var useSmartPaceAlerts = true
@@ -55,6 +65,7 @@ struct SettingsView: View {
     @AppStorage("pinRingCenterContent") private var pinRingCenterContent = false
     @AppStorage("pinBlink") private var pinBlink = false
     @AppStorage("pinOpenCursorSpending") private var pinOpenCursorSpending = true
+    @AppStorage("pinShowQuotaViewSwitch") private var pinShowQuotaViewSwitch = false
     @AppStorage("menuPinDensity") private var menuPinDensity: MenuPinDensity = .compact
 
     @State private var smtpPassword = ""
@@ -66,12 +77,6 @@ struct SettingsView: View {
 
     /// Shared width for menu pickers so every dropdown control aligns on the right.
     private static let menuControlWidth: CGFloat = 180
-
-    /// Alerts tab notes, shown in both corridor on and off states.
-    private static let tintAndBlinkNotes = [
-        "Tint and blink follow corridor under / over / exhausted only. Quiet or alerts off → neutral.",
-        "Tint needs Color mode set to By pace. Blink works in any color mode."
-    ]
 
     private var focusedThresholds: PaceAlertThresholds {
         PaceAlertThresholds(
@@ -133,36 +138,15 @@ struct SettingsView: View {
         return rows
     }
 
-    private var besideMeterNotes: [String] {
+    private var iconHelp: String {
         if iconLook == .bars {
-            return [
-                "Icons, used %, and time sit beside the tracks.",
-                "With Color mode By pace, Show Other Models, and Show icons on, the Cursor icon slowly alternates when one of Models or Other is under and the other over."
-            ]
-        } else if iconLook == .ringsPerQuota, alternateElapsedRemaining {
-            return [
-                "Each meter has its own ring.",
-                "One label blinks between elapsed % and time to reset (~5s).",
-                "Used % still stacks above when enabled."
-            ]
-        } else if iconLook == .ringsPerQuota {
-            return [
-                "Each meter has its own ring.",
-                "Used % and elapsed % stack beside it.",
-                "Show Other Models adds its own ring.",
-                "With Show icons on, the icon sits beside the ring, or inside it when Center is Icon."
-            ]
-        } else if alternateElapsedRemaining {
-            return [
-                "One label blinks between elapsed % and time to reset (~5s).",
-                "Used % still stacks above when enabled."
-            ]
-        } else {
-            return [
-                "Used and elapsed together stack as two rows, or alone as one larger label.",
-                "With Color mode By pace, Show Other Models, and Center set to Icon, the Cursor icon slowly alternates when one of Models or Other is under and the other over."
-            ]
+            return "Show icons beside the tracks. In By pace mode, the Cursor icon can alternate when Models and Other Models have opposing pace alerts."
         }
+        return "Show icons beside the dials or inside them when Center is set to Icon."
+    }
+
+    private var showsRingReadings: Bool {
+        iconLook == .rings
     }
 
     var body: some View {
@@ -197,46 +181,100 @@ struct SettingsView: View {
                         Text(mode.pickerTitle).tag(mode)
                     }
                 }
-                Toggle("Show Other Models", isOn: $showOtherModels)
             }
 
             Section {
-                Toggle("Show icons", isOn: $showAvatars)
-                Toggle("Show used %", isOn: $showUsedPercent)
+                Toggle("Show Other Models", isOn: $showOtherModels)
+                settingsRow(help: "With Rings selected and Other Models visible, show both Cursor quotas in one dial.") {
+                    Toggle("Nest Cursor rings", isOn: $nestCursorRings)
+                }
+            } header: {
+                Text("Cursor")
+            }
+
+            CodexDisplaySettings(store: store.codex, showsRings: showsRingReadings)
+
+            if showsRingReadings {
+                Section {
+                    Toggle("Highlight quota left", isOn: $ringQuotaShowsRemaining)
+                    Toggle("Highlight time left", isOn: $ringTimeShowsRemaining)
+                } header: {
+                    Text("Ring readings")
+                } footer: {
+                    settingsInfo("On dials with separate quota and time rings, each highlight starts full and recedes clockwise. The percentage beside it shows what is left.")
+                }
+            }
+
+            Section {
+                settingsRow(help: "Choose the meter list or provider cards. The panel header also switches views, and Menu pins can add the switch under Actions.") {
+                    menuPicker("Quota view", selection: $quotaView) {
+                        ForEach(QuotaViewLayout.allCases, id: \.self) { layout in
+                            Text(layout.pickerTitle).tag(layout)
+                        }
+                    }
+                }
+                settingsRow(help: "Blink the current partial elapsed segment on Cards.") {
+                    Toggle("Blink incomplete elapsed segments", isOn: $blinkIncompleteElapsedSegments)
+                }
+                settingsRow(help: "Show the under- and over-pace thresholds on the Cards elapsed track. The scale runs from 0% used on the left to 100% on the right.") {
+                    Toggle("Color elapsed by corridor", isOn: $colorElapsedByCorridor)
+                }
+                settingsRow(help: "Mark the under-pace, over-pace and 100% thresholds on Cards usage bars. Dots appear above the bar.") {
+                    menuPicker("Corridor markers", selection: Binding(
+                        get: { corridorMarkerStyle.isEmpty ? (showCorridorBorderLines ? "lines" : "none") : corridorMarkerStyle },
+                        set: { corridorMarkerStyle = $0 }
+                    )) {
+                        Text("None").tag("none")
+                        Text("Border lines").tag("lines")
+                        Text("Dots").tag("dots")
+                    }
+                }
+                settingsRow(help: "Tint the unused portion of Cards usage bars with a lighter shade of the current pace color.") {
+                    Toggle("Wash unused usage track", isOn: $washUnusedUsageTrack)
+                }
+                settingsRow(help: "Mark the elapsed position on Cards usage, elapsed, 5-hour-in-weekly and monthly bars. The mark is dashed on usage bars.") {
+                    Toggle("Current elapsed mark", isOn: $showCurrentElapsedMark)
+                }
+            } header: {
+                Text("Window panel")
+            }
+
+            Section {
+                settingsRow(help: iconHelp) {
+                    Toggle("Show icons", isOn: $showAvatars)
+                }
+                Toggle(showsRingReadings && ringQuotaShowsRemaining ? "Show quota %" : "Show used %", isOn: $showUsedPercent)
                 if iconLook == .bars {
                     Toggle("Show time to reset", isOn: $showRemaining)
-                } else if iconLook.alternatesElapsedAndRemaining {
+                } else {
                     if !alternateElapsedRemaining {
-                        Toggle("Show elapsed %", isOn: $showElapsedPercent)
+                        Toggle(showsRingReadings && ringTimeShowsRemaining ? "Show time %" : "Show elapsed %", isOn: $showElapsedPercent)
                         Toggle("Show time to reset", isOn: $showRemaining)
                     }
-                    Toggle("Alternate elapsed % / time to reset", isOn: $alternateElapsedRemaining)
-                } else {
-                    Toggle("Show elapsed %", isOn: $showElapsedPercent)
-                    Toggle("Show time to reset", isOn: $showRemaining)
+                    settingsRow(help: "Show the time percentage and time to reset in the same spot, switching about every five seconds.") {
+                        Toggle(ringTimeShowsRemaining ? "Alternate time % / time to reset" : "Alternate elapsed % / time to reset", isOn: $alternateElapsedRemaining)
+                    }
                 }
-                SettingsNotes(lines: besideMeterNotes)
             } header: {
                 Text("Beside meter")
             }
 
-            if iconLook != .bars {
-                if iconLook != .ringsPace {
-                    Section {
-                        Toggle("Segment elapsed ring", isOn: $segmentElapsedRing)
-                        SettingsNotes(lines: ["Show one segment per hour or day in the quota window."])
-                    } header: {
-                        Text("Elapsed ring")
-                    }
-                }
+            if showsRingReadings {
                 Section {
-                    VStack(alignment: .leading, spacing: 0) {
+                    settingsRow(help: "Show one segment per hour or day in the quota window.") {
+                        Toggle("Segment elapsed ring", isOn: $segmentElapsedRing)
+                    }
+                } header: {
+                    Text("Elapsed ring")
+                }
+
+                Section {
+                    settingsRow(help: "In By pace mode, the nested Cursor icon can alternate when Models and Other Models have opposing pace alerts.") {
                         menuPicker("Center", selection: $ringCenterContent) {
                             ForEach(RingCenterContent.allCases, id: \.self) { content in
                                 Text(content.pickerTitle).tag(content)
                             }
                         }
-                        SettingsNotes(lines: ["What sits inside each ring."])
                     }
                 } header: {
                     Text("Ring center")
@@ -264,11 +302,10 @@ struct SettingsView: View {
                     Text(authError)
                         .foregroundStyle(.red)
                 }
-                VStack(alignment: .leading, spacing: 0) {
+                settingsRow(help: "Reads the signed-in Cursor app session when possible.") {
                     Button("Re-auth from Cursor") {
                         Task { await store.reauthFromCursor() }
                     }
-                    SettingsNotes(lines: ["Reads the signed-in Cursor app session when possible."])
                 }
                 Button("Paste token…") {
                     CursorAuthActions.promptPasteToken(into: store)
@@ -276,18 +313,16 @@ struct SettingsView: View {
                 Button("Open Cursor Spending") {
                     NSWorkspace.shared.open(MenuPresenter.spendingURL)
                 }
-                SettingsNotes(lines: ["Tokens stay in Keychain."])
+            } header: {
+                Text("Cursor & Grok Bot")
+            } footer: {
+                settingsInfo("Tokens stay in Keychain.")
             }
 
             Section {
-                Toggle(
-                    "Detect Cursor usage discrepancies",
-                    isOn: $store.discrepancyDetectionEnabled
-                )
-                SettingsNotes(lines: [
-                    "Reads local Cursor Agent Host logs and compares observed activity with the Cursor Models and Other Models quota meters.",
-                    "QuotAI retains only deduplicated local activity from the current Cursor billing period."
-                ])
+                settingsRow(help: "Compare local Cursor Agent Host activity with the Models and Other Models quotas. QuotAI keeps deduplicated activity from the current billing period.") {
+                    Toggle("Detect Cursor usage discrepancies", isOn: $store.discrepancyDetectionEnabled)
+                }
                 if store.discrepancyDetectionEnabled {
                     Toggle(
                         "Send macOS notifications",
@@ -304,8 +339,7 @@ struct SettingsView: View {
     private var refreshTab: some View {
         settingsForm {
             Section {
-                Text(store.lastRefreshStatusLine)
-                    .foregroundStyle(.secondary)
+                settingsInfo(store.lastRefreshStatusLine)
                 if let authError = store.authError {
                     Text(authError)
                         .foregroundStyle(.red)
@@ -336,7 +370,7 @@ struct SettingsView: View {
                         HStack {
                             if store.codex.isRefreshing { ProgressView().controlSize(.small) }
                             if let refreshed = store.codex.lastRefreshed {
-                                Text("Codex updated \(LastRefreshStatus.format24Hour(refreshed))").foregroundStyle(.secondary)
+                                settingsInfo("Codex updated \(LastRefreshStatus.format24Hour(refreshed))")
                             }
                         }
                         if let error = store.codex.error { Text(error).foregroundStyle(.orange) }
@@ -368,12 +402,6 @@ struct SettingsView: View {
                         minutes: scheduleOtherwiseBinding
                     )
                     .frame(maxWidth: .infinity, alignment: .trailing)
-                    SettingsNotes(lines: [
-                        "Cursor, Grok Bot and enabled Codex each use this schedule, counted from their reported reset times.",
-                        "Rows are checked from the top, and the reset must be strictly under that row.",
-                        "Intervals can't go below 1 minute.",
-                        "If two rows share a threshold, the schedule resets to the default."
-                    ])
                 } header: {
                     HStack(alignment: .firstTextBaseline) {
                         Text("Dynamic refresh")
@@ -386,46 +414,46 @@ struct SettingsView: View {
                     }
                     .textCase(nil)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                } footer: {
+                    SettingsNotes(lines: [
+                        "Cursor, Grok Bot and enabled Codex use this schedule, counted from their reported reset times.",
+                        "QuotAI checks rows from the top. The time to reset must be below a row’s threshold.",
+                        "The minimum interval is one minute. Duplicate thresholds restore the default schedule."
+                    ])
                 }
             }
 
             Section("Automatic refresh") {
-                VStack(alignment: .leading, spacing: 10) {
+                settingsRow(help: "Refresh Cursor, Grok Bot and enabled Codex when your Mac wakes, even during quiet hours.") {
                     Toggle("Refresh on wake", isOn: $store.refreshOnWake)
-                    Divider()
-                    SettingsNotes(lines: [
-                        "Refreshes Cursor, Grok Bot and enabled Codex when your Mac wakes from sleep. On by default.",
-                        "Runs during quiet hours when enabled. Turn this off to skip wake-triggered refreshes.",
-                        "Turning this off does not pause scheduled polling outside quiet hours."
-                    ])
                 }
             }
 
             Section {
-                VStack(alignment: .leading, spacing: 10) {
-                    Toggle("Quiet hours", isOn: $store.quietHoursEnabled)
-                    if store.quietHoursEnabled {
-                        ScheduleRuleRow {
-                            clockChip(title: "from", time: $store.quietStartMinute)
-                            Text("→").foregroundStyle(.secondary)
-                            clockChip(title: "until", time: $store.quietEndMinute)
-                        }
-                        .frame(maxWidth: .infinity)
+                VStack(alignment: .leading, spacing: 8) {
+                    settingsRow(help: "Pause scheduled refreshes during these hours. Manual refresh, opening a stale panel, app launch and Refresh on wake can still refresh.") {
+                        Toggle("Quiet hours", isOn: $store.quietHoursEnabled)
                     }
-                    Divider()
-                    SettingsNotes(lines: [
-                        "Pauses scheduled polling, including Dynamic, high-usage and discrepancy-driven refreshes.",
-                        "Manual refresh, opening a stale panel, and app launch can still refresh during quiet hours.",
-                        "Refresh on wake also runs during quiet hours when its switch is on.",
-                        "Uses your Mac’s local time and can cross midnight. Equal start and end times disable the quiet window."
-                    ])
+                    if store.quietHoursEnabled {
+                        settingsRow(help: "Uses your Mac’s local time and can cross midnight. Equal start and end times disable the quiet window.") {
+                            ScheduleRuleRow {
+                                clockChip(title: "from", time: $store.quietStartMinute)
+                                Text("→").foregroundStyle(.secondary)
+                                clockChip(title: "until", time: $store.quietEndMinute)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
                 }
             }
 
-            Section("Refresh faster at high usage") {
+            Section {
                 ForEach(0..<2, id: \.self) { index in
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 8) {
                         Toggle(["Cursor Models + Other Models", "Grok Bot"][index], isOn: $store.thresholdRules[index].enabled)
+                        if index == 0 {
+                            settingsInfo("Either Cursor meter can trigger the shared threshold.")
+                        }
                         if store.thresholdRules[index].enabled {
                             ScheduleRuleRow {
                                 numberChip(title: "usage at or above", value: $store.thresholdRules[index].percent, range: 0...99, unit: "%")
@@ -438,8 +466,7 @@ struct SettingsView: View {
                 }
                 if store.codex.enabled {
                     if store.codex.windows.isEmpty {
-                        Text("Sign in under Account to configure rules for the available Codex windows.")
-                            .foregroundStyle(.secondary)
+                        settingsInfo("Sign in under Account to configure rules for the available Codex windows.")
                     }
                     ForEach(store.codex.windows) { window in
                         VStack(alignment: .leading, spacing: 10) {
@@ -455,10 +482,13 @@ struct SettingsView: View {
                         }
                     }
                 }
+            } header: {
+                Text("Refresh faster at high usage")
+            } footer: {
                 SettingsNotes(lines: [
-                    "A rule stays active until its quota resets. A current usage reading and reset time are required.",
-                    "Either Cursor meter reaching the shared threshold activates their faster refresh. The fastest rule or normal schedule wins.",
-                    "One request refreshes all Codex windows. Quiet hours pause automatic polling; failed automatic requests wait at least 5 minutes before retrying."
+                    "A rule needs a current reading and reset time. It stays active until its quota resets.",
+                    "The fastest active rule or normal schedule wins. One request refreshes all Codex windows.",
+                    "Quiet hours pause automatic polling. Failed automatic requests wait at least five minutes before retrying."
                 ])
             }
 
@@ -488,7 +518,9 @@ struct SettingsView: View {
     private var alertsTab: some View {
         settingsForm {
             Section {
-                Toggle("Blink on significant pace", isOn: $blinkSignificantPace)
+                settingsRow(help: "Pulse the quota fill for under pace, over pace or exhausted usage in either color mode.") {
+                    Toggle("Blink on significant pace", isOn: $blinkSignificantPace)
+                }
                 VStack(alignment: .leading, spacing: 8) {
                     Toggle("macOS notifications", isOn: $notifySignificantPace)
                         .onChange(of: notifySignificantPace) { _, enabled in
@@ -508,9 +540,7 @@ struct SettingsView: View {
                         }
                     }
                     if !notifyStatus.isEmpty {
-                        Text(notifyStatus)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        settingsInfo(notifyStatus)
                     }
                 }
                 Toggle("Email alerts", isOn: $emailSignificantPace)
@@ -522,7 +552,9 @@ struct SettingsView: View {
             }
 
             Section {
-                Toggle("Use corridor alerts", isOn: $useSmartPaceAlerts)
+                settingsRow(help: "In By pace mode, on-pace quotas are green, under pace is blue, over pace is orange, and exhausted is red. Failed or unavailable readings are grey.") {
+                    Toggle("Use corridor alerts", isOn: $useSmartPaceAlerts)
+                }
 
                 if useSmartPaceAlerts {
                     corridorFamilyChrome
@@ -617,7 +649,9 @@ struct SettingsView: View {
                     .onChange(of: grokUnderAfterPct) { _, _ in scheduleCorridorAlertRecheck() }
                     .onChange(of: grokUnderMinEndPct) { _, _ in scheduleCorridorAlertRecheck() }
                     .onChange(of: grokUnderCurvePct) { _, _ in scheduleCorridorAlertRecheck() }
-
+                }
+            } footer: {
+                if useSmartPaceAlerts {
                     SettingsNotes(lines: [
                         "Over alert when usage is above the over line. The line starts at “Max usage at period start” and reaches 100% at “Full quota before”.",
                         "Exhausted when usage reaches 100%, at any point in the period.",
@@ -630,11 +664,7 @@ struct SettingsView: View {
                         "Period length (the days badge) comes from each family’s live usage API window — Cursor billing cycle start→end, Grok Bot period start→reset. Cursor months can be 28–31 days; do not assume a fixed 31. Dial and chart day/hour tips use that same duration.",
                         "Drag any dial: tooltip shows the %. “Full quota before” / “Under alerts after” also show elapsed + time left to reset (days, or hours on short periods).",
                         "Hover the preview chart: Used % stays; elapsed becomes time left to reset (days, or hours when under a day) for the focused family."
-                    ] + Self.tintAndBlinkNotes)
-                } else {
-                    SettingsNotes(lines: [
-                        "Corridor alerts off — ring/bar stay neutral; panel alert icons stay empty."
-                    ] + Self.tintAndBlinkNotes)
+                    ])
                 }
             }
         }
@@ -649,12 +679,8 @@ struct SettingsView: View {
             Section {
                 TextField("SMTP host", text: $smtpHost)
                 TextField("Port", value: $smtpPort, format: .number)
-                VStack(alignment: .leading, spacing: 0) {
+                settingsRow(help: "Use implicit TLS on port 465. STARTTLS on 587 is unavailable.") {
                     Toggle("TLS (port 465)", isOn: $smtpUseTLS)
-                    SettingsNotes(lines: [
-                        "Use implicit TLS on port 465.",
-                        "STARTTLS on 587 is not supported yet."
-                    ])
                 }
                 TextField("Username", text: $smtpUsername)
                 SecureField("Password", text: $smtpPassword)
@@ -662,13 +688,13 @@ struct SettingsView: View {
                 TextField("To", text: $smtpTo)
             }
             Section {
-                if let emailStatus {
-                    Text(emailStatus)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Button("Save password & send test") {
-                    Task { await sendTestEmail() }
+                VStack(alignment: .leading, spacing: 4) {
+                    Button("Save password & send test") {
+                        Task { await sendTestEmail() }
+                    }
+                    if let emailStatus {
+                        settingsInfo(emailStatus)
+                    }
                 }
             }
         }
@@ -677,16 +703,12 @@ struct SettingsView: View {
     private var pinsTab: some View {
         settingsForm {
             Section {
-                VStack(alignment: .leading, spacing: 0) {
+                settingsRow(help: "Compact uses smaller text and two columns. Normal uses regular text and one column.") {
                     menuPicker("Dropdown layout", selection: $menuPinDensity) {
                         ForEach(MenuPinDensity.allCases, id: \.self) { density in
                             Text(density.pickerTitle).tag(density)
                         }
                     }
-                    SettingsNotes(lines: [
-                        "Compact: smaller text, pinned rows in two columns.",
-                        "Normal: regular text, one column."
-                    ])
                 }
             }
             Section {
@@ -695,16 +717,18 @@ struct SettingsView: View {
                 Toggle("Refresh Grok Bot", isOn: $pinRefreshGrok)
                 Toggle("Refresh interval", isOn: $pinRefreshInterval)
                 Toggle("Open Cursor Spending", isOn: $pinOpenCursorSpending)
+                settingsRow(help: "Add Show List View or Show Card View under Actions. The panel header also switches views.") {
+                    Toggle("Show quota view switch", isOn: $pinShowQuotaViewSwitch)
+                }
+            } header: {
+                Text("Actions")
             }
             Section {
                 Toggle("Style", isOn: $pinIconLook)
                 Toggle("Color mode", isOn: $pinColorMode)
                 Toggle("Show Other Models", isOn: $pinShowOtherModels)
-                VStack(alignment: .leading, spacing: 0) {
+                settingsRow(help: "Available when Menu bar style is set to Rings.") {
                     Toggle("Ring center", isOn: $pinRingCenterContent)
-                    SettingsNotes(lines: [
-                        "Ring center applies to ring styles only; ignored while Style is Bars."
-                    ])
                 }
             } header: {
                 Text("Menu bar · Display")
@@ -712,13 +736,13 @@ struct SettingsView: View {
             Section {
                 Toggle("Show icons", isOn: $pinShowAvatars)
                 Toggle("Show used %", isOn: $pinShowUsedPercent)
-                Toggle("Show elapsed %", isOn: $pinShowElapsedPercent)
+                settingsRow(help: "Available when Menu bar style is set to Rings.") {
+                    Toggle("Show elapsed %", isOn: $pinShowElapsedPercent)
+                }
                 Toggle("Show time to reset", isOn: $pinShowRemaining)
-                Toggle("Alternate elapsed % / time to reset", isOn: $pinAlternateElapsedRemaining)
-                SettingsNotes(lines: [
-                    "Elapsed % and alternate apply to every ring style.",
-                    "Bars keep time to reset beside the tracks."
-                ])
+                settingsRow(help: "In Rings, the time percentage and time to reset share one spot.") {
+                    Toggle("Alternate elapsed % / time to reset", isOn: $pinAlternateElapsedRemaining)
+                }
             } header: {
                 Text("Menu bar · Beside meter")
             }
@@ -727,10 +751,7 @@ struct SettingsView: View {
             } header: {
                 Text("Alerts")
             } footer: {
-                // Tab-level note: sits below the last card.
-                SettingsNotes(lines: [
-                    "Pinned controls appear in the menu bar dropdown."
-                ])
+                settingsInfo("Pinned controls appear in the menu bar dropdown.")
             }
         }
     }
@@ -1032,20 +1053,35 @@ private struct ScheduleRuleRow: Layout {
     }
 }
 
-/// Bulleted note rows, styled like the corridor alert notes on the Alerts tab.
+/// Keep help belonging to one control within that control's grouped form row.
+func settingsRow<Control: View>(
+    help: String,
+    @ViewBuilder control: () -> Control
+) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+        control()
+        settingsInfo(help)
+    }
+}
+
+func settingsInfo(_ text: String) -> some View {
+    Text(text)
+        .font(.system(size: NSFont.smallSystemFontSize))
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+}
+
+/// Bulleted help shared by multiple controls in a grouped form section.
 private struct SettingsNotes: View {
     var lines: [String]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(lines, id: \.self) { line in
-                Text(verbatim: "• \(line)")
+                settingsInfo("• \(line)")
             }
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, 4)
     }
 }
 

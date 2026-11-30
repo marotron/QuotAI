@@ -2,6 +2,18 @@ import XCTest
 @testable import QuotAICore
 
 final class RingDialSegmentsTests: XCTestCase {
+    func testRemainingKeepsTheSameClockwiseBoundary() {
+        XCTAssertEqual(RingDialSegments.progressRange(37, showsRemaining: false), 0..<37)
+        XCTAssertEqual(RingDialSegments.progressRange(37, showsRemaining: true), 37..<100)
+        XCTAssertEqual(RingDialSegments.readout(37, showsRemaining: true), 63)
+        XCTAssertEqual(RingDialSegments.readout(104, showsRemaining: false), 104)
+        XCTAssertEqual(RingDialSegments.readout(104, showsRemaining: true), 0)
+        XCTAssertEqual(RingDialSegments.progressRange(0, showsRemaining: true), 0..<100)
+        XCTAssertEqual(RingDialSegments.progressRange(100, showsRemaining: true), 100..<100)
+        XCTAssertNil(RingDialSegments.progressRange(nil, showsRemaining: true))
+        XCTAssertNil(RingDialSegments.readout(.infinity, showsRemaining: true))
+    }
+
     func testTimelineBrandReturnsUsedArcOnly() {
         let arcs = RingDialSegments.arcs(usedPct: 42, elapsedPct: 55, style: .timelineBrand)
         XCTAssertEqual(arcs, [

@@ -27,12 +27,13 @@ final class PaceHistoryChartModelTests: XCTestCase {
         XCTAssertEqual(PaceHistoryChartModel.visibleLayers(from: filters), filters)
     }
 
-    func testLayerCasesAreCorridorsEvenNamesIconsAndDisc() {
+    func testLayerCasesIncludeBothAdvancedGroups() {
         XCTAssertEqual(
             Set(PaceHistoryChartLayer.allCases),
-            [.over, .under, .even, .names, .icons, .disc]
+            [.over, .under, .even, .names, .icons, .disc, .codexWindows]
         )
         XCTAssertEqual(PaceHistoryChartLayer.disc.rawValue, "disc")
+        XCTAssertEqual(PaceHistoryChartLayer.codexWindows.rawValue, "codexWindows")
     }
 }
 

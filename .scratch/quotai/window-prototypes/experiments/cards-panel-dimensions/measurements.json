@@ -1,0 +1,256 @@
+{
+  "source": "native-rc13-cards.png",
+  "candidate": "0.25.0-rc.13",
+  "image": {
+    "w": 946,
+    "h": 1024
+  },
+  "scale_px_per_pt": 1.8341232227488151,
+  "calibration": "Grok 100% usage track width 774px = 422pt (470 \u2212 14\u00d72 outer \u2212 10\u00d72 card pad)",
+  "panel": {
+    "x": 41.981042654028435,
+    "y": 35,
+    "w": 862.0379146919431,
+    "h": 939,
+    "h_pt": 511.96
+  },
+  "hairline_rules_pt_from_top": [
+    133.58,
+    218.63,
+    327.68,
+    475.43
+  ],
+  "card_bands_pt": [
+    {
+      "top": 40.35,
+      "bottom": 131.4,
+      "height": 72.51,
+      "y0": 109,
+      "y1": 276
+    },
+    {
+      "top": 143.39,
+      "bottom": 216.45,
+      "height": 54.52,
+      "y0": 298,
+      "y1": 432
+    },
+    {
+      "top": 228.45,
+      "bottom": 325.5,
+      "height": 78.51,
+      "y0": 454,
+      "y1": 632
+    }
+  ],
+  "usage_bars": {
+    "teal_pt": [],
+    "red_pt": [
+      {
+        "top": 171.2,
+        "bottom": 184.28,
+        "h": 13.63
+      }
+    ]
+  },
+  "bottom": {
+    "last_rule_pt": 475.43,
+    "quit_text_span_pt": [
+      489.61,
+      498.88
+    ],
+    "pixels_below_last_glyph_pt": 12.54,
+    "swift_pad_bottom": 5
+  },
+  "swift": {
+    "panel": {
+      "width": 470,
+      "padTop": 5,
+      "padBottom": 5
+    },
+    "statusRow": {
+      "minHeight": 20,
+      "padH": 14,
+      "padV": 2,
+      "font": 10,
+      "refreshAll": 18,
+      "providerIcon": 11,
+      "layoutControl": 16,
+      "versionDividerH": 12
+    },
+    "panelRule": {
+      "padV_plain": 5,
+      "padV_titled": 6,
+      "padH": 14,
+      "lineH": 1,
+      "label": 9
+    },
+    "cardsStack": {
+      "outerPadH": 14,
+      "padTop": 2,
+      "padBottom": 4,
+      "spacing": 7
+    },
+    "card": {
+      "pad": 10,
+      "radius": 8,
+      "headerH": 12,
+      "headerBottom": 8,
+      "avatar": 12,
+      "titleFont": 10,
+      "contentSpacing": 4
+    },
+    "usageBar": {
+      "height": 14,
+      "radius": 4,
+      "labelFont": 10
+    },
+    "elapsedBar": {
+      "height": 4,
+      "segmentGap": 3,
+      "radius": 2
+    },
+    "timingRow": {
+      "font": 10,
+      "lineBox": 12,
+      "spacing": 6
+    },
+    "weekStrip": {
+      "barH": 4,
+      "captionFont": 10,
+      "spacing": 3
+    },
+    "subtleToggle": {
+      "height": 16,
+      "padH": 6,
+      "font": 10
+    },
+    "actions": {
+      "rowMinH_compact": 22,
+      "font_compact": 11,
+      "inset_compact": 9,
+      "rowPadV": 2,
+      "rowOuterPadH": 5
+    }
+  },
+  "boxes": [
+    {
+      "id": "panel",
+      "label": "470 \u00d7 512 pt",
+      "x": 41.981042654028435,
+      "y": 35.0,
+      "w": 862.0379146919431,
+      "h": 938.0,
+      "color": "#007aff"
+    },
+    {
+      "id": "cards-inset",
+      "label": "Cards outer inset 14",
+      "x": 67.65876777251185,
+      "y": 109,
+      "w": 810.6824644549763,
+      "h": 523,
+      "color": "#af52de"
+    },
+    {
+      "id": "card-0",
+      "label": "Cursor \u00b7 72.5 pt",
+      "x": 67,
+      "y": 109,
+      "w": 811,
+      "h": 168,
+      "color": "#34c759"
+    },
+    {
+      "id": "card-1",
+      "label": "Grok Bot \u00b7 54.5 pt",
+      "x": 67,
+      "y": 298,
+      "w": 811,
+      "h": 135,
+      "color": "#34c759"
+    },
+    {
+      "id": "card-2",
+      "label": "Codex \u00b7 78.5 pt",
+      "x": 67,
+      "y": 454,
+      "w": 811,
+      "h": 179,
+      "color": "#34c759"
+    },
+    {
+      "id": "usage-grok",
+      "label": "Usage 14 pt (meas 13.6)",
+      "x": 86,
+      "y": 349,
+      "w": 774,
+      "h": 25,
+      "color": "#ff3b30"
+    },
+    {
+      "id": "quit-row",
+      "label": "Quit row 22 + bottom 5",
+      "x": 51.15165876777251,
+      "y": 921.324644549763,
+      "w": 843.696682464455,
+      "h": 40.350710900473935,
+      "color": "#ff9500"
+    },
+    {
+      "id": "bottom-pad",
+      "label": "Bottom pad meas 6.2 (swift 5)",
+      "x": 41.981042654028435,
+      "y": 961.675355450237,
+      "w": 862.0379146919431,
+      "h": 11.32464454976298,
+      "color": "#ff2d55"
+    },
+    {
+      "id": "rule-0",
+      "label": "Rule @ 133.6 pt",
+      "x": 67.65876777251185,
+      "y": 280,
+      "w": 810.6824644549763,
+      "h": 2,
+      "color": "#8e8e93"
+    },
+    {
+      "id": "rule-1",
+      "label": "Rule @ 327.7 pt",
+      "x": 67.65876777251185,
+      "y": 636,
+      "w": 810.6824644549763,
+      "h": 2,
+      "color": "#8e8e93"
+    },
+    {
+      "id": "rule-2",
+      "label": "Rule @ 475.4 pt",
+      "x": 67.65876777251185,
+      "y": 907,
+      "w": 810.6824644549763,
+      "h": 2,
+      "color": "#8e8e93"
+    }
+  ],
+  "rules_pt": [
+    133.58,
+    327.68,
+    475.43
+  ],
+  "rules_y": [
+    280,
+    636,
+    907
+  ],
+  "quit": {
+    "text_top_pt": 489.61,
+    "text_bottom_pt": 498.88,
+    "row_top_pt": 483.24,
+    "row_bottom_pt": 505.24,
+    "pad_below_row_pt": 6.17,
+    "pad_below_glyphs_pt": 12.54,
+    "text_inset_pt": 20.18
+  }
+}

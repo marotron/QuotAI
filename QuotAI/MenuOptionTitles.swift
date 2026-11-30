@@ -1,13 +1,20 @@
 import QuotAICore
 
 /// Picker labels shared by Settings → Display / Account and the menu bar dropdown pins.
+extension QuotaViewLayout {
+    var pickerTitle: String {
+        switch self {
+        case .list: return "List"
+        case .cards: return "Cards"
+        }
+    }
+}
+
 extension IconLook {
     var pickerTitle: String {
         switch self {
         case .bars: return "Bars"
-        case .ringsPerQuota: return "Rings · one per meter"
-        case .ringsPaired: return "Rings · nested Cursor"
-        case .ringsPace: return "Rings · by pace"
+        case .rings: return "Rings"
         }
     }
 }

@@ -1,0 +1,91 @@
+import SwiftUI
+import QuotAICore
+
+/// Full-width timing line under a usage/elapsed pair.
+/// Matches Cards proto `.allowance-timing`: 10 pt, 12 pt line box, no per-side shrink.
+struct QuotaWindowTimingRow: View {
+    var leading: String
+    var trailing: String
+
+    private static let fontSize: CGFloat = 10
+    private static let lineBox: CGFloat = 12
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 6) {
+            Text(leading)
+                .font(.system(size: Self.fontSize))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Spacer(minLength: 4)
+            Text(trailing)
+                .font(.system(size: Self.fontSize))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .multilineTextAlignment(.trailing)
+                .layoutPriority(1)
+        }
+        .frame(maxWidth: .infinity, minHeight: Self.lineBox, maxHeight: Self.lineBox, alignment: .center)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+enum QuotaWindowTimingCopy {
+    static func leading(
+        elapsedPercent: Double?,
+        elapsedSeconds: TimeInterval?,
+        durationSeconds: TimeInterval?,
+        resetPending: Bool,
+        hasTiming: Bool,
+        zeroIdle: Bool
+    ) -> String {
+        if zeroIdle {
+            return "No active countdown observed"
+        }
+        if !hasTiming {
+            return "Reset time unavailable"
+        }
+        if resetPending {
+            let duration = durationSeconds.map(RemainingTime.formatDetailed(seconds:)) ?? "—"
+            return "100% elapsed · \(duration)"
+        }
+        let pct = elapsedPercent.map { "\(QuotaPercent.display($0))% elapsed" } ?? "— elapsed"
+        let span: String
+        if let elapsedSeconds {
+            span = RemainingTime.formatDetailed(seconds: elapsedSeconds)
+        } else if let durationSeconds, let elapsedPercent {
+            span = RemainingTime.formatDetailed(seconds: durationSeconds * min(max(elapsedPercent / 100, 0), 1))
+        } else {
+            span = "—"
+        }
+        return "\(pct) · \(span)"
+    }
+
+    static func trailing(
+        secondsRemaining: TimeInterval?,
+        resetsAt: Date?,
+        resetPending: Bool,
+        hasTiming: Bool,
+        zeroIdle: Bool,
+        now: Date
+    ) -> String {
+        if zeroIdle || !hasTiming {
+            return ""
+        }
+        if resetPending {
+            return "Reset passed · awaiting refresh"
+        }
+        let countdown = secondsRemaining.map { "Resets in \(RemainingTime.formatDetailed(seconds: $0))" }
+            ?? "Resets in —"
+        guard let resetsAt else { return countdown }
+        return "\(countdown) · \(resetStamp(resetsAt))"
+    }
+
+    /// Proto/spec form `23 Nov, 13:31` — date and time joined with a comma (never “at”).
+    static func resetStamp(_ date: Date) -> String {
+        let dayMonth = date.formatted(.dateTime.day().month(.abbreviated))
+        let time = date.formatted(.dateTime.hour().minute())
+        return "\(dayMonth), \(time)"
+    }
+}
