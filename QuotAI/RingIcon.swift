@@ -323,9 +323,9 @@ enum RingIcon {
                 func angle(_ percent: Double, radius: CGFloat) -> CGFloat {
                     // Parallel end faces offset by half the 1 pt seam gap.
                     let inset = asin(0.5 / radius)
-                    let start = (lobe.lowerBound - 90) * .pi / 180 + inset
-                    let sweep = (lobe.upperBound - lobe.lowerBound) * .pi / 180 - 2 * inset
-                    return start + sweep * percent / 100
+                    let start = CGFloat(lobe.lowerBound - 90) * .pi / 180 + inset
+                    let sweep = CGFloat(lobe.upperBound - lobe.lowerBound) * .pi / 180 - 2 * inset
+                    return start + sweep * CGFloat(percent) / 100
                 }
                 let outerStart = angle(span.lowerBound, radius: outer)
                 let outerEnd = angle(span.upperBound, radius: outer)
@@ -342,8 +342,9 @@ enum RingIcon {
             }
 
             let elapsed = RingDialSegments.progressRange(period.elapsedPct, showsRemaining: reading.timeRemaining)
-            let sweep = (lobe.upperBound - lobe.lowerBound) * .pi / 180 - 2 * asin(0.5 / m.outerR)
-            let gap = 0.65 / (m.outerR * sweep) * 100
+            let outerRadius = Double(m.outerR)
+            let sweep = (lobe.upperBound - lobe.lowerBound) * Double.pi / 180 - 2 * asin(0.5 / outerRadius)
+            let gap = 0.65 / (outerRadius * sweep) * 100
             let segment = (100 - Double(count - 1) * gap) / Double(count)
             for index in 0..<count {
                 let start = Double(index) * (segment + gap)
