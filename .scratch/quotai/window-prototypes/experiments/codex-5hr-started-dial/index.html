@@ -1,0 +1,1115 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuotAI · Weekly dial + 5hr side arcs</title>
+<style>
+  :root {
+    --purple: #6a5a94;
+    --orange: #ff8a1a;
+    --orange-hot: #ff9e08;
+    --panel: #191d25;
+    --line: #2e3440;
+    --muted: #a5abb9;
+    --chip: #c5ceff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #111318;
+    color: #edeef2;
+    font: 14px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    padding: 32px 36px 120px;
+  }
+  main { max-width: 1180px; margin: 0 auto; }
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--chip);
+  }
+  h1 {
+    font-size: 28px;
+    letter-spacing: -0.6px;
+    font-weight: 600;
+    margin: 8px 0 6px;
+  }
+  .lede {
+    color: var(--muted);
+    line-height: 1.55;
+    max-width: 760px;
+    margin: 0 0 22px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px;
+  }
+  .panel h2 {
+    font-size: 13px;
+    font-weight: 600;
+    margin: 0 0 12px;
+    color: #d7dbe6;
+  }
+  .stage {
+    background: var(--purple);
+    border-radius: 14px;
+    min-height: 380px;
+    display: grid;
+    place-items: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .stage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle at 30% 35%, rgba(255,255,255,0.07), transparent 42%),
+      radial-gradient(circle at 70% 70%, rgba(0,0,0,0.12), transparent 50%);
+    pointer-events: none;
+  }
+  .stage svg.hero {
+    width: min(320px, 78vw);
+    height: auto;
+    position: relative;
+    z-index: 1;
+    filter: drop-shadow(0 10px 28px rgba(0,0,0,0.28));
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .pill {
+    border: 1px solid #46506a;
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-size: 12px;
+    color: var(--chip);
+  }
+  .controls { display: grid; gap: 14px; }
+  .group {
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+    display: grid;
+    gap: 12px;
+  }
+  .group:first-child { border-top: 0; padding-top: 0; }
+  .group-title {
+    font-size: 11px;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    color: #8b93a8;
+  }
+  label.ctrl {
+    display: grid;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  label.ctrl strong { color: #e8ebf3; font-weight: 560; }
+  input[type=range] { width: 100%; accent-color: var(--orange-hot); }
+  .row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: #d7dbe6;
+    cursor: pointer;
+    user-select: none;
+  }
+  .toggle input { accent-color: var(--orange-hot); }
+  button.preset {
+    font: inherit;
+    background: #252a35;
+    color: #edeef2;
+    border: 1px solid #414858;
+    border-radius: 7px;
+    padding: 8px 12px;
+    cursor: pointer;
+  }
+  .bar-strip {
+    margin-top: 14px;
+    background: #2a1f4a;
+    border-radius: 8px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .bar-strip span {
+    font-size: 11px;
+    color: rgba(255,255,255,0.55);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+  }
+  .bar-strip svg.mb { width: auto; height: 22px; display: block; }
+  .compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .compare figure {
+    margin: 0;
+    background: #12151c;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .compare img, .compare .mini-stage {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    background: var(--purple);
+  }
+  .compare .mini-stage {
+    display: grid;
+    place-items: center;
+  }
+  .compare .mini-stage svg { width: 90%; height: auto; }
+  .compare figcaption {
+    padding: 8px 10px;
+    font-size: 11px;
+    color: var(--muted);
+    border-top: 1px solid var(--line);
+  }
+  .note {
+    margin-top: 14px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .note code {
+    font-size: 11px;
+    background: #252a35;
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  .legend {
+    display: grid;
+    gap: 6px;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .legend i {
+    display: inline-block;
+    width: 18px;
+    height: 6px;
+    border-radius: 3px;
+    margin-right: 8px;
+    vertical-align: middle;
+  }
+  .switcher {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%);
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #f4f5f8;
+    color: #171c31;
+    border-radius: 999px;
+    padding: 8px 10px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.45);
+    font-size: 13px;
+    font-weight: 560;
+  }
+  .switcher button {
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 999px;
+    background: #e4e7ef;
+    cursor: pointer;
+    font-size: 16px;
+  }
+    .switcher .label { min-width: 260px; text-align: center; }
+  .idle-banner {
+    position: absolute;
+    z-index: 2;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(17,19,24,0.72);
+    color: #fff;
+    font-size: 12px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    backdrop-filter: blur(6px);
+    white-space: nowrap;
+  }
+</style>
+
+<main>
+  <div class="eyebrow">Prototype · menu-bar dial · not shipped</div>
+  <h1>Weekly dial + 5hr overlays</h1>
+  <p class="lede" id="lede">
+    Sheet target: <strong>main ring = weekly</strong> (thick orange used + thin 7-day elapsed).
+    <strong>Two left crescents = 5hr</strong> used/elapsed, same stroke height as the orange ring,
+    only once the short window has started. Variants <strong>E and F</strong> share one ring,
+    with <strong>5/12 on top for 5hr</strong> and <strong>7/12 on the bottom for weekly</strong>.
+  </p>
+
+  <div class="grid">
+    <section class="panel">
+      <h2 id="variant-title">B · Weekly + 5hr crescents</h2>
+      <div class="stage" id="stage">
+        <div id="hero"></div>
+        <div class="idle-banner" id="idle-banner" hidden>5hr idle · side arcs hidden</div>
+      </div>
+      <div class="meta">
+        <span class="pill" id="pill-week">weekly —</span>
+        <span class="pill" id="pill-short">5hr —</span>
+        <span class="pill" id="pill-state">state —</span>
+      </div>
+      <div class="bar-strip" aria-label="Menu-bar scale">
+        <span>22 pt</span>
+        <div id="menubar"></div>
+        <span style="margin-left:auto;text-transform:none;letter-spacing:0">status-item crop</span>
+      </div>
+      <div class="legend">
+        <div><i style="background:#ff8a1a"></i>Main orange = weekly used</div>
+        <div><i style="background:#fff"></i>Main outer segments = weekly elapsed (7d)</div>
+        <div id="legend-outer"><i style="background:#fff;height:4px"></i>Outer = 5hr elapsed · 5×1hr · CW</div>
+        <div id="legend-inner"><i style="background:rgba(255,255,255,0.55);height:4px"></i>Inner = 5hr used · continuous</div>
+      </div>
+      <p class="note">
+        Main dial uses production <code>RingIcon.Metrics</code>: outerR 9.8, timeline 1.6,
+        single used 3.2, ringGapStroke 0.8, Codex inset 0.8. <strong>D</strong> flips crescents
+        to the right; used reads as remaining (battery — starts full, drops as you use).
+      </p>
+    </section>
+
+    <aside class="panel">
+      <h2>Seeded controls</h2>
+      <div class="controls">
+        <div class="group">
+          <div class="group-title">Weekly · main ring</div>
+          <label class="ctrl">
+            <span><strong>Weekly used</strong> · <span id="w-used-label">68%</span></span>
+            <input id="w-used" type="range" min="0" max="100" step="1" value="68">
+          </label>
+          <label class="ctrl">
+            <span><strong>Weekly elapsed</strong> · <span id="w-elapsed-label">72%</span> of 7d</span>
+            <input id="w-elapsed" type="range" min="0" max="100" step="1" value="72">
+          </label>
+        </div>
+        <div class="group">
+          <div class="group-title">5-hour · left crescents</div>
+          <label class="toggle">
+            <input id="started" type="checkbox" checked>
+            5hr started (show side arcs)
+          </label>
+          <label class="ctrl">
+            <span><strong id="s-used-title">5hr used</strong> · <span id="s-used-label">50%</span></span>
+            <input id="s-used" type="range" min="0" max="100" step="1" value="50">
+          </label>
+          <label class="ctrl">
+            <span><strong>5hr elapsed</strong> · <span id="s-elapsed-label">40%</span> of 5h</span>
+            <input id="s-elapsed" type="range" min="0" max="100" step="1" value="40">
+          </label>
+          <label class="ctrl">
+            <span><strong>Crescent span</strong> · <span id="angle-label">75°</span></span>
+            <input id="angle" type="range" min="30" max="180" step="1" value="75">
+          </label>
+        </div>
+        <div class="row">
+          <button type="button" class="preset" id="preset-shot">Match sheet</button>
+          <button type="button" class="preset" id="preset-early">Just started</button>
+          <button type="button" class="preset" id="preset-idle">5hr idle</button>
+        </div>
+      </div>
+
+      <div class="compare">
+        <figure>
+          <img src="ref/sheet-dial.png" alt="Sheet dial reference">
+          <figcaption>Your sheet · dial crop</figcaption>
+        </figure>
+        <figure>
+          <div class="mini-stage" id="mini"></div>
+          <figcaption>Live variant at same seed</figcaption>
+        </figure>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<div class="switcher" role="toolbar" aria-label="Variant switcher">
+  <button type="button" id="prev" aria-label="Previous variant">←</button>
+  <div class="label" id="switch-label">B — Weekly + 5hr crescents</div>
+  <button type="button" id="next" aria-label="Next variant">→</button>
+</div>
+
+<script>
+(() => {
+  const WEEK_DAYS = 7;
+  const SHORT_HOURS = 5;
+
+  // Crescents: left = 9 o'clock (75%), right = 3 o'clock (25%); span adjustable.
+  function crescentWindow(deg, side) {
+    const mid = side === "right" ? 25 : 75;
+    const span = (clamp(deg, 1, 359) / 360) * 100;
+    return { start: mid - span / 2, end: mid + span / 2 };
+  }
+
+  // Production RingIcon.Metrics (pt) — QuotAI/RingIcon.swift
+  const APP = {
+    size: 22,           // image height / dial slot
+    outerR: 9.8,        // elapsed timeline mid-radius
+    timelineStroke: 1.6,
+    usedStroke: 3.2,    // singleStroke = quotaStroke * 2
+    ringGapStroke: 0.8, // air gap between timeline and used
+    centerInset: 0.8,   // Codex avatar inset
+    // ElapsedRingSegmentation.spans: gap = min(0.65, unit * 0.3)
+    segmentGapMax: 0.65,
+    segmentGapRatio: 0.3,
+    usedColor: "#ff9e08", // calibrated over-pace RGB (1, .55, .05)
+    trackAlpha: 0.18,
+    elapsedAlpha: 0.92,
+    elapsedTrackAlpha: 0.22,
+    logoOpacity: 0.5,
+  };
+
+  function geometryAt(scale, extras = {}) {
+    return {
+      size: APP.size * scale,
+      outerR: APP.outerR * scale,
+      timelineStroke: APP.timelineStroke * scale,
+      usedStroke: APP.usedStroke * scale,
+      ringGapStroke: APP.ringGapStroke * scale,
+      centerInset: APP.centerInset * scale,
+      segmentGapMax: APP.segmentGapMax * scale,
+      segmentGapRatio: APP.segmentGapRatio,
+      usedColor: APP.usedColor,
+      trackAlpha: APP.trackAlpha,
+      elapsedAlpha: APP.elapsedAlpha,
+      elapsedTrackAlpha: APP.elapsedTrackAlpha,
+      logoOpacity: APP.logoOpacity,
+      ...extras,
+    };
+  }
+
+  const HERO_SCALE = 12; // 22pt → readable hero (~264 CSS px dial)
+
+  const VARIANTS = [
+    {
+      key: "A",
+      name: "Current QuotAI",
+      showCrescents: false,
+      side: "left",
+      batteryUsed: false,
+      geometry: geometryAt(HERO_SCALE),
+      mbGeometry: geometryAt(1),
+    },
+    {
+      key: "B",
+      name: "Left · used grows",
+      showCrescents: true,
+      side: "left",
+      batteryUsed: false,
+      geometry: geometryAt(HERO_SCALE),
+      mbGeometry: geometryAt(1, { canvasPadX: 3.2 }),
+    },
+    {
+      key: "C",
+      name: "Menu-bar · left",
+      showCrescents: true,
+      side: "left",
+      batteryUsed: false,
+      geometry: geometryAt(HERO_SCALE, { canvasPadX: 3.2 * HERO_SCALE }),
+      mbGeometry: geometryAt(1, { canvasPadX: 3.2 }),
+    },
+    {
+      key: "D",
+      name: "Right · battery remaining",
+      showCrescents: true,
+      side: "right",
+      batteryUsed: true,
+      geometry: geometryAt(HERO_SCALE),
+      mbGeometry: geometryAt(1, { canvasPadX: 3.2 }),
+    },
+    // One ring, angularly split: top 5/12 = 5hr, bottom 7/12 = weekly.
+    {
+      key: "E",
+      name: "Split 5/12 · hand + left",
+      showCrescents: false,
+      mode: "split",
+      shortStyle: "hand",   // cyan left bar + time hand
+      shortQuota: "left",
+      geometry: geometryAt(HERO_SCALE),
+      mbGeometry: geometryAt(1),
+    },
+    {
+      key: "F",
+      name: "Split · twin weekly style",
+      showCrescents: false,
+      mode: "split",
+      shortStyle: "weekly", // 5hr matches weekly: grooved elapsed bar + inner used
+      shortQuota: "used",
+      geometry: geometryAt(HERO_SCALE),
+      mbGeometry: geometryAt(1),
+    },
+  ];
+
+  const params = new URLSearchParams(location.search);
+  let variantKey = (params.get("variant") || "B").toUpperCase();
+  if (!VARIANTS.some((v) => v.key === variantKey)) variantKey = "B";
+
+  const state = {
+    weekUsed: clamp(num(params.get("wUsed"), 68), 0, 100),
+    weekElapsed: clamp(num(params.get("wElapsed"), 72), 0, 100),
+    shortUsed: clamp(num(params.get("sUsed"), 50), 0, 100),
+    shortElapsed: clamp(num(params.get("sElapsed"), 50), 0, 100),
+    angle: clamp(num(params.get("angle"), 75), 30, 180),
+    started: params.get("started") !== "0",
+  };
+
+  const el = {
+    wUsed: document.getElementById("w-used"),
+    wElapsed: document.getElementById("w-elapsed"),
+    sUsed: document.getElementById("s-used"),
+    sElapsed: document.getElementById("s-elapsed"),
+    angle: document.getElementById("angle"),
+    started: document.getElementById("started"),
+    wUsedLabel: document.getElementById("w-used-label"),
+    wElapsedLabel: document.getElementById("w-elapsed-label"),
+    sUsedLabel: document.getElementById("s-used-label"),
+    sElapsedLabel: document.getElementById("s-elapsed-label"),
+    angleLabel: document.getElementById("angle-label"),
+    hero: document.getElementById("hero"),
+    menubar: document.getElementById("menubar"),
+    mini: document.getElementById("mini"),
+    idle: document.getElementById("idle-banner"),
+    title: document.getElementById("variant-title"),
+    switchLabel: document.getElementById("switch-label"),
+    pillWeek: document.getElementById("pill-week"),
+    pillShort: document.getElementById("pill-short"),
+    pillState: document.getElementById("pill-state"),
+  };
+
+  el.wUsed.value = String(state.weekUsed);
+  el.wElapsed.value = String(state.weekElapsed);
+  el.sUsed.value = String(state.shortUsed);
+  el.sElapsed.value = String(state.shortElapsed);
+  el.angle.value = String(state.angle);
+  el.started.checked = state.started;
+
+  function num(v, fallback) {
+    if (v === null) return fallback;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : fallback;
+  }
+  function clamp(n, lo, hi) {
+    return Math.min(hi, Math.max(lo, n));
+  }
+  function variant() {
+    return VARIANTS.find((v) => v.key === variantKey) || VARIANTS[0];
+  }
+  function syncUrl() {
+    const q = new URLSearchParams();
+    q.set("variant", variantKey);
+    q.set("wUsed", String(Math.round(state.weekUsed)));
+    q.set("wElapsed", String(Math.round(state.weekElapsed)));
+    q.set("sUsed", String(Math.round(state.shortUsed)));
+    q.set("sElapsed", String(Math.round(state.shortElapsed)));
+    q.set("angle", String(Math.round(state.angle)));
+    q.set("started", state.started ? "1" : "0");
+    history.replaceState(null, "", `${location.pathname}?${q}`);
+  }
+
+  function pctToAngle(pct) {
+    return (pct / 100) * Math.PI * 2 - Math.PI / 2;
+  }
+  function polar(cx, cy, r, pct) {
+    const a = pctToAngle(pct);
+    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+  }
+  function arcPath(cx, cy, r, fromPct, toPct) {
+    if (toPct <= fromPct + 0.001) return "";
+    const large = toPct - fromPct > 50 ? 1 : 0;
+    const [x1, y1] = polar(cx, cy, r, fromPct);
+    const [x2, y2] = polar(cx, cy, r, toPct);
+    return `M ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2}`;
+  }
+
+  /** Mirrors ElapsedRingSegmentation.spans(count:radius:). */
+  function daySpans(count, radius, gapRatio, maxGap) {
+    const circ = 2 * Math.PI * radius;
+    const unit = circ / count;
+    const gap = Math.min(maxGap, unit * gapRatio);
+    return Array.from({ length: count }, (_, i) => {
+      const start = ((i * unit + gap / 2) / circ) * 100;
+      const end = (((i + 1) * unit - gap / 2) / circ) * 100;
+      return { start, end };
+    });
+  }
+
+  /** Map 0–100 progress onto the left crescent’s angular span. */
+  function crescentMap(pct, window) {
+    const span = window.end - window.start;
+    return window.start + (clamp(pct, 0, 100) / 100) * span;
+  }
+
+  /**
+   * 1hr segments on the crescent lobe.
+   * Same gap size rule as ElapsedRingSegmentation (min(maxGap, unit * ratio)),
+   * but gaps sit only BETWEEN hours so the first/last edges flush with the
+   * crescent window — matching the continuous inner used bar’s start/end angles.
+   */
+  function hourSpansOnCrescent(window, radius, count, gapRatio, maxGap) {
+    const circ = 2 * Math.PI * radius;
+    const spanPct = window.end - window.start;
+    const arcLen = (spanPct / 100) * circ;
+    const unit = arcLen / count;
+    const gap = count > 1 ? Math.min(maxGap, unit * gapRatio) : 0;
+    const gapPct = (gap / circ) * 100;
+    const totalGaps = Math.max(count - 1, 0);
+    const inkPct = spanPct - totalGaps * gapPct;
+    const segPct = inkPct / count;
+    let cursor = window.start;
+    return Array.from({ length: count }, (_, i) => {
+      const start = cursor;
+      const end = start + segPct;
+      cursor = end + (i < count - 1 ? gapPct : 0);
+      return { start, end };
+    });
+  }
+
+  const SHORT_FRAC = 5 / 12;
+
+  function joinGapPct(radius, joinWidth) {
+    return (Math.asin(joinWidth / (2 * radius)) / Math.PI) * 100;
+  }
+
+  function splitLobes(gapPct) {
+    const shortHalf = (SHORT_FRAC * 100) / 2;
+    const half = gapPct / 2;
+    return {
+      short: { start: -shortHalf + half, end: shortHalf - half },
+      week: { start: shortHalf + half, end: 100 - shortHalf - half },
+    };
+  }
+
+  function mapOntoLobe(pct, lobe) {
+    return lobe.start + (clamp(pct, 0, 100) / 100) * (lobe.end - lobe.start);
+  }
+
+  function splitBand(cx, cy, radius, stroke, joinWidth, side) {
+    const outerR = radius + stroke / 2;
+    const innerR = radius - stroke / 2;
+    const center = splitLobes(joinGapPct(radius, joinWidth))[side];
+    // Both edges meet each seam at the same tangential offset, so the ends
+    // across the two bands line up and the clear width stays constant.
+    return {
+      cx, cy, outerR, innerR,
+      outer: splitLobes(joinGapPct(outerR, joinWidth))[side],
+      inner: splitLobes(joinGapPct(innerR, joinWidth))[side],
+      length: ((center.end - center.start) / 100) * 2 * Math.PI * radius,
+    };
+  }
+
+  function groovedOuterArc(band, from, to, grooves) {
+    const { cx, cy, outerR, innerR, outer } = band;
+    const grooveR = outerR - (outerR - innerR) * 0.45;
+    const point = (radius, pct) => polar(cx, cy, radius, mapOntoLobe(pct, outer)).join(" ");
+    let d = `M ${point(outerR, from)}`;
+    let cursor = from;
+
+    function arcTo(radius, end) {
+      if (end <= cursor) return;
+      const large = mapOntoLobe(end, outer) - mapOntoLobe(cursor, outer) > 50 ? 1 : 0;
+      d += ` A ${radius} ${radius} 0 ${large} 1 ${point(radius, end)}`;
+      cursor = end;
+    }
+
+    for (const groove of grooves) {
+      const start = Math.max(from, groove.start);
+      const end = Math.min(to, groove.end);
+      if (end <= start) continue;
+      arcTo(outerR, start);
+      d += ` L ${point(grooveR, start)}`;
+      arcTo(grooveR, end);
+      if (end < to) d += ` L ${point(outerR, end)}`;
+    }
+    arcTo(outerR, to);
+    return d;
+  }
+
+  function bandInk(band, color, opacity = 1, from = 0, to = 100, grooves = null) {
+    if (to <= from) return "";
+    const { cx, cy, outerR, innerR, outer, inner } = band;
+    const outerArc = grooves
+      ? groovedOuterArc(band, from, to, grooves)
+      : arcPath(cx, cy, outerR, mapOntoLobe(from, outer), mapOntoLobe(to, outer));
+    if (!outerArc) return "";
+
+    const innerFrom = mapOntoLobe(from, inner);
+    const innerTo = mapOntoLobe(to, inner);
+    const [x2, y2] = polar(cx, cy, innerR, innerTo);
+    const [x1, y1] = polar(cx, cy, innerR, innerFrom);
+    const large = innerTo - innerFrom > 50 ? 1 : 0;
+    return `<path d="${outerArc} L ${x2} ${y2} A ${innerR} ${innerR} 0 ${large} 0 ${x1} ${y1} Z" fill="${color}" fill-opacity="${opacity}"/>`;
+  }
+
+  function timeHand(cx, cy, tipR, tipPct, stroke) {
+    const [tx, ty] = polar(cx, cy, tipR, tipPct);
+    const [hx, hy] = polar(cx, cy, tipR * 0.42, tipPct);
+    const [bx, by] = polar(cx, cy, tipR * 0.18, tipPct);
+    // Slim stem + slight tip nub on the ring — reads as a clock hand at menu-bar size.
+    return `
+      <line x1="${bx}" y1="${by}" x2="${tx}" y2="${ty}" stroke="#fff" stroke-opacity="0.95" stroke-width="${stroke * 0.55}" stroke-linecap="round"/>
+      <circle cx="${tx}" cy="${ty}" r="${stroke * 0.55}" fill="#fff" fill-opacity="0.95"/>
+      <circle cx="${hx}" cy="${hy}" r="${stroke * 0.22}" fill="#fff" fill-opacity="0.55"/>`;
+  }
+
+  function codexMark(cx, cy, size, opacity) {
+    const s = size;
+    const x = cx - s / 2;
+    const y = cy - s / 2;
+    return `
+      <g transform="translate(${x} ${y}) scale(${s / 24})" opacity="${opacity}">
+        <path fill="#fff" d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.8956zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/>
+      </g>`;
+  }
+
+  /** Paint nested used+elapsed on one lobe (weekly style). */
+  function paintLobeNested(timeline, used, segCount, usedPct, elapsedPct, usedColor, g, started) {
+    const halfGroovePct = (g.segmentGapMax * 1.5 / timeline.length) * 50;
+    const grooves = Array.from({ length: segCount - 1 }, (_, i) => {
+      const center = ((i + 1) / segCount) * 100;
+      return { start: center - halfGroovePct, end: center + halfGroovePct };
+    });
+    let out = bandInk(timeline, "#fff", g.elapsedTrackAlpha, 0, 100, grooves);
+    if (started && elapsedPct > 0.2) {
+      out += bandInk(timeline, "#fff", g.elapsedAlpha, 0, elapsedPct, grooves);
+    }
+    out += bandInk(used, "#fff", started ? g.trackAlpha : 0.1);
+    if (started && usedPct > 0.2) {
+      out += bandInk(used, usedColor, 1, 0, usedPct);
+    }
+    return out;
+  }
+
+  function splitDialSVG(opts) {
+    const v = opts.variant;
+    const g = opts.geometry;
+    const size = g.size;
+    const timelineStroke = g.timelineStroke;
+    const usedStroke = g.usedStroke;
+    const ringGap = g.ringGapStroke;
+    const outerR = g.outerR;
+    const usedR = outerR - timelineStroke / 2 - ringGap - usedStroke / 2;
+    const twin = v.shortStyle === "weekly";
+    const tipR = outerR + timelineStroke / 2 + timelineStroke * 0.3;
+    const joinWidth = usedStroke * 0.3125;
+
+    const strokePad = Math.max(timelineStroke, usedStroke);
+    const pad = strokePad * 0.75 + 3;
+    const vbW = size + pad * 2;
+    const vbH = size + pad * 2;
+    const cx = vbW / 2;
+    const cy = vbH / 2;
+    const weekUsed = splitBand(cx, cy, usedR, usedStroke, joinWidth, "week");
+    const weekTimeline = splitBand(cx, cy, outerR, timelineStroke, joinWidth, "week");
+    const shortUsed = splitBand(cx, cy, usedR, usedStroke, joinWidth, "short");
+    const started = opts.started;
+
+    let out = "";
+
+    // --- Bottom 7/12 · weekly ---
+    out += paintLobeNested(
+      weekTimeline, weekUsed, WEEK_DAYS, opts.weekUsed, opts.weekElapsed, g.usedColor, g, true
+    );
+
+    // --- Top 5/12 · 5hr ---
+    if (twin) {
+      // Same nested reading as weekly: outer = 5×1hr elapsed, inner = used. No hand.
+      const shortTimeline = splitBand(cx, cy, outerR, timelineStroke, joinWidth, "short");
+      out += paintLobeNested(shortTimeline, shortUsed, SHORT_HOURS, opts.shortUsed, opts.shortElapsed, "#55c5ff", g, started);
+    } else {
+      // Hand + single quota-left bar on the usage radius
+      out += bandInk(shortUsed, "#fff", started ? 0.22 : 0.1);
+      if (started) {
+        if (v.shortQuota === "left") {
+          const left = clamp(100 - opts.shortUsed, 0, 100);
+          if (left > 0.5) {
+            out += bandInk(shortUsed, "#55c5ff", 1, opts.shortUsed, 100);
+          }
+        } else if (opts.shortUsed > 0.5) {
+          out += bandInk(shortUsed, "#55c5ff", 1, 0, opts.shortUsed);
+        }
+        // Leave room for the hand's stem at the inner edge of the usage band.
+        const handGap = joinGapPct(shortUsed.innerR, joinWidth + timelineStroke * 0.55);
+        const handSweep = splitLobes(handGap).short;
+        out += timeHand(cx, cy, tipR, mapOntoLobe(opts.shortElapsed, handSweep), timelineStroke);
+      }
+    }
+
+    const opening = Math.max(0, (usedR - usedStroke / 2 - g.centerInset) * 2);
+    const logo = codexMark(cx, cy, opening, g.logoOpacity);
+
+    const widthAttr = opts.cssWidth != null ? `width="${opts.cssWidth}"` : "";
+    const heightAttr = opts.cssHeight != null ? `height="${opts.cssHeight}"` : "";
+    return `<svg class="${opts.className || ""}" viewBox="0 0 ${vbW} ${vbH}" ${widthAttr} ${heightAttr} aria-hidden="true">
+      ${out}
+      ${logo}
+    </svg>`;
+  }
+
+  function dialSVG(opts) {
+    if (opts.variant.mode === "split") return splitDialSVG(opts);
+
+    const v = opts.variant;
+    const g = opts.geometry;
+    const showShort = v.showCrescents && opts.started;
+
+    // Geometry is already in paint units (pt × hero scale, or 1× for menu bar).
+    const size = g.size;
+    const timelineStroke = g.timelineStroke;
+    const usedStroke = g.usedStroke;
+    const ringGap = g.ringGapStroke;
+    const outerR = g.outerR;
+    // Same air gap as weekly used↔elapsed; 5hr stroke = elapsed (timeline) width.
+    const shortStroke = timelineStroke;
+    const shortInnerMid = outerR + timelineStroke / 2 + ringGap + shortStroke / 2;
+    const shortOuterMid = shortInnerMid + shortStroke / 2 + ringGap + shortStroke / 2;
+    const shortExtent = showShort
+      ? (shortOuterMid + shortStroke / 2)
+      : (outerR + timelineStroke / 2);
+    const strokePad = Math.max(timelineStroke, usedStroke);
+    const padY = strokePad * 0.7 + 2;
+    const side = v.side || "left";
+    const crescentPad = showShort
+      ? (shortExtent - outerR) + 2 + (g.canvasPadX || 0)
+      : strokePad * 0.6 + 2;
+    const basePad = strokePad * 0.6 + 2;
+    const padXLeft = side === "left" ? crescentPad : basePad;
+    const padXRight = side === "right" ? crescentPad : basePad;
+
+    const vbW = size + padXLeft + padXRight;
+    const vbH = size + padY * 2;
+    // Weekly dial centered; crescents grow to the chosen side.
+    const cx = padXLeft + size / 2;
+    const cy = vbH / 2;
+
+    // RingIcon.usedRadiusTimeline for a single used ring
+    const usedR = outerR - timelineStroke / 2 - ringGap - usedStroke / 2;
+
+    // --- Weekly main ring ---
+    let weekElapsed = "";
+    for (const span of daySpans(WEEK_DAYS, outerR, g.segmentGapRatio, g.segmentGapMax)) {
+      const track = arcPath(cx, cy, outerR, span.start, span.end);
+      if (track) {
+        weekElapsed += `<path d="${track}" fill="none" stroke="rgba(255,255,255,${g.elapsedTrackAlpha})" stroke-width="${timelineStroke}" stroke-linecap="butt"/>`;
+      }
+      const filledEnd = Math.min(opts.weekElapsed, span.end);
+      if (filledEnd > span.start) {
+        const fill = arcPath(cx, cy, outerR, span.start, filledEnd);
+        if (fill) {
+          weekElapsed += `<path d="${fill}" fill="none" stroke="rgba(255,255,255,${g.elapsedAlpha})" stroke-width="${timelineStroke}" stroke-linecap="butt"/>`;
+        }
+      }
+    }
+
+    const usedTrack = `<circle cx="${cx}" cy="${cy}" r="${usedR}" fill="none" stroke="rgba(255,255,255,${g.trackAlpha})" stroke-width="${usedStroke}"/>`;
+    let usedArc = "";
+    if (opts.weekUsed > 0.2) {
+      const d = opts.weekUsed >= 99.9
+        ? `M ${cx} ${cy - usedR} A ${usedR} ${usedR} 0 1 1 ${cx - 0.001} ${cy - usedR}`
+        : arcPath(cx, cy, usedR, 0, opts.weekUsed);
+      usedArc = `<path d="${d}" fill="none" stroke="${g.usedColor}" stroke-width="${usedStroke}" stroke-linecap="butt"/>`;
+    }
+
+    const opening = Math.max(0, (usedR - usedStroke / 2 - g.centerInset) * 2);
+    const logo = codexMark(cx, cy, opening, g.logoOpacity);
+
+    // --- 5hr crescents: outer = elapsed (5×1hr, CW); inner = used or battery remaining ---
+    let short = "";
+    if (showShort) {
+      const h = shortStroke;
+      const win = crescentWindow(opts.angle, side);
+      const hourSpans = hourSpansOnCrescent(
+        win,
+        shortOuterMid,
+        SHORT_HOURS,
+        g.segmentGapRatio,
+        g.segmentGapMax
+      );
+      const gapPunch = "#6a5a94";
+
+      // Outer: 1hr segmented elapsed, fills CW from window start
+      for (const span of hourSpans) {
+        const track = arcPath(cx, cy, shortOuterMid, span.start, span.end);
+        if (track) {
+          short += `<path d="${track}" fill="none" stroke="rgba(255,255,255,${g.elapsedTrackAlpha})" stroke-width="${h}" stroke-linecap="butt"/>`;
+        }
+      }
+      const elapsedTip = crescentMap(opts.shortElapsed, win);
+      if (opts.shortElapsed > 0.5) {
+        const d = arcPath(cx, cy, shortOuterMid, win.start, elapsedTip);
+        if (d) {
+          short += `<path d="${d}" fill="none" stroke="rgba(255,255,255,${g.elapsedAlpha})" stroke-width="${h}" stroke-linecap="butt"/>`;
+        }
+        for (let i = 0; i < hourSpans.length - 1; i++) {
+          const gapStart = hourSpans[i].end;
+          const gapEnd = hourSpans[i + 1].start;
+          if (gapEnd <= gapStart || gapStart >= elapsedTip) continue;
+          const punch = arcPath(cx, cy, shortOuterMid, gapStart, Math.min(gapEnd, elapsedTip));
+          if (punch) {
+            short += `<path d="${punch}" fill="none" stroke="${gapPunch}" stroke-width="${h + 0.5}" stroke-linecap="butt"/>`;
+          }
+        }
+      }
+
+      // Inner: continuous — used grows from start, or battery remaining drops from top
+      const trackIn = arcPath(cx, cy, shortInnerMid, win.start, win.end);
+      if (trackIn) {
+        short += `<path d="${trackIn}" fill="none" stroke="rgba(255,255,255,${g.trackAlpha})" stroke-width="${h}" stroke-linecap="butt"/>`;
+      }
+      if (v.batteryUsed) {
+        // Remaining = 100 − used. Bottom-anchored on the right lobe so the level
+        // drops downward (CW start ≈ top, end ≈ bottom) as usage grows.
+        const remaining = clamp(100 - opts.shortUsed, 0, 100);
+        if (remaining > 0.5) {
+          const fillFrom = crescentMap(100 - remaining, win); // = tip of consumed
+          const d = arcPath(cx, cy, shortInnerMid, fillFrom, win.end);
+          if (d) short += `<path d="${d}" fill="none" stroke="#ffffff" stroke-width="${h}" stroke-linecap="butt"/>`;
+        }
+      } else if (opts.shortUsed > 0.5) {
+        const d = arcPath(cx, cy, shortInnerMid, win.start, crescentMap(opts.shortUsed, win));
+        if (d) short += `<path d="${d}" fill="none" stroke="#ffffff" stroke-width="${h}" stroke-linecap="butt"/>`;
+      }
+    }
+
+    const cssW = opts.cssWidth;
+    const cssH = opts.cssHeight;
+    // Preserve aspect so left crescents don't squash at menu-bar height.
+    const widthAttr = cssW != null ? `width="${cssW}"` : "";
+    const heightAttr = cssH != null ? `height="${cssH}"` : "";
+
+    return `<svg class="${opts.className || ""}" viewBox="0 0 ${vbW} ${vbH}" ${widthAttr} ${heightAttr} aria-hidden="true">
+      ${short}
+      ${weekElapsed}
+      ${usedTrack}
+      ${usedArc}
+      ${logo}
+    </svg>`;
+  }
+
+  function render() {
+    const v = variant();
+    const started = state.started;
+
+    el.title.textContent = `${v.key} · ${v.name}`;
+    el.switchLabel.textContent = `${v.key} — ${v.name}`;
+    el.wUsedLabel.textContent = `${Math.round(state.weekUsed)}%`;
+    el.wElapsedLabel.textContent = `${Math.round(state.weekElapsed)}%`;
+    const remaining = clamp(100 - state.shortUsed, 0, 100);
+    el.sUsedLabel.textContent = v.batteryUsed
+      ? `${Math.round(state.shortUsed)}% used · ${Math.round(remaining)}% left`
+      : `${Math.round(state.shortUsed)}%`;
+    const usedTitle = document.getElementById("s-used-title");
+    if (usedTitle) usedTitle.textContent = v.batteryUsed ? "5hr used → remaining" : "5hr used";
+    el.sElapsedLabel.textContent = `${Math.round(state.shortElapsed)}%`;
+    el.angleLabel.textContent = `${Math.round(state.angle)}°`;
+    el.pillWeek.textContent = `weekly ${Math.round(state.weekUsed)}% · ${Math.round(state.weekElapsed)}% el`;
+    const isSplit = v.mode === "split";
+    const twin = isSplit && v.shortStyle === "weekly";
+    el.pillShort.textContent = started
+      ? (isSplit
+        ? (twin
+          ? `5hr ${Math.round(state.shortUsed)}% · ${Math.round(state.shortElapsed)}% el · twin style`
+          : `5hr ${Math.round(remaining)}% left · hand @ ${Math.round(state.shortElapsed)}% el`)
+        : (v.batteryUsed
+          ? `5hr ${Math.round(remaining)}% left · ${Math.round(state.shortElapsed)}% el · ${Math.round(state.angle)}°`
+          : `5hr ${Math.round(state.shortUsed)}% · ${Math.round(state.shortElapsed)}% el · ${Math.round(state.angle)}°`))
+      : "5hr idle";
+    el.pillState.textContent = isSplit
+      ? `split 5/12·7/12 · ${twin ? "twin weekly" : "hand + left"}`
+      : (started && v.showCrescents
+        ? `${v.side} · ${v.batteryUsed ? "battery" : "used grows"}`
+        : (v.showCrescents ? "crescents off" : "no crescents"));
+    el.idle.hidden = started || !(v.showCrescents || isSplit);
+    const legend = document.querySelector(".legend");
+    if (legend && !legend.dataset.crescentHtml) {
+      legend.dataset.crescentHtml = legend.innerHTML;
+    }
+    if (isSplit && legend) {
+      legend.innerHTML = twin
+        ? `
+        <div><i style="background:#ff9e08"></i>Bottom 7/12 · weekly used + elapsed bar with day grooves</div>
+        <div><i style="background:#55c5ff"></i>Top 5/12 · 5hr used + elapsed bar with hour grooves</div>
+        <div><i style="background:#6a5a94;height:4px"></i>Short joins at both 5hr↔week seams (same language as day gaps)</div>`
+        : `
+        <div><i style="background:#ff9e08"></i>Bottom 7/12 · weekly used (orange) + elapsed bar with day grooves</div>
+        <div><i style="background:#55c5ff"></i>Top 5/12 · 5hr quota <strong>left</strong></div>
+        <div><i style="background:#fff;height:4px"></i>Top hand · 5hr elapsed</div>
+        <div><i style="background:#6a5a94;height:4px"></i>Short joins at both 5hr↔week seams (same language as day gaps)</div>`;
+    } else if (legend) {
+      legend.innerHTML = legend.dataset.crescentHtml;
+      const legOut = document.getElementById("legend-outer");
+      const legIn = document.getElementById("legend-inner");
+      if (legOut) {
+        legOut.innerHTML = `<i style="background:#fff;height:4px"></i>${v.side === "right" ? "Right" : "Left"} outer = 5hr elapsed · 5×1hr · CW`;
+      }
+      if (legIn) {
+        legIn.innerHTML = v.batteryUsed
+          ? `<i style="background:rgba(255,255,255,0.55);height:4px"></i>Right inner = 5hr remaining (battery · drops as used rises)`
+          : `<i style="background:rgba(255,255,255,0.55);height:4px"></i>${v.side === "right" ? "Right" : "Left"} inner = 5hr used · continuous`;
+      }
+    }
+    // Crescent span only applies to A–D
+    const angleCtrl = el.angle && el.angle.closest("label");
+    if (angleCtrl) angleCtrl.style.display = isSplit ? "none" : "";
+    document.querySelectorAll(".group-title").forEach((node, i) => {
+      if (i === 1) {
+        node.textContent = isSplit
+          ? (twin ? "5-hour · top lobe (weekly style)" : "5-hour · top lobe (hand + bar)")
+          : "5-hour · side crescents";
+      }
+    });
+    const startedLabel = el.started && el.started.closest("label");
+    if (startedLabel) {
+      const text = startedLabel.childNodes[startedLabel.childNodes.length - 1];
+      if (text && text.nodeType === Node.TEXT_NODE) {
+        text.textContent = isSplit
+          ? " 5hr started (show top lobe)"
+          : " 5hr started (show side arcs)";
+      }
+    }
+    const note = document.querySelector(".panel .note");
+    if (note) {
+      note.innerHTML = isSplit
+        ? `Split ring with visible joins: top <strong>5/12</strong> = 5hr, bottom <strong>7/12</strong> = weekly. <strong>E</strong> = hand + quota left. <strong>F</strong> = twin weekly style on both lobes (no hand).`
+        : `Main dial uses production <code>RingIcon.Metrics</code>: outerR 9.8, timeline 1.6, single used 3.2, ringGapStroke 0.8, Codex inset 0.8. <strong>D</strong> flips crescents to the right; used reads as remaining (battery — starts full, drops as you use).`;
+    }
+
+    const common = {
+      variant: v,
+      weekUsed: state.weekUsed,
+      weekElapsed: state.weekElapsed,
+      shortUsed: state.shortUsed,
+      shortElapsed: state.shortElapsed,
+      angle: state.angle,
+      started,
+      geometry: v.geometry,
+    };
+
+    el.hero.innerHTML = dialSVG({ ...common, className: "hero", cssWidth: 320, cssHeight: 280 });
+    el.mini.innerHTML = dialSVG({ ...common, cssWidth: "100%", cssHeight: "100%" });
+
+    el.menubar.innerHTML = dialSVG({
+      ...common,
+      geometry: v.mbGeometry,
+      className: "mb",
+      cssHeight: 22,
+    });
+
+    syncUrl();
+  }
+
+  function setVariant(key) {
+    variantKey = key;
+    render();
+  }
+  function cycle(delta) {
+    const i = VARIANTS.findIndex((v) => v.key === variantKey);
+    setVariant(VARIANTS[(i + delta + VARIANTS.length) % VARIANTS.length].key);
+  }
+
+  function bindRange(input, key) {
+    input.addEventListener("input", () => {
+      state[key] = Number(input.value);
+      if ((key === "shortUsed" || key === "shortElapsed") && state[key] > 0) {
+        state.started = true;
+        el.started.checked = true;
+      }
+      render();
+    });
+  }
+  bindRange(el.wUsed, "weekUsed");
+  bindRange(el.wElapsed, "weekElapsed");
+  bindRange(el.sUsed, "shortUsed");
+  bindRange(el.sElapsed, "shortElapsed");
+  el.angle.addEventListener("input", () => {
+    state.angle = Number(el.angle.value);
+    render();
+  });
+
+  el.started.addEventListener("change", () => {
+    state.started = el.started.checked;
+    if (!state.started) {
+      state.shortUsed = 0;
+      el.sUsed.value = "0";
+    } else if (state.shortUsed <= 0) {
+      state.shortUsed = 12;
+      el.sUsed.value = "12";
+      if (state.shortElapsed <= 0) {
+        state.shortElapsed = 10;
+        el.sElapsed.value = "10";
+      }
+    }
+    render();
+  });
+
+  document.getElementById("preset-shot").addEventListener("click", () => {
+    state.weekUsed = 60; state.weekElapsed = 70;
+    state.shortUsed = 50; state.shortElapsed = 50;
+    state.angle = 75;
+    state.started = true;
+    el.wUsed.value = "60"; el.wElapsed.value = "70";
+    el.sUsed.value = "50"; el.sElapsed.value = "50";
+    el.angle.value = "75";
+    el.started.checked = true;
+    render();
+  });
+  document.getElementById("preset-early").addEventListener("click", () => {
+    state.weekUsed = 42; state.weekElapsed = 55;
+    state.shortUsed = 8; state.shortElapsed = 6;
+    state.started = true;
+    el.wUsed.value = "42"; el.wElapsed.value = "55";
+    el.sUsed.value = "8"; el.sElapsed.value = "6";
+    el.started.checked = true;
+    render();
+  });
+  document.getElementById("preset-idle").addEventListener("click", () => {
+    state.shortUsed = 0; state.shortElapsed = 0; state.started = false;
+    el.sUsed.value = "0"; el.sElapsed.value = "0"; el.started.checked = false;
+    render();
+  });
+
+  document.getElementById("prev").addEventListener("click", () => cycle(-1));
+  document.getElementById("next").addEventListener("click", () => cycle(1));
+  window.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || e.target?.isContentEditable) return;
+    if (e.key === "ArrowLeft") { e.preventDefault(); cycle(-1); }
+    if (e.key === "ArrowRight") { e.preventDefault(); cycle(1); }
+  });
+
+  render();
+})();
+</script>
+</html>

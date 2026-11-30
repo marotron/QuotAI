@@ -7,8 +7,9 @@ public enum PaceHistoryChartLayer: String, CaseIterable, Hashable, Sendable {
     case even
     case names
     case icons
-    /// Soft discrepancy bands / strip filter (`"disc"` in the hidden-layers CSV).
+    /// Discrepancy and Codex window bands are independent legend layers.
     case disc
+    case codexWindows
 }
 
 /// One point on the used % × elapsed % plane (both 0…100).

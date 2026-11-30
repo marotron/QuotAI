@@ -14,15 +14,15 @@ public struct PaceChrome: Equatable, Sendable {
 
 /// Resolves display chrome from corridor alert kind only.
 ///
-/// - Color: under / over / exhausted → tint; quiet or alerts-off → neutral.
+/// - Color: quiet → green; under / over / exhausted → status tint; missing status or alerts-off → neutral.
 /// - Blink: only when corridor kind is significant and blink is enabled.
 public enum PaceChromeResolver {
     public static func resolve(
-        corridorKind: PaceAlertKind,
+        corridorKind: PaceAlertKind?,
         corridorAlertsEnabled: Bool,
         blinkEnabled: Bool
     ) -> PaceChrome {
-        guard corridorAlertsEnabled else {
+        guard corridorAlertsEnabled, let corridorKind else {
             return PaceChrome(tint: .neutral, blink: false)
         }
         let tint: SymbolTint
@@ -30,7 +30,7 @@ public enum PaceChromeResolver {
         case .under: tint = .under
         case .over: tint = .warning
         case .exhausted: tint = .critical
-        case .quiet: tint = .neutral
+        case .quiet: tint = .ok
         }
         let blink = blinkEnabled && PaceAlertBands.isSignificant(kind: corridorKind)
         return PaceChrome(tint: tint, blink: blink)

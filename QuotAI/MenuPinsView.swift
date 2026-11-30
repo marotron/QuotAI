@@ -15,6 +15,7 @@ struct MenuPinsView: View {
     @AppStorage("pinRefreshGrok") private var pinRefreshGrok = false
     @AppStorage("pinRefreshInterval") private var pinRefreshInterval = true
     @AppStorage("pinOpenCursorSpending") private var pinOpenCursorSpending = true
+    @AppStorage("pinShowQuotaViewSwitch") private var pinShowQuotaViewSwitch = false
     @AppStorage("pinIconLook") private var pinIconLook = false
     @AppStorage("pinColorMode") private var pinColorMode = false
     @AppStorage("pinShowOtherModels") private var pinShowOtherModels = false
@@ -27,8 +28,9 @@ struct MenuPinsView: View {
     @AppStorage("pinBlink") private var pinBlink = false
 
     // Real settings the rows write to (same keys as Settings and QuotAIApp).
-    @AppStorage("iconLook") private var iconLook: IconLook = .bars
+    @AppStorage(IconLook.storageKey) private var iconLook: IconLook = .bars
     @AppStorage("iconColorMode") private var iconColorMode: IconColorMode = .monochrome
+    @AppStorage("quotaView") private var quotaView: QuotaViewLayout = .list
     @AppStorage("showOtherModels") private var showOtherModels = false
     @AppStorage("showAvatars") private var showAvatars = true
     @AppStorage("showPercent") private var showUsedPercent = true
@@ -96,6 +98,7 @@ struct MenuPinsView: View {
         case .refreshGrok: return pinRefreshGrok
         case .refreshInterval: return pinRefreshInterval
         case .openCursorSpending: return pinOpenCursorSpending
+        case .showQuotaViewSwitch: return pinShowQuotaViewSwitch
         case .iconLook: return pinIconLook
         case .colorMode: return pinColorMode
         case .showOtherModels: return pinShowOtherModels
@@ -134,6 +137,12 @@ struct MenuPinsView: View {
                 #if !PANEL_PREVIEW
                     NSWorkspace.shared.open(MenuPresenter.spendingURL)
                 #endif
+            }
+        case .showQuotaViewSwitch:
+            PanelActionRow(
+                title: quotaView == .list ? "Show Card View" : "Show List View"
+            ) {
+                quotaView = quotaView == .list ? .cards : .list
             }
         case .refreshInterval:
             pickerCell("Refresh interval", selection: store.refreshEveryBinding(), options: refreshOptions)
@@ -249,7 +258,6 @@ struct MenuRowMetrics: Equatable {
 
     var columns: Int { density.columnCount }
     var fontSize: CGFloat { density == .compact ? 11 : 13 }
-    var headerSize: CGFloat { density == .compact ? 10 : 11 }
     var rowHeight: CGFloat { density == .compact ? 22 : 26 }
     /// Horizontal padding inside each row, so labels line up with the panel's rules and meters.
     var inset: CGFloat { density == .compact ? 9 : 14 }
@@ -289,20 +297,23 @@ struct PanelColumnDivider: View {
 }
 
 /// Hairline between panel sections. With a `title`, the label sits in the line
-/// (`—— TEMPERATURE ——`), the section header style used by macOS Sensors.
+/// (`—— ACTIONS ——`). Matches the window-prototype `.panel-rule` (9 pt / 600).
 struct PanelRule: View {
     var title: String? = nil
 
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.menuRowMetrics) private var metrics
+
+    /// Prototype `.panel-rule`: `font-size: 9px; font-weight: 600; letter-spacing: 0.08em`.
+    private static let labelSize: CGFloat = 9
+    private static let labelTracking: CGFloat = 9 * 0.08
 
     var body: some View {
         HStack(spacing: 8) {
             line
             if let title {
                 Text(title.uppercased())
-                    .font(.system(size: metrics.headerSize, weight: .medium))
-                    .tracking(0.6)
+                    .font(.system(size: Self.labelSize, weight: .semibold))
+                    .tracking(Self.labelTracking)
                     .foregroundStyle(.tertiary)
                     .lineLimit(1)
                     .fixedSize()

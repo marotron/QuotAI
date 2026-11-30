@@ -120,8 +120,8 @@ enum BarIcon {
     private static func drawBars(row: Row, metrics m: Metrics, midY: CGFloat, barX x: CGFloat, ink: NSColor) {
         var fills: [Double?] = Array(row.fills.prefix(2))
         if fills.isEmpty { fills = [nil] }
-        let colors: [NSColor] = fills.indices.map { i in
-            (i < row.barColors.count ? row.barColors[i] : nil) ?? ink
+        let colors = fills.indices.map { i in
+            i < row.barColors.count ? row.barColors[i] : nil
         }
 
         let quotaCount = fills.count
@@ -134,13 +134,13 @@ enum BarIcon {
         if quotaCount == 1 {
             drawBar(
                 fill: fills[0],
-                color: colors[0],
+                color: colors[0] ?? ink,
                 ink: ink,
                 in: quotaOuter,
                 stroke: true,
                 ceilFill: true,
                 cornerRadius: m.groupCorner,
-                emptyTrack: nil
+                emptyTrack: quotaTrackWithoutFill(fills[0], tint: colors[0])
             )
         } else {
             drawQuotaGroup(fills: fills, colors: colors, metrics: m, in: quotaOuter, ink: ink)
@@ -174,7 +174,7 @@ enum BarIcon {
     /// Shared outline around Cursor Models + Other Models only (no timeline).
     private static func drawQuotaGroup(
         fills: [Double?],
-        colors: [NSColor],
+        colors: [NSColor?],
         metrics m: Metrics,
         in outer: NSRect,
         ink: NSColor
@@ -188,13 +188,13 @@ enum BarIcon {
             let y = content.minY + CGFloat(i) * (rowH + m.trackGap)
             drawBar(
                 fill: fills[i],
-                color: colors[i],
+                color: colors[i] ?? ink,
                 ink: ink,
                 in: NSRect(x: content.minX, y: y, width: content.width, height: rowH),
                 stroke: false,
                 ceilFill: true,
                 cornerRadius: min(m.groupCorner, rowH / 2),
-                emptyTrack: nil
+                emptyTrack: quotaTrackWithoutFill(fills[i], tint: colors[i])
             )
         }
         let outline = NSBezierPath(
@@ -417,6 +417,11 @@ enum BarIcon {
     }
 
     private static let barStroke: CGFloat = 1
+
+    private static func quotaTrackWithoutFill(_ fill: Double?, tint: NSColor?) -> NSColor? {
+        guard (fill ?? 0) <= 0 else { return nil }
+        return tint?.withAlphaComponent(0.45)
+    }
 
     private static func drawBar(
         fill: Double?,

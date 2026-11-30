@@ -1,0 +1,2327 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Elapsed corridor regions · QuotAI experiment</title>
+  <style>
+    :root {
+      --bg: #e7e8eb;
+      --panel: #f7f7f8;
+      --text: #202124;
+      --muted: #686b74;
+      --divider: #d2d2d7;
+      --secondary: #6e6e73;
+      --track: color-mix(in srgb, #000 12%, transparent);
+      --under: #0a84ff;
+      --quiet: #2db84e;
+      --over: #ff9f0a;
+      --exhausted: #ff453a;
+      --quiet-fill: #6e6e73;
+      --accent: #007aff;
+      --card: #fff;
+      --radius: 10px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1c1c1e;
+        --panel: #2c2c2e;
+        --text: #f5f5f7;
+        --muted: #a1a1a6;
+        --divider: #3a3a3c;
+        --secondary: #a1a1a6;
+        --track: #3a3a3c;
+        --quiet: #34c759;
+        --quiet-fill: #a1a1a6;
+        --card: #1c1c1e;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px;
+      background: var(--bg);
+      color: var(--text);
+      font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    }
+    h1 { font-size: 22px; margin: 0 0 6px; }
+    h2 { font-size: 13px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    p { color: var(--muted); max-width: 62ch; }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #7656a5;
+      margin-bottom: 8px;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(280px, 340px) 1fr;
+      gap: 20px;
+      align-items: start;
+      margin-top: 18px;
+    }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--divider);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: 0 10px 28px #0001;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--divider);
+    }
+    .row:last-child { border-bottom: 0; }
+    .row label { flex: 1; }
+    .row small { display: block; color: var(--muted); margin-top: 2px; }
+    input[type="range"] { width: 120px; }
+    input[type="checkbox"] { width: 16px; height: 16px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .chip {
+      border: 1px solid var(--divider);
+      background: var(--panel);
+      border-radius: 999px;
+      padding: 4px 10px;
+      cursor: pointer;
+      font: inherit;
+      color: inherit;
+    }
+    .chip[aria-pressed="true"] {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
+    }
+    .panels {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 720px) {
+      .panels { grid-template-columns: 1fr; }
+    }
+    .panel {
+      width: 100%;
+      max-width: 470px;
+      background: var(--panel);
+      border: 1px solid var(--divider);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .panel h3 {
+      margin: 0 0 12px;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .tag {
+      font-weight: 500;
+      color: var(--muted);
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    .quota-card {
+      background: color-mix(in srgb, var(--text) 4%, var(--panel));
+      border: 1px solid var(--divider);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .quota-card:last-child { margin-bottom: 0; }
+    .title {
+      font-size: 10px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .usage {
+      height: 14px;
+      border-radius: 4px;
+      background: var(--track);
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 4px;
+      font-size: 10px;
+      font-weight: 500;
+    }
+    /* Under/over/exhausted: unused (future) track takes a light washed status hue. */
+    .usage.burn {
+      background: var(--usage-wash, var(--track));
+    }
+    .usage::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: var(--w);
+      background: var(--usage);
+    }
+    .usage-labels {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: 4px;
+      padding: 0 6px;
+      pointer-events: none;
+    }
+    .usage-labels > span:last-child {
+      text-align: right;
+    }
+    /* Dark grey over the empty track (default trial — not status-tinted). */
+    .usage-labels-track {
+      color: #3a3a3c;
+    }
+    @media (prefers-color-scheme: dark) {
+      .usage-labels-track { color: #1d1d1f; }
+    }
+    /* Optional: status-tinted track-side labels (hue mixed toward black). */
+    .usage.burn.tint-text .usage-labels-track {
+      color: var(--usage-text, var(--usage));
+    }
+    /* White over the used fill, clipped at the fill edge. */
+    .usage-labels-fill {
+      color: #fff;
+      clip-path: inset(0 calc(100% - var(--w)) 0 0);
+    }
+    /* Usage + elapsed share one mark overlay so ticks stay vertically aligned. */
+    .bars-stack {
+      position: relative;
+    }
+    .elapsed-wrap {
+      margin: 6px 0 4px;
+    }
+    .elapsed {
+      display: flex;
+      gap: 3px;
+      height: 4px;
+    }
+    .elapsed > span {
+      flex: 1;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--track);
+      position: relative;
+      overflow: hidden;
+    }
+    .elapsed > span > .fill {
+      position: absolute;
+      inset: 0 auto 0 0;
+      height: 100%;
+      width: var(--fill, 0%);
+      background: var(--secondary);
+      border-radius: inherit;
+    }
+    /* Track = washed corridor map; fill = saturated map clipped to elapsed. */
+    .elapsed.corridor > span {
+      background: transparent;
+    }
+    .elapsed.corridor > span > .wash {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+    }
+    .elapsed.corridor > span > .fill {
+      /* Gradient is authored for the full segment; keep its scale when clipped. */
+      background-size: calc(100% / max(0.001, var(--fill-frac, 1))) 100%;
+      background-repeat: no-repeat;
+      background-position: left center;
+    }
+    /* Usage-only corridor ticks (±2 pt peek). No ticks on elapsed or week strip. */
+    .bars-stack > .corridor-marks {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 14px;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .bars-stack > .corridor-marks > i {
+      position: absolute;
+      top: -2px;
+      height: calc(14px + 4px);
+      width: 1px;
+      margin-left: -0.5px;
+      border-radius: 1px;
+      transform: translateX(-50%);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--panel) 50%, transparent);
+    }
+    .bars-stack > .corridor-marks > i.under { background: var(--under); }
+    .bars-stack > .corridor-marks > i.over { background: var(--over); }
+    .bars-stack > .corridor-marks > i.exhausted { background: var(--exhausted); }
+    .bars-stack > .now-mark {
+      position: absolute;
+      left: 0;
+      top: -2px;
+      height: calc(14px + 4px);
+      width: 1px;
+      margin-left: -0.5px;
+      border-radius: 1px;
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 3;
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--panel) 50%, transparent);
+      background: repeating-linear-gradient(
+        to bottom,
+        var(--text) 0 4px,
+        transparent 4px 7px
+      );
+    }
+    .timing {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 10px;
+      color: var(--muted);
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 18px;
+      margin-top: 12px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .legend-swatches {
+      display: inline-flex;
+      gap: 2px;
+      vertical-align: middle;
+    }
+    .legend-swatches i {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+    }
+    .legend-swatches .wash {
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent);
+    }
+    .legend-cap {
+      font-size: 9px;
+      color: var(--muted);
+      opacity: 0.85;
+    }
+    .legend-mark {
+      display: inline-block;
+      width: 2px;
+      height: 12px;
+      border-radius: 1px;
+      vertical-align: middle;
+    }
+    .note {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-left: 3px solid var(--accent);
+      background: color-mix(in srgb, var(--accent) 8%, transparent);
+      border-radius: 0 8px 8px 0;
+      color: var(--text);
+      max-width: 72ch;
+    }
+    .note strong { font-weight: 600; }
+    code { font-size: 12px; }
+    .quiet-picks {
+      margin-top: 16px;
+      padding: 12px 14px;
+      background: var(--card);
+      border: 1px solid var(--divider);
+      border-radius: var(--radius);
+    }
+    .quiet-picks h2 { margin-bottom: 8px; }
+    .quiet-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 8px;
+    }
+    .quiet-opt {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px 10px;
+      border: 1px solid var(--divider);
+      border-radius: 8px;
+      background: var(--panel);
+      cursor: pointer;
+      font: inherit;
+      color: inherit;
+      text-align: left;
+    }
+    .quiet-opt:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--divider)); }
+    .quiet-opt[aria-pressed="true"] {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .quiet-opt .pair {
+      display: flex;
+      height: 22px;
+      border-radius: 4px;
+      overflow: hidden;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent);
+    }
+    .quiet-opt .pair span { flex: 1; }
+    .quiet-opt .meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .quiet-opt .meta strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+    .quiet-opt .hex { font-variant-numeric: tabular-nums; font-size: 10px; }
+
+    /* Settings → Alerts: PercentDial + PaceAlertBandChart preview */
+    .corridor-preview {
+      margin-bottom: 14px;
+      background: var(--card);
+      border: 1px solid var(--divider);
+      border-radius: var(--radius);
+      padding: 12px 14px 14px;
+      box-shadow: 0 10px 28px #0001;
+    }
+    .corridor-preview > h2 { margin-bottom: 8px; }
+    .dial-chart {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .dials-col { flex: 0 0 auto; }
+    .band-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 0 0 4px;
+    }
+    .band-head.under { margin-top: 8px; }
+    .band-title {
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .band-title.over { color: color-mix(in srgb, var(--over) 85%, var(--text)); }
+    .band-title.under { color: color-mix(in srgb, var(--under) 85%, var(--text)); }
+    .match-band {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 10px;
+      cursor: pointer;
+      padding: 0;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .match-band:hover { color: var(--text); }
+    .dials { display: flex; gap: 2px; }
+    .dial {
+      width: 60px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      user-select: none;
+      touch-action: none;
+    }
+    .dial .knob {
+      width: 32px;
+      height: 32px;
+      position: relative;
+      cursor: ns-resize;
+    }
+    .dial .knob svg { width: 32px; height: 32px; display: block; }
+    .dial .knob .val {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-size: 9px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      pointer-events: none;
+    }
+    .dial .title {
+      font-size: 10px;
+      line-height: 1.2;
+      color: var(--muted);
+      text-align: center;
+      width: 60px;
+      min-height: 2.4em;
+    }
+    .dial-tip {
+      display: none;
+      position: fixed;
+      z-index: 40;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: color-mix(in srgb, var(--card) 94%, transparent);
+      border: 0.5px solid color-mix(in srgb, var(--text) 12%, transparent);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+      font-size: 11px;
+      line-height: 1.3;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .dial-tip[data-show="1"] { display: block; }
+    .chart-wrap {
+      flex: 1;
+      min-width: 0;
+      padding-top: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      gap: 14px;
+      position: relative;
+    }
+    .chart {
+      width: 210px;
+      position: relative;
+    }
+    #band-chart-wrap {
+      width: 278px;
+    }
+    #residual-chart-wrap {
+      width: 276px;
+    }
+    .chart-caption {
+      display: block;
+      font-size: 10px;
+      color: var(--muted);
+      margin: 0 0 4px;
+    }
+    .slice-readout {
+      margin: 8px 0 0;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      max-width: 72ch;
+    }
+    .slice-readout strong { font-weight: 600; }
+    .slice-readout .gap-sym { color: var(--quiet); }
+    .slice-readout .gap-asym { color: var(--over); }
+    .chart svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      overflow: visible;
+      cursor: crosshair;
+    }
+    .chart-tip {
+      display: none;
+      position: absolute;
+      z-index: 5;
+      min-width: 132px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: color-mix(in srgb, var(--card) 92%, transparent);
+      border: 0.5px solid color-mix(in srgb, var(--text) 12%, transparent);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+      font-size: 10px;
+      line-height: 1.35;
+      color: var(--muted);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .chart-tip[data-show="1"] { display: block; }
+    .chart-tip .tip-lead {
+      color: color-mix(in srgb, var(--muted) 85%, transparent);
+      margin-bottom: 4px;
+    }
+    .chart-tip .tip-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 2px;
+    }
+    .chart-tip .tip-row strong {
+      font-weight: 600;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .chart-tip .tip-div {
+      height: 1px;
+      background: color-mix(in srgb, var(--muted) 35%, transparent);
+      margin: 6px 0 4px;
+    }
+    .chart .axis-label { font-size: 9px; fill: var(--muted); }
+    .chart .tick {
+      font-size: 8px;
+      fill: var(--secondary);
+      font-variant-numeric: tabular-nums;
+    }
+    .chart .meter-label { font-size: 8px; fill: var(--muted); }
+    .chart .dist-label { font-size: 9px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .chart .dist-label.over { fill: var(--over); }
+    .chart .dist-label.under { fill: var(--under); }
+    .chart .dist-label.exhausted { fill: var(--exhausted); }
+    .chart .dist-label.ideal { fill: var(--quiet-fill); }
+    .chart .bound-shade {
+      fill: color-mix(in srgb, var(--text) 9%, transparent);
+    }
+    .chart .bound-shade-label {
+      font-size: 8px;
+      fill: var(--muted);
+      opacity: 0.85;
+    }
+    .chart .bound-line-exhausted {
+      fill: none;
+      stroke: var(--exhausted);
+      stroke-width: 2;
+    }
+    .chart .bound-line-empty {
+      fill: none;
+      stroke: #636366;
+      stroke-width: 2;
+    }
+    @media (prefers-color-scheme: dark) {
+      .chart .bound-line-empty { stroke: #8e8e93; }
+    }
+    .chart .region-over {
+      fill: color-mix(in srgb, var(--over) 20%, transparent);
+    }
+    .chart .region-under {
+      fill: color-mix(in srgb, var(--under) 18%, transparent);
+    }
+    .chart .guide-line {
+      fill: none;
+      stroke: color-mix(in srgb, var(--muted) 55%, transparent);
+      stroke-width: 1;
+      stroke-dasharray: 3 3;
+      stroke-linecap: round;
+    }
+    .chart .guide-mark {
+      font-size: 8px;
+      font-weight: 600;
+      fill: var(--secondary);
+      font-variant-numeric: tabular-nums;
+    }
+    .chart .guide-mark.now {
+      fill: var(--text);
+      font-weight: 700;
+    }
+    .chart .guide-tick {
+      stroke: var(--muted);
+      stroke-width: 1;
+      opacity: 0.7;
+    }
+    .chart .guide-proj {
+      stroke: color-mix(in srgb, var(--muted) 40%, transparent);
+      stroke-width: 1;
+      stroke-dasharray: 2 3;
+      fill: none;
+    }
+    .chart .now-callout {
+      font-size: 9px;
+      font-weight: 700;
+      fill: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .corridor-hint {
+      margin: 8px 0 0;
+      font-size: 11px;
+      color: var(--muted);
+      max-width: 62ch;
+    }
+  </style>
+</head>
+<body>
+  <span class="badge">Experiment · not shipped</span>
+  <h1>Elapsed corridor regions</h1>
+  <p>
+    Optional Cards setting (off by default): show the family’s alert corridor at the current
+    elapsed as a <strong>vertical 1D used&nbsp;% slice</strong> — either filled under/quiet/over
+    regions, or vertical border ticks at the under / over thresholds. Same dials + band chart as
+    Settings → Alerts (drag dials vertically to customise; chart updates live).
+    Also trying: usage-bar wash on the unused track (and optionally tint track text).
+    <strong>Corridor model</strong> compares today’s endpoint curves with an ideal-centered
+    residual (offset + angle) frame and a burn-rate (1±a) frame.
+  </p>
+
+  <div class="layout">
+    <aside class="card" aria-label="Controls">
+      <h2>Settings</h2>
+      <div class="row">
+        <label for="enabled">
+          Color elapsed by corridor
+          <small>Off by default. Uses Alerts corridor dials.</small>
+        </label>
+        <input id="enabled" type="checkbox">
+      </div>
+      <div class="row">
+        <label for="elapsedStyle">
+          Corridor style
+          <small>Filled regions vs vertical border ticks at under/over.</small>
+        </label>
+        <select id="elapsedStyle">
+          <option value="regions">Filled regions</option>
+          <option value="borders" selected>Border lines</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="usageWash">
+          Wash unused usage track
+          <small>Per-status: blue lighter, orange a touch stronger.</small>
+        </label>
+        <input id="usageWash" type="checkbox" checked>
+      </div>
+      <div class="row">
+        <label for="usageTintText">
+          Tint unused usage text
+          <small>Off = dark grey track text. On = status-tinted.</small>
+        </label>
+        <input id="usageTintText" type="checkbox">
+      </div>
+      <div class="row">
+        <label for="model">
+          Corridor model
+          <small>Residual / Burn: Offset + Angle only (same dials for over and under).</small>
+        </label>
+        <select id="model">
+          <option value="endpoints">Today (endpoints)</option>
+          <option value="residual" selected>Residual (offset + angle)</option>
+          <option value="burn">Burn rate (1±a)</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="family">Corridor profile</label>
+        <select id="family">
+          <option value="cursor">Cursor (+ Codex)</option>
+          <option value="grok">Grok Bot</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="used">Used %</label>
+        <input id="used" type="range" min="0" max="100" value="42">
+        <span id="usedOut">42%</span>
+      </div>
+      <div class="row">
+        <label for="elapsed">Elapsed %</label>
+        <input id="elapsed" type="range" min="0" max="100" value="55">
+        <span id="elapsedOut">55%</span>
+      </div>
+      <div class="row">
+        <label for="segments">Segments</label>
+        <input id="segments" type="range" min="1" max="31" value="7">
+        <span id="segmentsOut">7</span>
+      </div>
+
+      <div class="chips" role="group" aria-label="Fixtures">
+        <button type="button" class="chip" data-fix="under" aria-pressed="false">Under</button>
+        <button type="button" class="chip" data-fix="quiet" aria-pressed="true">Quiet</button>
+        <button type="button" class="chip" data-fix="over" aria-pressed="false">Over</button>
+        <button type="button" class="chip" data-fix="exhausted" aria-pressed="false">Exhausted</button>
+        <button type="button" class="chip" data-fix="codex" aria-pressed="false">Codex-like</button>
+      </div>
+    </aside>
+
+    <main>
+      <section class="corridor-preview" aria-label="Corridor dials and chart">
+        <h2>Corridor · Settings → Alerts</h2>
+        <div class="dial-chart">
+          <div class="dials-col" id="dials-root"></div>
+          <div class="chart-wrap">
+            <div class="chart" id="band-chart-wrap">
+              <span class="chart-caption" id="band-caption">Used × elapsed</span>
+              <svg id="band-chart" viewBox="-24 -10 278 222" aria-label="Pace alert band chart"></svg>
+              <div class="chart-tip" id="chart-tip" role="tooltip" aria-hidden="true"></div>
+            </div>
+            <div class="chart" id="residual-chart-wrap" hidden>
+              <span class="chart-caption">Residual frame · Y = used − elapsed</span>
+              <svg id="residual-chart" viewBox="-28 0 276 336" aria-label="Residual corridor frame"></svg>
+            </div>
+          </div>
+        </div>
+        <p class="slice-readout" id="slice-readout" aria-live="polite"></p>
+        <p class="corridor-hint" id="corridor-hint">
+          Drag dials up/down to customise. Orange = over-pace, blue = under-pace.
+          Dot = current Used × Elapsed fixture; vertical Cards slice samples this chart at that elapsed.
+        </p>
+      </section>
+
+      <div class="panels">
+        <section class="panel" aria-label="Off">
+          <h3>Off <span class="tag">default</span></h3>
+          <div class="quota-card" data-mode="off"></div>
+        </section>
+        <section class="panel" aria-label="On">
+          <h3>On <span class="tag">proposal</span></h3>
+          <div class="quota-card" data-mode="on"></div>
+        </section>
+      </div>
+
+      <div class="legend" id="legend"></div>
+
+      <div class="quiet-picks" aria-label="Quiet green variants">
+        <h2>Quiet green · pick one</h2>
+        <p style="margin:0 0 10px;font-size:12px">Each pair: solid used · lighter future wash (quiet uses the tuned green %).</p>
+        <div class="quiet-grid" id="quietGrid" role="group"></div>
+      </div>
+
+      <div class="note" id="note"></div>
+    </main>
+  </div>
+
+  <div class="dial-tip" id="dial-tip" role="tooltip" aria-hidden="true"></div>
+
+  <script>
+    const DEFAULTS = {
+      cursor: {
+        overMaxStartPct: 25, overEmptyBeforePct: 95,
+        underAfterPct: 25, underMinEndPct: 95,
+      },
+      grok: {
+        overMaxStartPct: 35, overEmptyBeforePct: 85,
+        underAfterPct: 40, underMinEndPct: 90,
+      },
+    };
+
+    const DIAL_KEYS = [
+      { key: "overMaxStartPct", title: "Max usage at period start", band: "over", range: [0, 50] },
+      { key: "overEmptyBeforePct", title: "Full quota before", band: "over", range: [50, 100], timeline: true },
+      { key: "underAfterPct", title: "Under alerts after", band: "under", range: [0, 50], timeline: true },
+      { key: "underMinEndPct", title: "Min usage by period end", band: "under", range: [50, 100] },
+    ];
+
+    /* Residual / burn: same two dials per band so over ↔ under values copy cleanly. */
+    const OFFSET_ANGLE_DIAL_KEYS = [
+      { key: "overOffsetPct", title: "Offset from ideal", band: "over", range: [0, 40] },
+      { key: "overAnglePct", title: "Angle from ideal", band: "over", range: [0, 40] },
+      { key: "underOffsetPct", title: "Offset from ideal", band: "under", range: [0, 40] },
+      { key: "underAnglePct", title: "Angle from ideal", band: "under", range: [0, 40] },
+    ];
+
+    const OFFSET_ANGLE_DEFAULTS = {
+      cursor: {
+        overOffsetPct: 16, overAnglePct: 0,
+        underOffsetPct: 16, underAnglePct: 0,
+      },
+      grok: {
+        overOffsetPct: 20, overAnglePct: 0,
+        underOffsetPct: 20, underAnglePct: 0,
+      },
+    };
+
+    const PERIOD_DAYS = { cursor: 31, grok: 3.1 };
+
+    const FIXTURES = {
+      under: { used: 8, elapsed: 60 },
+      quiet: { used: 42, elapsed: 55 },
+      over: { used: 78, elapsed: 40 },
+      exhausted: { used: 100, elapsed: 70 },
+      codex: { used: 32, elapsed: 44 },
+    };
+
+    const corridorState = {
+      cursor: { ...DEFAULTS.cursor },
+      grok: { ...DEFAULTS.grok },
+    };
+
+    const residualState = {
+      cursor: { ...OFFSET_ANGLE_DEFAULTS.cursor },
+      grok: { ...OFFSET_ANGLE_DEFAULTS.grok },
+    };
+
+    const burnState = {
+      cursor: { ...OFFSET_ANGLE_DEFAULTS.cursor },
+      grok: { ...OFFSET_ANGLE_DEFAULTS.grok },
+    };
+
+    const chartGeom = { ox: 8, oy: 14, side: 148 };
+
+    /* Quiet greens: solid used + lighter future wash. */
+    const QUIET_GREENS = [
+      { id: "forest",  label: "Forest",   hex: "#1b6b3a" },
+      { id: "pine",    label: "Pine",     hex: "#247a42" },
+      { id: "leaf",    label: "Leaf",     hex: "#248a3d" },
+      { id: "meadow",  label: "Meadow",   hex: "#2d9a4e" },
+      { id: "emerald", label: "Emerald",  hex: "#2f8f6e" },
+      { id: "sage",    label: "Sage",     hex: "#4a8f68" },
+      { id: "moss",    label: "Moss",     hex: "#5a7d52" },
+      { id: "apple",   label: "Apple",    hex: "#34c759" },
+      { id: "appleDeep", label: "Apple deep", hex: "#2db84e" },
+    ];
+    let quietGreenId = "appleDeep";
+
+    const els = {
+      enabled: document.getElementById("enabled"),
+      elapsedStyle: document.getElementById("elapsedStyle"),
+      usageWash: document.getElementById("usageWash"),
+      usageTintText: document.getElementById("usageTintText"),
+      model: document.getElementById("model"),
+      family: document.getElementById("family"),
+      used: document.getElementById("used"),
+      elapsed: document.getElementById("elapsed"),
+      segments: document.getElementById("segments"),
+    };
+
+    (function applyUrlParams() {
+      const q = new URLSearchParams(location.search);
+      const model = q.get("model");
+      if (model === "endpoints" || model === "residual" || model === "burn") {
+        els.model.value = model;
+      }
+      if (q.get("enabled") === "1") els.enabled.checked = true;
+      if (q.get("style") === "regions" || q.get("style") === "borders") {
+        els.elapsedStyle.value = q.get("style");
+      }
+      if (q.get("fixture") === "codex") {
+        els.used.value = FIXTURES.codex.used;
+        els.elapsed.value = FIXTURES.codex.elapsed;
+      }
+    })();
+
+    function modelId() {
+      return els.model.value;
+    }
+
+    function activeDialKeys() {
+      const m = modelId();
+      if (m === "residual" || m === "burn") return OFFSET_ANGLE_DIAL_KEYS;
+      return DIAL_KEYS;
+    }
+
+    function activeStateBag() {
+      const m = modelId();
+      if (m === "residual") return residualState;
+      if (m === "burn") return burnState;
+      return corridorState;
+    }
+
+    function thresholds() {
+      return { ...activeStateBag()[els.family.value] };
+    }
+
+    function overUsedEndpoints(t, th) {
+      const a = th.overMaxStartPct / 100;
+      const b = Math.max(th.overEmptyBeforePct / 100, 1e-6);
+      const raw = a + (1 - a) * Math.max(t / b, 0);
+      const floor = t + (1 - b);
+      return Math.max(raw, floor);
+    }
+
+    function underUsedEndpoints(t, th) {
+      const c = th.underAfterPct / 100;
+      const d = th.underMinEndPct / 100;
+      const s = Math.max((t - c) / Math.max(1 - c, 1e-6), 0);
+      const raw = d * s;
+      const ceiling = t + (d - 1);
+      return Math.min(raw, ceiling);
+    }
+
+    /**
+     * Straight residual band: mid-period offset, tilted by angle.
+     * δ(t) = offset + angle·(0.5 − t)  → early wider when angle > 0.
+     */
+    function bandDelta(t, offsetPct, anglePct) {
+      const offset = (offsetPct || 0) / 100;
+      const angle = (anglePct || 0) / 100;
+      return Math.max(offset + angle * (0.5 - t), 0);
+    }
+
+    function overUsedResidual(t, th) {
+      return Math.min(1, t + bandDelta(t, th.overOffsetPct, th.overAnglePct));
+    }
+
+    /** Mirror of used=100% across ideal: used = 2t − 1 (δ = t − 1). Ends at (1, 1). */
+    function mirroredExhaustedUsed(t) {
+      return 2 * t - 1;
+    }
+
+    /** Free under residual before mirror lift. Hits used=0 at the derived gate. */
+    function underFreeResidual(t, th) {
+      return Math.max(0, t - bandDelta(t, th.underOffsetPct, th.underAnglePct));
+    }
+
+    function overUsedBurn(t, th) {
+      return Math.min(1, t * (1 + bandDelta(t, th.overOffsetPct, th.overAnglePct)));
+    }
+
+    function underFreeBurn(t, th) {
+      return Math.max(0, t * (1 - bandDelta(t, th.underOffsetPct, th.underAnglePct)));
+    }
+
+    function overUsed(t, th) {
+      const m = modelId();
+      if (m === "residual") return overUsedResidual(t, th);
+      if (m === "burn") return overUsedBurn(t, th);
+      return overUsedEndpoints(t, th);
+    }
+
+    /**
+     * Under corridor: free dial line, then rides the exhausted mirror so the
+     * blue line ends at (100%, 100%) / residual (100%, δ=0). Stays blue — never
+     * red below ideal.
+     */
+    function underUsed(t, th) {
+      const m = modelId();
+      const free = m === "residual" ? underFreeResidual(t, th)
+        : m === "burn" ? underFreeBurn(t, th)
+        : underUsedEndpoints(t, th);
+      return Math.max(0, free, mirroredExhaustedUsed(t));
+    }
+
+    /**
+     * Residual: gate where free under leaves used=0
+     *   t − (offset + angle·(0.5 − t)) = 0  →  t = (offset + angle/2) / (1 + angle).
+     * Burn multiplicative under starts at t=0. Endpoints keep underAfterPct.
+     */
+    function underGate(th) {
+      const m = modelId();
+      if (m === "burn") return 0;
+      if (m === "residual") {
+        const offset = (th.underOffsetPct || 0) / 100;
+        const angle = (th.underAnglePct || 0) / 100;
+        return Math.min(Math.max((offset + angle / 2) / Math.max(1 + angle, 1e-6), 0), 1);
+      }
+      return (th.underAfterPct || 0) / 100;
+    }
+
+    /** Unclamped free over used (may exceed 1). */
+    function overFreeUsed(t, th) {
+      const m = modelId();
+      if (m === "residual") return t + bandDelta(t, th.overOffsetPct, th.overAnglePct);
+      if (m === "burn") return t * (1 + bandDelta(t, th.overOffsetPct, th.overAnglePct));
+      return overUsedEndpoints(t, th);
+    }
+
+    /** Unclamped free under used (may go below 0; no mirror lift). */
+    function underFreeUsedRaw(t, th) {
+      const m = modelId();
+      if (m === "residual") return t - bandDelta(t, th.underOffsetPct, th.underAnglePct);
+      if (m === "burn") return t * (1 - bandDelta(t, th.underOffsetPct, th.underAnglePct));
+      return underUsedEndpoints(t, th);
+    }
+
+    function guidePathD(pts, xyAt) {
+      if (!pts.length) return "";
+      return pts.map((t, i) => {
+        const [x, y] = xyAt(t);
+        return (i === 0 ? "M" : "L") + x.toFixed(2) + " " + y.toFixed(2);
+      }).join(" ");
+    }
+
+    function guideLineSVG(pts, xyAt) {
+      const d = guidePathD(pts, xyAt);
+      return d ? '<path class="guide-line" d="' + d + '"/>' : "";
+    }
+
+    /** Small axis tick + value label. side: left|right|bottom|top. labelAlong nudges stacked text. */
+    function axisValueMark(x, y, label, side, labelAlong, opts) {
+      const tick = 4;
+      const out = (opts && opts.outboard) || 0;
+      const cls = (opts && opts.cls) ? ("guide-mark " + opts.cls) : "guide-mark";
+      const along = labelAlong == null
+        ? ((side === "top" || side === "bottom") ? x : y)
+        : labelAlong;
+      let x2 = x, y2 = y, tx = x, ty = y, anchor = "middle";
+      if (side === "left") {
+        x2 = x - tick; tx = x - tick - 2 - out; ty = along + 3; anchor = "end";
+      } else if (side === "right") {
+        x2 = x + tick; tx = x + tick + 2 + out; ty = along + 3; anchor = "start";
+      } else if (side === "bottom") {
+        /* outboard drops below the tick-number row so marks can share an X with 25/50/… */
+        y2 = y + tick; tx = along; ty = y + tick + 9 + out; anchor = "middle";
+      } else if (side === "top") {
+        y2 = y - tick; tx = along; ty = y - tick - 3 - out; anchor = "middle";
+      }
+      let leader = "";
+      /* Only elbow when nudged — keeps flat same-value marks clean. */
+      if ((side === "left" || side === "right") && Math.abs(along - y) > 0.5) {
+        const midX = side === "right"
+          ? x + tick + Math.max(out * 0.55, 8)
+          : x - tick - Math.max(out * 0.55, 8);
+        leader =
+          '<path class="guide-proj" d="M' + x2.toFixed(1) + " " + y.toFixed(1) +
+          " L" + midX.toFixed(1) + " " + y.toFixed(1) +
+          " L" + midX.toFixed(1) + " " + along.toFixed(1) +
+          " L" + tx.toFixed(1) + " " + along.toFixed(1) + '"/>';
+      } else if ((side === "top" || side === "bottom") && Math.abs(along - x) > 0.5) {
+        const midY = side === "top"
+          ? y - tick - 8
+          : y + tick + 8;
+        leader =
+          '<path class="guide-proj" d="M' + x.toFixed(1) + " " + y2.toFixed(1) +
+          " L" + x.toFixed(1) + " " + midY.toFixed(1) +
+          " L" + along.toFixed(1) + " " + midY.toFixed(1) +
+          " L" + along.toFixed(1) + " " + ty.toFixed(1) + '"/>';
+      }
+      return (
+        leader +
+        '<line class="guide-tick" x1="' + x.toFixed(1) + '" y1="' + y.toFixed(1) +
+        '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '"/>' +
+        '<text class="' + cls + '" x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) +
+        '" text-anchor="' + anchor + '">' + label + "</text>"
+      );
+    }
+
+    function stackAlongAxis(marks, sideKeys, coordKey, labelKey, reserved, minGap) {
+      const gap = minGap || 14;
+      const bySide = {};
+      sideKeys.forEach(s => { bySide[s] = []; });
+      marks.forEach((m, i) => {
+        if (bySide[m.side]) bySide[m.side].push(i);
+      });
+      function blocked(v, occupied) {
+        for (let i = 0; i < occupied.length; i++) {
+          if (Math.abs(occupied[i] - v) < gap) return true;
+        }
+        return false;
+      }
+      function place(idxs, occupied) {
+        idxs.forEach(i => {
+          const v0 = marks[i][coordKey];
+          let lv = v0;
+          if (blocked(lv, occupied)) {
+            for (let d = gap; d < 220; d += 1) {
+              const mid = (occupied[0] + occupied[occupied.length - 1]) / 2 || v0;
+              const first = v0 >= mid ? v0 + d : v0 - d;
+              const second = v0 >= mid ? v0 - d : v0 + d;
+              if (!blocked(first, occupied)) { lv = first; break; }
+              if (!blocked(second, occupied)) { lv = second; break; }
+            }
+          }
+          marks[i][labelKey] = lv;
+          occupied.push(lv);
+        });
+      }
+      sideKeys.forEach(side => {
+        const idxs = bySide[side];
+        const nowIdx = idxs.filter(i => marks[i].cls === "now");
+        const otherIdx = idxs.filter(i => marks[i].cls !== "now")
+          .sort((a, b) => marks[a][coordKey] - marks[b][coordKey]);
+        const occupied = (reserved || []).slice();
+        place(nowIdx, occupied);
+        place(otherIdx, occupied);
+      });
+      return marks;
+    }
+
+    /**
+     * Place same-side Y labels without overlapping each other or reserved tick Ys.
+     * Prefers keeping "now" marks on their true Y; nudges corridor marks first.
+     */
+    function stackYMarkLabels(marks, reservedYs, minGap) {
+      return stackAlongAxis(marks, ["left", "right"], "y", "labelY", reservedYs, minGap);
+    }
+
+    /** Place top/bottom X labels without overlapping each other or reserved tick Xs. */
+    function stackXMarkLabels(marks, reservedXs, minGap) {
+      return stackAlongAxis(marks, ["top", "bottom"], "x", "labelX", reservedXs, minGap);
+    }
+
+    function renderYMarks(marks, reservedYs) {
+      return stackYMarkLabels(marks, reservedYs, 13).map(m =>
+        axisValueMark(m.x, m.y, m.label, m.side, m.labelY, {
+          outboard: m.outboard || 0,
+          cls: m.cls || "",
+        })
+      ).join("");
+    }
+
+    function renderXMarks(marks, reservedXs) {
+      return stackXMarkLabels(marks, reservedXs, 18).map(m =>
+        axisValueMark(m.x, m.y, m.label, m.side, m.labelX, {
+          outboard: m.outboard || 0,
+          cls: m.cls || "",
+        })
+      ).join("");
+    }
+
+    /**
+     * Project a crossing to both axes. Returns { proj, xMark, yMark } so Y can
+     * join the stacked side-mark list (gate ≤5% stays left and stacks).
+     */
+    function crossingAxisParts(px, py, xLabel, yLabel, frame, ySide, xSide) {
+      const { left, right, top, bottom } = frame;
+      const xEdge = xSide === "top" ? top : bottom;
+      const yEdge = ySide === "right" ? right : left;
+      return {
+        proj:
+          '<line class="guide-proj" x1="' + left.toFixed(1) + '" y1="' + py.toFixed(1) +
+          '" x2="' + right.toFixed(1) + '" y2="' + py.toFixed(1) + '"/>' +
+          '<line class="guide-proj" x1="' + px.toFixed(1) + '" y1="' + top.toFixed(1) +
+          '" x2="' + px.toFixed(1) + '" y2="' + bottom.toFixed(1) + '"/>',
+        xMark: axisValueMark(px, xEdge, xLabel, xSide),
+        yMark: { x: yEdge, y: py, label: yLabel, side: ySide },
+      };
+    }
+
+    function evaluate(usedPct, elapsedFrac, th) {
+      const u = usedPct / 100;
+      const t = Math.min(Math.max(elapsedFrac, 1e-6), 1);
+      if (u >= 1) return "exhausted";
+      if (u > overUsed(t, th)) return "over";
+      if (t > underGate(th) && u < underUsed(t, th)) return "under";
+      return "quiet";
+    }
+
+    function kindColor(kind) {
+      if (kind === "under") return "var(--under)";
+      if (kind === "over") return "var(--over)";
+      if (kind === "exhausted") return "var(--exhausted)";
+      return "var(--quiet)";
+    }
+
+    /** True when corridor threshold is clamped to the 100% usage ceiling. */
+    function atExhaustedCeiling(usedFrac) {
+      return usedFrac >= 1 - 1e-9;
+    }
+
+    /** Closed band between two Y functions over the same t samples. */
+    function regionPoly(pts, xyAt, yLo, yHi) {
+      if (!pts.length) return "";
+      const forward = pts.map(t => xyAt(t, yHi(t)));
+      const back = pts.slice().reverse().map(t => xyAt(t, yLo(t)));
+      return forward.concat(back).map((p, i) => {
+        const [x, y] = p;
+        return (i === 0 ? "M" : "L") + x.toFixed(2) + " " + y.toFixed(2);
+      }).join(" ") + " Z";
+    }
+
+    /** First elapsed fraction where over corridor hits the 100% ceiling, or null. */
+    function ceilingHitT(pts, usedAt) {
+      for (let i = 0; i < pts.length; i++) {
+        const u1 = usedAt(pts[i]);
+        if (!atExhaustedCeiling(u1)) continue;
+        if (i === 0) return pts[0];
+        const t0 = pts[i - 1];
+        const t1 = pts[i];
+        const u0 = usedAt(t0);
+        if (atExhaustedCeiling(u0)) return t0;
+        if (u1 <= u0 + 1e-12) return t1;
+        const frac = (1 - u0) / (u1 - u0);
+        return t0 + Math.min(Math.max(frac, 0), 1) * (t1 - t0);
+      }
+      return null;
+    }
+
+    /**
+     * Orange over corridor only (stops where it meets the 100% ceiling).
+     * Physical exhausted / empty bounds are drawn separately as full diagonals.
+     */
+    function overCorridorPaths(pts, xyAt, usedAt, freeStroke) {
+      if (!pts.length) return "";
+      const tHit = ceilingHitT(pts, usedAt);
+      const freePts = tHit == null
+        ? pts.slice()
+        : pts.filter(t => t < tHit - 1e-12).concat([tHit]);
+      if (!freePts.length) return "";
+      const freeD = freePts.map((t, i) => {
+        const [x, y] = xyAt(t);
+        return (i === 0 ? "M" : "L") + x.toFixed(2) + " " + y.toFixed(2);
+      }).join(" ");
+      return '<path d="' + freeD + '" fill="none" stroke="' + freeStroke + '" stroke-width="2"/>';
+    }
+
+    function fmtDuration(days) {
+      if (!Number.isFinite(days)) return "";
+      let totalH = Math.max(days, 0) * 24;
+      let d = Math.floor(totalH / 24);
+      let h = Math.round(totalH - d * 24);
+      if (h === 24) { d += 1; h = 0; }
+      if (d >= 1) return h > 0 ? d + "d " + h + "h" : d + "d";
+      if (totalH >= 1) return Math.max(1, Math.round(totalH)) + "h";
+      return Math.max(1, Math.round(totalH * 60)) + "m";
+    }
+
+    function dialSVG(value, range, tint) {
+      const span = range[1] - range[0];
+      const frac = span > 0 ? Math.min(Math.max((value - range[0]) / span, 0), 1) : 0;
+      const track = 0.75;
+      const r = 13;
+      const c = 2 * Math.PI * r;
+      const trackLen = c * track;
+      const fillLen = trackLen * frac;
+      return (
+        '<svg viewBox="0 0 32 32" aria-hidden="true">' +
+        '<g transform="rotate(135 16 16)">' +
+        '<circle cx="16" cy="16" r="' + r + '" fill="none" stroke="var(--track)" stroke-width="2.5" ' +
+        'stroke-linecap="round" stroke-dasharray="' + trackLen.toFixed(2) + " " + (c - trackLen).toFixed(2) + '" />' +
+        '<circle cx="16" cy="16" r="' + r + '" fill="none" stroke="' + tint + '" stroke-width="2.5" ' +
+        'stroke-linecap="round" stroke-dasharray="' + fillLen.toFixed(2) + " " + c.toFixed(2) + '" />' +
+        "</g></svg>"
+      );
+    }
+
+    function showDialTip(dialEl, key, value) {
+      const tip = document.getElementById("dial-tip");
+      if (!tip || !dialEl) return;
+      const meta = activeDialKeys().find(k => k.key === key);
+      const family = els.family.value;
+      const period = PERIOD_DAYS[family];
+      const th = activeStateBag()[family];
+      let html = value + "%";
+      if (meta && meta.timeline && period > 0) {
+        const elapsedDays = (value / 100) * period;
+        const leftDays = Math.max(period - elapsedDays, 0);
+        html = value + "% · " + fmtDuration(elapsedDays) + " elapsed · " + fmtDuration(leftDays) + " left";
+      } else if (key === "overAnglePct" || key === "underAnglePct") {
+        const offsetKey = key === "overAnglePct" ? "overOffsetPct" : "underOffsetPct";
+        const offset = th[offsetKey] || 0;
+        const start = Math.max(offset + value / 2, 0);
+        const end = Math.max(offset - value / 2, 0);
+        html = value + "% tilt · early " + Math.round(start) + " → late " + Math.round(end) + " pp";
+      } else if (key === "overOffsetPct" || key === "underOffsetPct") {
+        html = value + " pp from ideal at mid-period";
+      }
+      tip.textContent = html;
+      tip.dataset.show = "1";
+      tip.setAttribute("aria-hidden", "false");
+      const rect = dialEl.getBoundingClientRect();
+      const tipW = tip.offsetWidth || 40;
+      const tipH = tip.offsetHeight || 28;
+      let left = rect.left + rect.width / 2 - tipW / 2;
+      let top = rect.top - tipH - 8;
+      if (left < 8) left = 8;
+      if (left + tipW > window.innerWidth - 8) left = window.innerWidth - tipW - 8;
+      if (top < 8) top = rect.bottom + 8;
+      tip.style.left = left + "px";
+      tip.style.top = top + "px";
+    }
+
+    function hideDialTip() {
+      const tip = document.getElementById("dial-tip");
+      if (!tip) return;
+      tip.dataset.show = "0";
+      tip.setAttribute("aria-hidden", "true");
+      tip.textContent = "";
+    }
+
+    function renderDials() {
+      const family = els.family.value;
+      const th = activeStateBag()[family];
+      const keys = activeDialKeys();
+      const over = keys.filter(k => k.band === "over");
+      const under = keys.filter(k => k.band === "under");
+      const m = modelId();
+      const overTitle = m === "endpoints" ? "Over-pace" : m === "residual" ? "Over" : "Over burn";
+      const underTitle = m === "endpoints" ? "Under-pace" : m === "residual" ? "Under" : "Under burn";
+      const canMatch = m === "residual" || m === "burn";
+      function row(title, band, bandKeys) {
+        const tint = band === "over" ? "var(--over)" : "var(--under)";
+        const other = band === "over" ? "under" : "over";
+        const matchBtn = canMatch
+          ? ('<button type="button" class="match-band" data-copy-from="' + band +
+             '" data-copy-to="' + other + '">Match ' + other + "</button>")
+          : "";
+        return (
+          '<div class="band-head ' + band + '">' +
+          '<div class="band-title ' + band + '">' + title + "</div>" +
+          matchBtn +
+          "</div>" +
+          '<div class="dials">' +
+          bandKeys.map(meta => {
+            const v = th[meta.key];
+            return (
+              '<div class="dial" data-key="' + meta.key +
+              '" data-min="' + meta.range[0] + '" data-max="' + meta.range[1] +
+              '" role="slider" aria-valuemin="' + meta.range[0] + '" aria-valuemax="' + meta.range[1] +
+              '" aria-valuenow="' + v + '" aria-label="' + meta.title + '">' +
+              '<div class="knob">' + dialSVG(v, meta.range, tint) +
+              '<div class="val">' + v + "%</div></div>" +
+              '<div class="title">' + meta.title + "</div>" +
+              "</div>"
+            );
+          }).join("") +
+          "</div>"
+        );
+      }
+      document.getElementById("dials-root").innerHTML =
+        row(overTitle, "over", over) + row(underTitle, "under", under);
+    }
+
+    function sliceDistances(th) {
+      const t = els.elapsed.valueAsNumber / 100;
+      const underReady = t > underGate(th);
+      const underU = underReady ? underUsed(t, th) : null;
+      const overU = overUsed(t, th);
+      const left = underU == null ? null : (t - underU) * 100;
+      const right = (overU - t) * 100;
+      return {
+        underU,
+        overU,
+        ideal: t,
+        left,
+        right,
+        symmetric: left != null && Math.abs(left - right) < 0.6,
+      };
+    }
+
+    function updateSliceReadout() {
+      const th = thresholds();
+      const d = sliceDistances(th);
+      const el = document.getElementById("slice-readout");
+      const hint = document.getElementById("corridor-hint");
+      const residualWrap = document.getElementById("residual-chart-wrap");
+      const caption = document.getElementById("band-caption");
+      const m = modelId();
+      if (residualWrap) residualWrap.hidden = m === "endpoints";
+      if (caption) {
+        caption.textContent = m === "burn"
+          ? "Used × elapsed · burn rays"
+          : m === "residual"
+            ? "Used × elapsed · offset + angle"
+            : "Used × elapsed · endpoint curves";
+      }
+      const underTxt = d.underU == null ? "n/a" : (d.underU * 100).toFixed(0) + "%";
+      const overTxt = (d.overU * 100).toFixed(0) + "%";
+      const idealTxt = (d.ideal * 100).toFixed(0) + "%";
+      const leftTxt = d.left == null ? "—" : d.left.toFixed(0) + " pp";
+      const rightTxt = d.right.toFixed(0) + " pp";
+      const gapClass = d.symmetric ? "gap-sym" : "gap-asym";
+      const gapLabel = d.symmetric ? "symmetric" : "asymmetric";
+      el.innerHTML =
+        "At <strong>" + idealTxt + " elapsed</strong>: under " + underTxt +
+        " · ideal " + idealTxt + " · over " + overTxt +
+        " → gaps <span class=\"" + gapClass + "\">" + leftTxt + " left / " + rightTxt + " right (" + gapLabel + ")</span>";
+      if (m === "residual") {
+        hint.textContent =
+          "Residual: Offset = pp from ideal on chart 2; Angle = tilt vs ideal (0 = flat parallel). Over and under use the same two dials — use Match to copy. Under gate is derived from offset+angle; blue rides the mirror to (100%, 0 pp).";
+      } else if (m === "burn") {
+        hint.textContent =
+          "Burn: same Offset + Angle dials as residual, applied as 1±a around ideal ratio. Match copies over ↔ under.";
+      } else {
+        hint.textContent =
+          "Today’s endpoint curves: over starts high at t=0; under waits for Under alerts after. Gaps around ideal are usually asymmetric. Drag dials up/down to customise.";
+      }
+    }
+
+    function paintChart() {
+      const th = thresholds();
+      const svg = document.getElementById("band-chart");
+      const tip = document.getElementById("chart-tip");
+      const { ox, oy, side } = chartGeom;
+      const right = ox + side;
+      const bottom = oy + side;
+      const used = els.used.valueAsNumber;
+      const elapsed = els.elapsed.valueAsNumber;
+      const family = els.family.value;
+      const m = modelId();
+
+      function xy(ePct, uPct) {
+        return [ox + (ePct / 100) * side, oy + (1 - uPct / 100) * side];
+      }
+
+      const samples = [];
+      for (let i = 0; i <= 50; i++) samples.push(i / 50);
+
+      let overPts = samples.slice();
+      let underPts = samples.slice();
+      if (m === "endpoints") {
+        const b = th.overEmptyBeforePct / 100;
+        overPts = samples.filter(t => t <= b);
+        if (b > 0 && b < 1 && !overPts.some(t => Math.abs(t - b) < 1e-9)) {
+          overPts = overPts.concat([b]).sort((a, c) => a - c);
+        }
+        const cGate = underGate(th);
+        underPts = samples.filter(t => t >= cGate);
+        if (cGate >= 0 && cGate < 1 && !underPts.some(t => Math.abs(t - cGate) < 1e-9)) {
+          underPts = underPts.concat([cGate]).sort((a, c) => a - c);
+        }
+      } else {
+        const cGate = underGate(th);
+        underPts = samples.filter(t => t >= cGate);
+        if (cGate > 0 && !underPts.some(t => Math.abs(t - cGate) < 1e-9)) {
+          underPts = underPts.concat([cGate]).sort((a, c) => a - c);
+        }
+      }
+
+      function path(pts, yFn) {
+        return pts.map((t, i) => {
+          const [x, y] = xy(t * 100, Math.min(Math.max(yFn(t) * 100, 0), 100));
+          return (i === 0 ? "M" : "L") + x.toFixed(2) + " " + y.toFixed(2);
+        }).join(" ");
+      }
+
+      const [ex0, ey0] = xy(0, 0);
+      const [ex1, ey1] = xy(100, 100);
+      const even = "M" + ex0 + " " + ey0 + " L" + ex1 + " " + ey1;
+
+      const ticks = [0, 25, 50, 75, 100];
+      const xTicks = ticks.map(v => {
+        const [x] = xy(v, 0);
+        return '<text class="tick" x="' + x.toFixed(1) + '" y="' + (bottom + 12) +
+          '" text-anchor="middle">' + v + "</text>";
+      }).join("");
+      const yTicks = ticks.map(v => {
+        const [, y] = xy(0, v);
+        return '<text class="tick" x="' + (right + 4) + '" y="' + (y + 3).toFixed(1) + '">' + v + "</text>";
+      }).join("");
+
+      const kind = evaluate(used, elapsed / 100, th);
+      const [mx, my] = xy(elapsed, used);
+      const meter =
+        '<g>' +
+        '<circle cx="' + mx.toFixed(1) + '" cy="' + my.toFixed(1) + '" r="3.2" fill="' + kindColor(kind) + '" />' +
+        '<text class="meter-label" x="' + mx.toFixed(1) + '" y="' + (my - 6).toFixed(1) +
+        '" text-anchor="middle">Sample</text></g>';
+
+      const [sx] = xy(elapsed, 0);
+      const [, syUsed] = xy(0, used);
+      const slice =
+        '<line x1="' + sx.toFixed(1) + '" y1="' + oy + '" x2="' + sx.toFixed(1) + '" y2="' + bottom +
+        '" stroke="var(--text)" stroke-width="1" stroke-dasharray="3 3" opacity="0.35"/>';
+      const sliceH =
+        '<line x1="' + ox + '" y1="' + syUsed.toFixed(1) + '" x2="' + right + '" y2="' + syUsed.toFixed(1) +
+        '" stroke="var(--text)" stroke-width="1" stroke-dasharray="3 3" opacity="0.35"/>';
+
+      const xyBand = (t, uFrac) => xy(t * 100, Math.min(Math.max(uFrac * 100, 0), 100));
+      /* Over alert = above over curve up to 100%; under alert = below under curve down to 0%. */
+      const tHitBand = ceilingHitT(samples, t => Math.min(overUsed(t, th), 1));
+      const overFreePts = tHitBand == null
+        ? overPts.slice()
+        : overPts.filter(t => t < tHitBand - 1e-12).concat([tHitBand]);
+      const overRegionD = regionPoly(
+        overFreePts,
+        xyBand,
+        t => Math.min(overUsed(t, th), 1),
+        () => 1
+      );
+      const underRegionD = regionPoly(
+        underPts,
+        xyBand,
+        () => 0,
+        t => Math.max(underUsed(t, th), 0)
+      );
+      const overPaths = overCorridorPaths(
+        overPts.length ? overPts : samples,
+        t => xy(t * 100, Math.min(Math.max(overUsed(t, th) * 100, 0), 100)),
+        t => overUsed(t, th),
+        "var(--over)"
+      );
+      const underPath =
+        '<path d="' + path(underPts, t => underUsed(t, th)) +
+        '" fill="none" stroke="var(--under)" stroke-width="2"/>';
+      const [exL, eyTop] = xy(0, 100);
+      const [exR, eyTopR] = xy(100, 100);
+      const cGateBand = underGate(th);
+      const [exL0, eyBot] = xy(0, 0);
+      const [exGate0, eyGate0] = xy(cGateBand * 100, 0);
+      /* Exhausted = used=100% ceiling only (red never below ideal). */
+      const exhaustedBound =
+        '<path class="bound-line-exhausted" d="M' + exL.toFixed(2) + " " + eyTop.toFixed(2) +
+        " L" + exR.toFixed(2) + " " + eyTopR.toFixed(2) + '"/>';
+      /* used=0 floor only until under (blue) begins at the gate. */
+      const emptyBound = cGateBand > 1e-9
+        ? ('<path class="bound-line-empty" d="M' + exL0.toFixed(2) + " " + eyBot.toFixed(2) +
+          " L" + exGate0.toFixed(2) + " " + eyGate0.toFixed(2) + '"/>')
+        : "";
+      /* Free dial lines across the frame (clamped to plot); solid corridor sits on top. */
+      const overGuide = guideLineSVG(samples, t =>
+        xy(t * 100, Math.min(Math.max(overFreeUsed(t, th) * 100, 0), 100))
+      );
+      const underGuidePts = samples.filter(t => underFreeUsedRaw(t, th) >= -1e-9);
+      if (cGateBand > 0 && !underGuidePts.some(t => Math.abs(t - cGateBand) < 1e-9)) {
+        underGuidePts.push(cGateBand);
+        underGuidePts.sort((a, b) => a - b);
+      }
+      const underGuide = guideLineSVG(underGuidePts, t =>
+        xy(t * 100, Math.min(Math.max(underFreeUsedRaw(t, th) * 100, 0), 100))
+      );
+      const over0 = overFreeUsed(0, th) * 100;
+      const over1 = overFreeUsed(1, th) * 100;
+      const under1 = underFreeUsedRaw(1, th) * 100;
+      const [markL, markOver0Y] = xy(0, Math.min(Math.max(over0, 0), 100));
+      const [, markOver1Y] = xy(100, Math.min(Math.max(over1, 0), 100));
+      const [markR, markUnder1Y] = xy(100, Math.min(Math.max(under1, 0), 100));
+      const rightOut = 24; /* clears inboard Used % tick numbers (avoids “100116%”) */
+      const leftOut = 6;
+      const bandYMarks = [];
+      function pushBandY(mark) {
+        if (bandYMarks.some(m => m.side === mark.side && m.label === mark.label)) return;
+        bandYMarks.push(mark);
+      }
+      /* Current used outboard on the right — same column as corridor ends, not ticks. */
+      pushBandY({
+        x: markR, y: syUsed, label: Math.round(used) + "%",
+        side: "right", outboard: rightOut, cls: "now",
+      });
+      /* Chart 1 is Used% — only mark free ends that land in [0, 100]. */
+      if (over0 >= -0.5 && over0 <= 100.5) {
+        pushBandY({
+          x: markL, y: markOver0Y, label: Math.round(over0) + "%",
+          side: "left", outboard: leftOut,
+        });
+      }
+      if (over1 >= -0.5 && over1 <= 100.5) {
+        pushBandY({
+          x: markR, y: markOver1Y, label: Math.round(over1) + "%",
+          side: "right", outboard: rightOut,
+        });
+      }
+      if (under1 >= -0.5 && under1 <= 100.5) {
+        pushBandY({
+          x: markR, y: markUnder1Y, label: Math.round(under1) + "%",
+          side: "right", outboard: rightOut,
+        });
+      }
+      /*
+       * Outboard column is past the tick text, so marks may share a Y with 0/25/…
+       * Only stack guide marks against each other.
+       */
+      let guideMarks = renderYMarks(bandYMarks, []);
+      const bandXMarks = [];
+      function pushBandX(mark) {
+        if (bandXMarks.some(m => m.side === mark.side && m.label === mark.label)) return;
+        bandXMarks.push(mark);
+      }
+      pushBandX({
+        x: sx, y: oy, label: Math.round(elapsed) + "%",
+        side: "top", cls: "now",
+      });
+      if (cGateBand > 1e-9) {
+        pushBandX({
+          x: exGate0, y: eyGate0,
+          label: Math.round(cGateBand * 100) + "%",
+          side: "bottom", outboard: 12,
+        });
+      }
+      if (tHitBand != null && tHitBand > 1e-9 && tHitBand < 1 - 1e-9) {
+        const [hx] = xy(tHitBand * 100, 100);
+        pushBandX({
+          x: hx, y: oy, label: Math.round(tHitBand * 100) + "%",
+          side: "top",
+        });
+      }
+      /* Top/bottom guide rows are clear of tick numbers — stack siblings only. */
+      guideMarks += renderXMarks(bandXMarks, []);
+      svg.innerHTML =
+        '<rect x="' + ox + '" y="' + oy + '" width="' + side + '" height="' + side +
+        '" fill="none" stroke="var(--divider)" stroke-width="0.75"/>' +
+        (underRegionD ? '<path class="region-under" d="' + underRegionD + '" />' : "") +
+        (overRegionD ? '<path class="region-over" d="' + overRegionD + '" />' : "") +
+        '<path d="' + even + '" fill="none" stroke="var(--quiet-fill)" stroke-width="1" stroke-dasharray="4 3"/>' +
+        emptyBound + exhaustedBound +
+        overGuide + underGuide +
+        overPaths + underPath +
+        guideMarks +
+        slice + sliceH + meter + xTicks + yTicks +
+        '<text class="axis-label" x="' + (ox + side / 2) + '" y="' + (bottom + 36) +
+        '" text-anchor="middle">Elapsed %</text>' +
+        '<text class="axis-label" x="' + (right + 54) + '" y="' + (oy + side / 2) +
+        '" text-anchor="middle" transform="rotate(90 ' + (right + 54) + " " + (oy + side / 2) +
+        ')">Used %</text>' +
+        '<line id="hover-x" x1="0" y1="' + oy + '" x2="0" y2="' + bottom +
+        '" stroke="var(--secondary)" stroke-width="1" stroke-dasharray="2 3" opacity="0"/>' +
+        '<line id="hover-y" x1="' + ox + '" y1="0" x2="' + right + '" y2="0" ' +
+        'stroke="var(--secondary)" stroke-width="1" stroke-dasharray="2 3" opacity="0"/>' +
+        '<circle id="hover-dot" cx="0" cy="0" r="3" fill="var(--accent)" opacity="0"/>';
+
+      function hideHover() {
+        tip.dataset.show = "0";
+        tip.setAttribute("aria-hidden", "true");
+        const hx = document.getElementById("hover-x");
+        const hy = document.getElementById("hover-y");
+        const hd = document.getElementById("hover-dot");
+        if (hx) hx.setAttribute("opacity", "0");
+        if (hy) hy.setAttribute("opacity", "0");
+        if (hd) hd.setAttribute("opacity", "0");
+      }
+
+      svg.onmousemove = (e) => {
+        const rect = svg.getBoundingClientRect();
+        const vb = svg.viewBox.baseVal;
+        const vx = (e.clientX - rect.left) * (vb.width / rect.width);
+        const vy = (e.clientY - rect.top) * (vb.height / rect.height);
+        if (vx < ox || vx > ox + side || vy < oy || vy > oy + side) {
+          hideHover();
+          return;
+        }
+        const elapsedPct = ((vx - ox) / side) * 100;
+        const usedPct = (1 - (vy - oy) / side) * 100;
+        const period = PERIOD_DAYS[family];
+        const daysLeft = (1 - elapsedPct / 100) * period;
+        const t = Math.min(Math.max(elapsedPct / 100, 1e-6), 1);
+        const overU = overUsed(t, th) * 100;
+        const underReady = t >= underGate(th) - 1e-9;
+        const underU = underReady ? underUsed(t, th) * 100 : null;
+        const familyLabel = family === "cursor" ? "Cursor" : "Grok Bot";
+        tip.innerHTML =
+          '<div class="tip-lead">' + familyLabel + " · " + fmtDuration(daysLeft) + " left</div>" +
+          '<div class="tip-row"><span>Used</span><strong>' + Math.round(usedPct) + "%</strong></div>" +
+          '<div class="tip-div"></div>' +
+          '<div class="tip-row"><span>Over ≥</span><strong>' + Math.round(overU) + "% used</strong></div>" +
+          (underU == null
+            ? '<div class="tip-row"><span>Under</span><strong>n/a yet</strong></div>'
+            : '<div class="tip-row"><span>Under ≤</span><strong>' + Math.round(underU) + "% used</strong></div>");
+        const hx = document.getElementById("hover-x");
+        const hy = document.getElementById("hover-y");
+        const hd = document.getElementById("hover-dot");
+        if (hx) { hx.setAttribute("x1", vx.toFixed(1)); hx.setAttribute("x2", vx.toFixed(1)); hx.setAttribute("opacity", "0.55"); }
+        if (hy) { hy.setAttribute("y1", vy.toFixed(1)); hy.setAttribute("y2", vy.toFixed(1)); hy.setAttribute("opacity", "0.55"); }
+        if (hd) { hd.setAttribute("cx", vx.toFixed(1)); hd.setAttribute("cy", vy.toFixed(1)); hd.setAttribute("opacity", "1"); }
+        tip.dataset.show = "1";
+        tip.setAttribute("aria-hidden", "false");
+        const localX = e.clientX - rect.left;
+        const localY = e.clientY - rect.top;
+        const tipW = tip.offsetWidth || 140;
+        const tipH = tip.offsetHeight || 72;
+        let left = localX + 12;
+        let top = localY - tipH - 10;
+        if (left + tipW > rect.width) left = localX - tipW - 12;
+        if (top < 0) top = localY + 14;
+        tip.style.left = left + "px";
+        tip.style.top = top + "px";
+      };
+      svg.onmouseleave = hideHover;
+    }
+
+    function paintResidualChart() {
+      const wrap = document.getElementById("residual-chart-wrap");
+      const svg = document.getElementById("residual-chart");
+      if (!wrap || !svg || wrap.hidden) return;
+      const th = thresholds();
+      const { ox, oy, side } = chartGeom;
+      const height = side * 2; /* 2× taller than the square used/elapsed chart */
+      const right = ox + side;
+      const bottom = oy + height;
+      const used = els.used.valueAsNumber;
+      const elapsed = els.elapsed.valueAsNumber;
+      const m = modelId();
+      const yMin = -100;
+      const yMax = 100;
+
+      function xy(ePct, deltaPct) {
+        const clamped = Math.min(Math.max(deltaPct, yMin), yMax);
+        return [ox + (ePct / 100) * side, oy + (1 - (clamped - yMin) / (yMax - yMin)) * height];
+      }
+
+      function poly(points) {
+        return points.map((p, i) => {
+          const [x, y] = p;
+          return (i === 0 ? "M" : "L") + x.toFixed(2) + " " + y.toFixed(2);
+        }).join(" ") + " Z";
+      }
+
+      const samples = [];
+      for (let i = 0; i <= 50; i++) samples.push(i / 50);
+
+      function path(pts, yFn) {
+        return pts.map((t, i) => {
+          const [x, y] = xy(t * 100, yFn(t));
+          return (i === 0 ? "M" : "L") + x.toFixed(2) + " " + y.toFixed(2);
+        }).join(" ");
+      }
+
+      /* Unreachable corners: used < 0 (δ < −t) and used > 100% (δ > 1−t). */
+      const tBottom = Math.min(Math.abs(yMin), 100);
+      const tTop = Math.min(Math.max(100 - yMax, 0), 100);
+      const shadeBottomLeft = poly([
+        xy(0, 0),
+        xy(0, yMin),
+        xy(tBottom, yMin),
+      ]);
+      const shadeTopRight = poly([
+        xy(tTop, yMax),
+        xy(100, yMax),
+        xy(100, 0),
+      ]);
+      const [blx, bly] = xy(tBottom * 0.22, yMin * 0.62);
+      const [trx, try_] = xy(tTop + (100 - tTop) * 0.72, yMax * 0.62);
+      const boundShades =
+        '<path class="bound-shade" d="' + shadeBottomLeft + '" />' +
+        '<path class="bound-shade" d="' + shadeTopRight + '" />' +
+        '<text class="bound-shade-label" x="' + blx.toFixed(1) + '" y="' + bly.toFixed(1) +
+        '" text-anchor="middle">used &lt; 0</text>' +
+        '<text class="bound-shade-label" x="' + trx.toFixed(1) + '" y="' + try_.toFixed(1) +
+        '" text-anchor="middle">used &gt; 100%</text>';
+
+      const cGate = underGate(th);
+      let underPts = samples.filter(t => t >= cGate);
+      if (cGate > 0 && !underPts.some(t => Math.abs(t - cGate) < 1e-9)) {
+        underPts = underPts.concat([cGate]).sort((a, c) => a - c);
+      }
+
+      const overDelta = (t) => (overUsed(t, th) - t) * 100;
+      const underDelta = (t) => (underUsed(t, th) - t) * 100;
+      const [z0x, z0y] = xy(0, 0);
+      const [z1x, z1y] = xy(100, 0);
+      const zero = "M" + z0x + " " + z0y + " L" + z1x + " " + z1y;
+
+      const xTicks = [0, 25, 50, 75, 100].map(v => {
+        const [x] = xy(v, 0);
+        return '<text class="tick" x="' + x.toFixed(1) + '" y="' + (bottom + 12) +
+          '" text-anchor="middle">' + v + "</text>";
+      }).join("");
+      const yTicks = [-100, -50, 0, 50, 100].map(v => {
+        const [, y] = xy(0, v);
+        return '<text class="tick" x="' + (right + 4) + '" y="' + (y + 3).toFixed(1) + '">' + v + "</text>";
+      }).join("");
+
+      const sampleDelta = used - elapsed;
+      const kind = evaluate(used, elapsed / 100, th);
+      const [mx, my] = xy(elapsed, sampleDelta);
+      const meter =
+        '<g>' +
+        '<circle cx="' + mx.toFixed(1) + '" cy="' + my.toFixed(1) + '" r="3.2" fill="' + kindColor(kind) + '" />' +
+        '<text class="meter-label" x="' + mx.toFixed(1) + '" y="' + (my - 6).toFixed(1) +
+        '" text-anchor="middle">δ</text></g>';
+      const [sx, sy0] = xy(elapsed, 0);
+      const [, syDelta] = xy(0, Math.min(Math.max(sampleDelta, yMin), yMax));
+      const slice =
+        '<line x1="' + sx.toFixed(1) + '" y1="' + oy + '" x2="' + sx.toFixed(1) + '" y2="' + bottom +
+        '" stroke="var(--text)" stroke-width="1" stroke-dasharray="3 3" opacity="0.35"/>';
+      const sliceH =
+        '<line x1="' + ox + '" y1="' + syDelta.toFixed(1) + '" x2="' + right + '" y2="' + syDelta.toFixed(1) +
+        '" stroke="var(--text)" stroke-width="1" stroke-dasharray="3 3" opacity="0.35"/>';
+      const sliceMark = axisValueMark(sx, oy, Math.round(elapsed) + "%", "top");
+
+      const labelX = Math.min(sx + 6, right - 4);
+      const idealDist =
+        '<text class="dist-label ideal" x="' + labelX.toFixed(1) + '" y="' + (sy0 - 4).toFixed(1) +
+        '" text-anchor="start">0 · ideal</text>';
+
+      const upperBound = (t) => Math.min(yMax, (1 - t) * 100);
+      const lowerBound = (t) => Math.max(yMin, -t * 100);
+      const xyRes = (t, d) => xy(t * 100, d);
+      const tHitRes = ceilingHitT(samples, t => overUsed(t, th));
+      const overFreePts = tHitRes == null
+        ? samples.slice()
+        : samples.filter(t => t < tHitRes - 1e-12).concat([tHitRes]);
+      /* Over alert: corridor → physical ceiling; under alert: corridor → physical floor. */
+      const overRegionD = regionPoly(overFreePts, xyRes, overDelta, upperBound);
+      const underRegionD = regionPoly(underPts, xyRes, lowerBound, underDelta);
+      const overPaths = overCorridorPaths(
+        samples,
+        t => xy(t * 100, overDelta(t)),
+        t => overUsed(t, th),
+        "var(--over)"
+      );
+      const underPath =
+        '<path d="' + path(underPts, underDelta) +
+        '" fill="none" stroke="var(--under)" stroke-width="2"/>';
+      /* Exhausted = used=100% ceiling only (red never below ideal). */
+      const [c0x, c0y] = xy(0, 100);
+      const [c1x, c1y] = xy(100, 0);
+      const [f0x, f0y] = xy(0, 0);
+      const [fGateX, fGateY] = xy(cGate * 100, -cGate * 100);
+      /* Free dial residual lines (full period); solid corridor sits on top. */
+      const overFreeDelta = (t) => (overFreeUsed(t, th) - t) * 100;
+      const underFreeDelta = (t) => (underFreeUsedRaw(t, th) - t) * 100;
+      const overGuide = guideLineSVG(samples, t =>
+        xy(t * 100, Math.min(Math.max(overFreeDelta(t), yMin), yMax))
+      );
+      const underGuide = guideLineSVG(samples, t =>
+        xy(t * 100, Math.min(Math.max(underFreeDelta(t), yMin), yMax))
+      );
+      const fmtPp = (pp) => (pp > 0 ? "+" : "") + Math.round(pp);
+      const dOver0 = overFreeDelta(0);
+      const dOver1 = overFreeDelta(1);
+      const dUnder0 = underFreeDelta(0);
+      const dUnder1 = underFreeDelta(1);
+      const [gOx0, gOy0] = xy(0, Math.min(Math.max(dOver0, yMin), yMax));
+      const [gOx1, gOy1] = xy(100, Math.min(Math.max(dOver1, yMin), yMax));
+      const [gUx0, gUy0] = xy(0, Math.min(Math.max(dUnder0, yMin), yMax));
+      const [gUx1, gUy1] = xy(100, Math.min(Math.max(dUnder1, yMin), yMax));
+      const rightOut = 14; /* second column past the ±100/0 tick labels */
+      const leftOut = 6;
+      const yMarks = [];
+      function pushYMark(mark) {
+        /* One label per side+value — angle 0 makes end ≡ crossing (±offset). */
+        if (yMarks.some(m => m.side === mark.side && m.label === mark.label)) return;
+        yMarks.push(mark);
+      }
+      /*
+       * Current δ on the right outboard (not left) so it never fights corridor
+       * start marks (+/−offset). Also a callout next to the sample dot.
+       */
+      pushYMark({
+        x: right, y: syDelta, label: fmtPp(sampleDelta),
+        side: "right", outboard: rightOut, cls: "now",
+      });
+      const nowCallout =
+        '<text class="now-callout" x="' + (mx + 7).toFixed(1) + '" y="' + (my + 3).toFixed(1) +
+        '" text-anchor="start">' + fmtPp(sampleDelta) + "</text>";
+      let guideProj = "";
+      let guideXMarks = "";
+      /* Crossings first so flat-angle right side keeps gate/ceiling, not a duplicate end. */
+      const axisFrame = { left: ox, right, top: oy, bottom };
+      if (cGate > 1e-9 && cGate < 1 - 1e-9) {
+        const gateD = -cGate * 100;
+        const gateYSide = cGate * 100 > 5 ? "right" : "left";
+        const parts = crossingAxisParts(
+          fGateX, fGateY,
+          Math.round(cGate * 100) + "%",
+          fmtPp(gateD),
+          axisFrame,
+          gateYSide,
+          "top"
+        );
+        guideProj += parts.proj;
+        guideXMarks += parts.xMark;
+        if (gateYSide === "right") parts.yMark.outboard = rightOut;
+        else parts.yMark.outboard = leftOut;
+        pushYMark(parts.yMark);
+      }
+      if (tHitRes != null && tHitRes > 1e-9 && tHitRes < 1 - 1e-9) {
+        const hitD = (1 - tHitRes) * 100;
+        const [hx, hy] = xy(tHitRes * 100, hitD);
+        const parts = crossingAxisParts(
+          hx, hy,
+          Math.round(tHitRes * 100) + "%",
+          fmtPp(hitD),
+          axisFrame,
+          "right",
+          "top"
+        );
+        guideProj += parts.proj;
+        guideXMarks += parts.xMark;
+        parts.yMark.outboard = rightOut;
+        pushYMark(parts.yMark);
+      }
+      pushYMark({ x: gOx0, y: gOy0, label: fmtPp(dOver0), side: "left", outboard: leftOut });
+      pushYMark({ x: gOx1, y: gOy1, label: fmtPp(dOver1), side: "right", outboard: rightOut });
+      pushYMark({ x: gUx0, y: gUy0, label: fmtPp(dUnder0), side: "left", outboard: leftOut });
+      pushYMark({ x: gUx1, y: gUy1, label: fmtPp(dUnder1), side: "right", outboard: rightOut });
+      const reservedYs = [-100, -50, 0, 50, 100].map(v => xy(0, v)[1]);
+      const guideMarks = guideProj + guideXMarks + renderYMarks(yMarks, reservedYs);
+      const exhaustedBound =
+        '<path class="bound-line-exhausted" d="M' + c0x.toFixed(2) + " " + c0y.toFixed(2) +
+        " L" + c1x.toFixed(2) + " " + c1y.toFixed(2) + '"/>';
+      const emptyBound = cGate > 1e-9
+        ? ('<path class="bound-line-empty" d="M' + f0x.toFixed(2) + " " + f0y.toFixed(2) +
+          " L" + fGateX.toFixed(2) + " " + fGateY.toFixed(2) + '"/>')
+        : "";
+      const yLabel = m === "burn" ? "δ used−elapsed (pp)" : "used − elapsed (pp)";
+      const yMid = oy + height / 2;
+      svg.innerHTML =
+        '<rect x="' + ox + '" y="' + oy + '" width="' + side + '" height="' + height +
+        '" fill="none" stroke="var(--divider)" stroke-width="0.75"/>' +
+        boundShades +
+        (underRegionD ? '<path class="region-under" d="' + underRegionD + '" />' : "") +
+        (overRegionD ? '<path class="region-over" d="' + overRegionD + '" />' : "") +
+        '<path d="' + zero + '" fill="none" stroke="var(--quiet-fill)" stroke-width="1" stroke-dasharray="4 3"/>' +
+        emptyBound + exhaustedBound +
+        overGuide + underGuide +
+        overPaths + underPath +
+        guideMarks +
+        slice + sliceH + sliceMark + idealDist + meter + nowCallout + xTicks + yTicks +
+        '<text class="axis-label" x="' + (ox + side / 2) + '" y="' + (bottom + 24) +
+        '" text-anchor="middle">Elapsed %</text>' +
+        '<text class="axis-label" x="' + (right + 46) + '" y="' + yMid +
+        '" text-anchor="middle" transform="rotate(90 ' + (right + 46) + " " + yMid +
+        ')">' + yLabel + "</text>";
+    }
+
+    /* Saturated fill (elapsed). Quiet stays the existing secondary gray. */
+    const FILL = {
+      under: "var(--under)",
+      quiet: "var(--quiet)",
+      over: "var(--over)",
+      exhausted: "var(--exhausted)",
+    };
+    /* Not-yet-elapsed track: same hues, softer than fill but still readable. */
+    const WASH = {
+      under: "color-mix(in srgb, var(--under) 22%, var(--track))",
+      quiet: "color-mix(in srgb, var(--quiet) 22%, var(--track))",
+      over: "color-mix(in srgb, var(--over) 22%, var(--track))",
+      exhausted: "color-mix(in srgb, var(--exhausted) 22%, var(--track))",
+    };
+    const USAGE = {
+      under: "var(--under)",
+      quiet: "var(--quiet)",
+      over: "var(--over)",
+      exhausted: "var(--exhausted)",
+    };
+    /*
+     * Unused-track wash % into panel. Equal % does not look equal:
+     * blue (#0a84ff) punches harder → lighter; orange (#ff9f0a) is already
+     * light → slightly more hue; apple-deep green sits in the middle.
+     */
+    const USAGE_WASH_PCT = {
+      under: 20,
+      quiet: 25,
+      over: 29,
+      exhausted: 26,
+    };
+    const USAGE_WASH = {
+      under: `color-mix(in srgb, var(--under) ${USAGE_WASH_PCT.under}%, var(--panel))`,
+      quiet: `color-mix(in srgb, var(--quiet) ${USAGE_WASH_PCT.quiet}%, var(--panel))`,
+      over: `color-mix(in srgb, var(--over) ${USAGE_WASH_PCT.over}%, var(--panel))`,
+      exhausted: `color-mix(in srgb, var(--exhausted) ${USAGE_WASH_PCT.exhausted}%, var(--panel))`,
+    };
+    /* Darker readable tint for track-side labels. */
+    const USAGE_TEXT = {
+      under: "color-mix(in srgb, var(--under) 72%, #000)",
+      quiet: "color-mix(in srgb, var(--quiet) 72%, #000)",
+      over: "color-mix(in srgb, var(--over) 68%, #000)",
+      exhausted: "color-mix(in srgb, var(--exhausted) 70%, #000)",
+    };
+    /** Soft blend width (fraction of a segment) when kinds change inside a segment. */
+    const BLEND = 0.08;
+
+    /** Sample corridor kinds along the bar: position `s` = used fraction at this elapsed. */
+    function sampleZones(elapsedFrac, th, steps = 400) {
+      const points = [];
+      for (let i = 0; i <= steps; i++) {
+        const s = i / steps;
+        points.push({ t: s, kind: evaluate(s * 100, elapsedFrac, th) });
+      }
+      return points;
+    }
+
+    /** Contiguous runs of the same kind on [0,1] used %. */
+    function zoneRuns(zones) {
+      const runs = [];
+      for (const z of zones) {
+        const last = runs[runs.length - 1];
+        if (!last || last.kind !== z.kind) {
+          runs.push({ kind: z.kind, start: z.t, end: z.t });
+        } else {
+          last.end = z.t;
+        }
+      }
+      return runs;
+    }
+
+    /**
+     * Multi-stop gradient for one segment [start,end]. Kind boundaries that fall
+     * inside the segment get a soft crossfade (~BLEND of segment width).
+     */
+    function segmentGradient(start, end, runs, palette) {
+      const width = Math.max(end - start, 1e-9);
+      const soft = BLEND * width;
+      const local = runs.filter(r => r.end >= start && r.start <= end);
+      if (!local.length) {
+        return `linear-gradient(to right, ${palette.quiet}, ${palette.quiet})`;
+      }
+
+      const stops = [];
+      function push(tAbs, color) {
+        const pct = ((Math.min(end, Math.max(start, tAbs)) - start) / width) * 100;
+        const last = stops[stops.length - 1];
+        if (last && Math.abs(last.pct - pct) < 0.02 && last.color === color) return;
+        if (last && Math.abs(last.pct - pct) < 0.02) {
+          // Prefer the newer color at the same spot so the blend can start.
+          last.color = color;
+          return;
+        }
+        stops.push({ pct, color });
+      }
+
+      push(start, palette[local[0].kind]);
+      for (let i = 0; i < local.length; i++) {
+        const run = local[i];
+        const next = local[i + 1];
+        const holdEnd = next
+          ? Math.max(run.start, Math.min(run.end, next.start) - soft / 2)
+          : end;
+        push(holdEnd, palette[run.kind]);
+        if (next) {
+          const boundary = Math.min(run.end, next.start);
+          const blendStart = Math.max(start, boundary - soft / 2);
+          const blendEnd = Math.min(end, boundary + soft / 2);
+          push(blendStart, palette[run.kind]);
+          push(blendEnd, palette[next.kind]);
+        }
+      }
+      push(end, palette[local[local.length - 1].kind]);
+
+      return `linear-gradient(to right, ${stops.map(s => `${s.color} ${s.pct.toFixed(2)}%`).join(", ")})`;
+    }
+
+    function segmentMarkup(index, count, elapsedPct, corridorOn, runs, style) {
+      const start = index / count;
+      const end = (index + 1) / count;
+      const fillFrac = Math.min(1, Math.max(0, (elapsedPct / 100) * count - index));
+      const fillPct = (fillFrac * 100).toFixed(2);
+      /* Border style keeps the plain elapsed fill; marks sit in the wrapper. */
+      if (!corridorOn || style === "borders") {
+        return `<span style="--fill:${fillPct}%"><i class="fill" style="width:${fillPct}%"></i></span>`;
+      }
+      const wash = segmentGradient(start, end, runs, WASH);
+      const fill = segmentGradient(start, end, runs, FILL);
+      const fillLayer = fillFrac > 0
+        ? `<i class="fill" style="width:${fillPct}%;--fill-frac:${fillFrac.toFixed(4)};background-image:${fill}"></i>`
+        : "";
+      return `<span><i class="wash" style="background-image:${wash}"></i>${fillLayer}</span>`;
+    }
+
+    /**
+     * Corridor borders at current elapsed, as used-fraction positions on [0,1].
+     * Under exists only after underAfter; over always has a finite threshold.
+     */
+    function corridorBorders(elapsedFrac, th) {
+      const t = Math.min(Math.max(elapsedFrac, 1e-6), 1);
+      const borders = [];
+      if (t > underGate(th)) {
+        const u = Math.min(Math.max(underUsed(t, th), 0), 1);
+        if (u > 0 && u < 1) borders.push({ kind: "under", s: u });
+      }
+      const o = Math.min(Math.max(overUsed(t, th), 0), 1);
+      if (o > 0 && o < 1) borders.push({ kind: "over", s: o });
+      borders.push({ kind: "exhausted", s: 1 });
+      return borders;
+    }
+
+    function marksMarkup(borders) {
+      return borders.map(b => {
+        const left = `${(Math.min(Math.max(b.s, 0), 1) * 100).toFixed(2)}%`;
+        return `<i class="${b.kind}" style="left:${left}" title="${b.kind} @ ${(b.s * 100).toFixed(1)}%"></i>`;
+      }).join("");
+    }
+
+    function quietHex() {
+      return (QUIET_GREENS.find(g => g.id === quietGreenId) || QUIET_GREENS[2]).hex;
+    }
+
+    function applyQuietGreen() {
+      document.documentElement.style.setProperty("--quiet", quietHex());
+    }
+
+    function renderQuietPicker() {
+      const grid = document.getElementById("quietGrid");
+      const panel = getComputedStyle(document.documentElement).getPropertyValue("--panel").trim() || "#f7f7f8";
+      grid.innerHTML = QUIET_GREENS.map(g => {
+        const wash = `color-mix(in srgb, ${g.hex} ${USAGE_WASH_PCT.quiet}%, ${panel})`;
+        const selected = g.id === quietGreenId;
+        return `
+          <button type="button" class="quiet-opt" data-quiet="${g.id}" aria-pressed="${selected}">
+            <div class="pair" aria-hidden="true">
+              <span style="background:${g.hex}"></span>
+              <span style="background:${wash}"></span>
+            </div>
+            <div class="meta">
+              <strong>${g.label}</strong>
+              <span class="hex">${g.hex}</span>
+            </div>
+          </button>`;
+      }).join("");
+      grid.querySelectorAll(".quiet-opt").forEach(btn => {
+        btn.addEventListener("click", () => {
+          quietGreenId = btn.dataset.quiet;
+          applyQuietGreen();
+          render();
+        });
+      });
+    }
+
+    function renderLegendAndNote() {
+      const style = els.elapsedStyle.value;
+      const legend = document.getElementById("legend");
+      const note = document.getElementById("note");
+      const washLegend = (kind, label) => `
+        <span class="legend-item">
+          <span class="legend-swatches" aria-hidden="true">
+            <i style="background:var(--${kind})"></i>
+            <i class="wash" style="background:${USAGE_WASH[kind]}"></i>
+          </span>
+          ${label} <span class="legend-cap">used · future ${USAGE_WASH_PCT[kind]}%</span>
+        </span>`;
+      if (style === "borders") {
+        legend.innerHTML = `
+          <span class="legend-item">
+            <i class="legend-mark" style="background:var(--under)"></i>
+            Under border
+          </span>
+          <span class="legend-item">
+            <i class="legend-mark" style="background:var(--over)"></i>
+            Over border
+          </span>
+          <span class="legend-item">
+            <i class="legend-mark" style="background:var(--exhausted)"></i>
+            Exhausted (100%)
+          </span>
+          ${washLegend("under", "Under")}
+          ${washLegend("quiet", "Quiet")}
+          ${washLegend("over", "Over")}`;
+        note.innerHTML = `
+          <strong>Border lines:</strong> under / over / 100% ticks on the usage bar only (±2&nbsp;pt peek both sides).
+          Elapsed keeps corridor fills when using regions; no ticks on elapsed.
+          <br><strong>Current elapsed</strong> on usage is dashed like Ideal pace.
+          <br><strong>Wash balance:</strong> blue future ${USAGE_WASH_PCT.under}% (lighter — blue punches hard),
+          green ${USAGE_WASH_PCT.quiet}%, orange ${USAGE_WASH_PCT.over}% (orange is already light).
+          Track text defaults to dark grey; toggle tint to compare.`;
+      } else {
+        legend.innerHTML = `
+          ${washLegend("under", "Under")}
+          ${washLegend("quiet", "Quiet")}
+          ${washLegend("over", "Over")}
+          ${washLegend("exhausted", "Exhausted")}`;
+        note.innerHTML = `
+          <strong>Elapsed regions:</strong> used&nbsp;% slice at current elapsed; fill saturated / future washed.
+          <br><strong>Wash balance:</strong> blue ${USAGE_WASH_PCT.under}% · green ${USAGE_WASH_PCT.quiet}% · orange ${USAGE_WASH_PCT.over}%.
+          Track text defaults to dark grey.`;
+      }
+    }
+
+    function renderCard(root, corridorOn) {
+      const used = els.used.valueAsNumber;
+      const elapsed = els.elapsed.valueAsNumber;
+      const segments = els.segments.valueAsNumber;
+      const style = els.elapsedStyle.value;
+      const th = thresholds();
+      const kind = evaluate(used, elapsed / 100, th);
+      const runs = zoneRuns(sampleZones(elapsed / 100, th));
+      const borders = corridorBorders(elapsed / 100, th);
+      const useRegions = corridorOn && style === "regions";
+      const useBorders = corridorOn && style === "borders";
+      const parts = Array.from({ length: segments }, (_, i) =>
+        segmentMarkup(i, segments, elapsed, corridorOn, runs, style)
+      ).join("");
+      const washUsage = corridorOn && els.usageWash.checked;
+      const tintText = washUsage && els.usageTintText.checked;
+      const usageClass = [
+        "usage",
+        washUsage ? "burn" : "",
+        tintText ? "tint-text" : "",
+      ].filter(Boolean).join(" ");
+      const usageStyle = washUsage
+        ? `--w:${used}%;--usage:${USAGE[kind]};--usage-wash:${USAGE_WASH[kind]};--usage-text:${USAGE_TEXT[kind]}`
+        : `--w:${used}%;--usage:${USAGE[kind]}`;
+      const sharedMarks = useBorders
+        ? `<div class="corridor-marks" aria-hidden="true">${marksMarkup(borders)}</div>`
+        : "";
+      const nowMark = `<i class="now-mark" style="left:${elapsed}%" aria-hidden="true" title="Current elapsed"></i>`;
+      root.innerHTML = `
+        <div class="title">Weekly · ${kind}</div>
+        <div class="bars-stack">
+          <div class="${usageClass}" style="${usageStyle}">
+            <span class="usage-labels usage-labels-track" aria-hidden="true">
+              <span>${used}% used</span><span>Weekly</span><span>${100 - used}% left</span>
+            </span>
+            <span class="usage-labels usage-labels-fill">
+              <span>${used}% used</span><span>Weekly</span><span>${100 - used}% left</span>
+            </span>
+          </div>
+          <div class="elapsed-wrap">
+            <div class="elapsed${useRegions ? " corridor" : ""}">${parts}</div>
+          </div>
+          ${sharedMarks}
+          ${nowMark}
+        </div>
+        <div class="timing">
+          <small>${elapsed}% elapsed</small>
+          <small>Resets in sample window</small>
+        </div>`;
+    }
+
+    function syncOutputs() {
+      for (const [id, el] of Object.entries(els)) {
+        const out = document.getElementById(id + "Out");
+        if (out && "valueAsNumber" in el) out.textContent = el.valueAsNumber + (id === "segments" ? "" : "%");
+      }
+    }
+
+    function render() {
+      syncOutputs();
+      document.querySelector('[data-mode="off"]').closest(".panel").style.outline =
+        els.enabled.checked ? "none" : "2px solid var(--accent)";
+      document.querySelector('[data-mode="on"]').closest(".panel").style.outline =
+        els.enabled.checked ? "2px solid var(--accent)" : "none";
+      renderDials();
+      updateSliceReadout();
+      paintChart();
+      paintResidualChart();
+      renderQuietPicker();
+      renderLegendAndNote();
+      renderCard(document.querySelector('[data-mode="off"]'), false);
+      renderCard(document.querySelector('[data-mode="on"]'), true);
+    }
+
+    Object.values(els).forEach(el => el.addEventListener("input", render));
+    els.family.addEventListener("change", render);
+    els.model.addEventListener("change", render);
+    els.enabled.addEventListener("change", render);
+
+    document.querySelectorAll(".chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", "false"));
+        btn.setAttribute("aria-pressed", "true");
+        const f = FIXTURES[btn.dataset.fix];
+        els.used.value = f.used;
+        els.elapsed.value = f.elapsed;
+        if (btn.dataset.fix === "codex") {
+          els.enabled.checked = true;
+          els.elapsedStyle.value = "borders";
+        }
+        render();
+      });
+    });
+
+    /* Copy offset+angle between over and under (same two dials). */
+    document.getElementById("dials-root").addEventListener("click", (e) => {
+      const btn = e.target.closest(".match-band");
+      if (!btn) return;
+      e.preventDefault();
+      const from = btn.dataset.copyFrom;
+      const to = btn.dataset.copyTo;
+      const family = els.family.value;
+      const bag = activeStateBag()[family];
+      bag[to + "OffsetPct"] = bag[from + "OffsetPct"];
+      bag[to + "AnglePct"] = bag[from + "AnglePct"];
+      render();
+    });
+
+    /* Vertical drag on PercentDial knobs (same gesture as Settings → Alerts). */
+    let drag = null;
+    const dialHost = document.getElementById("dials-root");
+
+    function activeDialEl() {
+      if (!drag) return null;
+      return dialHost.querySelector('.dial[data-key="' + drag.key + '"]');
+    }
+
+    dialHost.addEventListener("pointerdown", (e) => {
+      const dial = e.target.closest(".dial");
+      if (!dial) return;
+      e.preventDefault();
+      const key = dial.dataset.key;
+      const family = els.family.value;
+      const bag = activeStateBag();
+      drag = {
+        key,
+        family,
+        bag,
+        min: Number(dial.dataset.min),
+        max: Number(dial.dataset.max),
+        origin: bag[family][key],
+        y0: e.clientY,
+      };
+      dial.setPointerCapture?.(e.pointerId);
+      showDialTip(dial, key, drag.origin);
+    });
+    dialHost.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const delta = Math.round(-(e.clientY - drag.y0) / 4);
+      const next = Math.min(Math.max(drag.origin + delta, drag.min), drag.max);
+      if (next === drag.bag[drag.family][drag.key]) {
+        showDialTip(activeDialEl(), drag.key, next);
+        return;
+      }
+      drag.bag[drag.family][drag.key] = next;
+      render();
+      showDialTip(activeDialEl(), drag.key, next);
+    });
+    function endDrag() {
+      drag = null;
+      hideDialTip();
+    }
+    dialHost.addEventListener("pointerup", endDrag);
+    dialHost.addEventListener("pointercancel", endDrag);
+
+    applyQuietGreen();
+    render();
+  </script>
+</body>
+</html>

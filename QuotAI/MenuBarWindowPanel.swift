@@ -14,6 +14,8 @@ struct MenuBarWindowPanel: View {
     @Environment(\.openSettings) private var openSettings
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("menuPinDensity") private var menuPinDensity: MenuPinDensity = .compact
+    @AppStorage("quotaView") private var quotaView: QuotaViewLayout = .list
+    @AppStorage("showPaceChart") private var showPaceChart = true
     /// Meter-avatar chart filter (solo → hide → all). Lives on the panel so chart remounts keep it.
     @State private var refreshAllHovered = false
     @State private var refreshAllVisualSpinning = false
@@ -34,18 +36,39 @@ struct MenuBarWindowPanel: View {
 
             panelSeparator
 
-            metersGrid
-                .padding(.horizontal, 5)
+            Group {
+                switch quotaView {
+                case .list:
+                    metersGrid
+                        .padding(.horizontal, 5)
+                case .cards:
+                    // Same 14 pt outer inset as chartWell so card edges align with the pace chart.
+                    ProviderQuotaCardsView(
+                        store: store,
+                        showOtherModels: showOtherModels,
+                        corridorAlertsEnabled: corridorAlertsEnabled,
+                        cursorThresholds: cursorThresholds,
+                        grokThresholds: grokThresholds,
+                        now: now,
+                        showsBlockedNotice: showsBlockedNotice
+                    )
+                    .padding(.horizontal, 14)
+                }
+            }
 
-            CodexPanelSection(store: store.codex)
+            if quotaView == .list {
+                CodexPanelSection(store: store.codex)
+            }
             if let error = store.codexHistoryError {
                 Text(error).font(.system(size: 11)).foregroundStyle(.orange).padding(.horizontal, 19)
             }
 
-            chartWell
-                .padding(.top, 4)
-                .padding(.bottom, 6)
-                .padding(.horizontal, 14)
+            if showPaceChart {
+                chartWell
+                    .padding(.top, 4)
+                    .padding(.bottom, 6)
+                    .padding(.horizontal, 14)
+            }
 
             if showsNoticeStack {
                 noticeStack
@@ -72,7 +95,9 @@ struct MenuBarWindowPanel: View {
             #endif
             .padding(.horizontal, 5)
         }
-        .padding(.vertical, 5)
+        // Match prototype / row side inset: 5 pt under Quit (same as left/right).
+        .padding(.top, 5)
+        .padding(.bottom, 5)
         .frame(width: 470)
         .environment(\.menuRowMetrics, MenuRowMetrics(density: menuPinDensity))
         .background(panelBackground)
@@ -143,28 +168,17 @@ struct MenuBarWindowPanel: View {
             .padding(.leading, -3.5)
             statusDivider
             TimelineView(.periodic(from: .now, by: 1)) { context in
-                HStack(spacing: 3) {
-                    refreshFamily(.cursor, date: store.lastCursorRefreshed, now: context.date)
-                    Text("·")
-                    refreshFamily(.grok, date: store.lastGrokRefreshed, now: context.date)
-                    if store.codex.enabled {
-                        Text("·")
-                        Image(nsImage: BarIcon.tintedAvatar(.codex, ink: NSColor(secondaryText), pointSize: 11))
-                            .frame(width: 11, height: 11)
-                        Text(timeText(store.codex.lastRefreshed)).monospacedDigit()
-                        if let date = store.codex.lastRefreshed {
-                            FreshnessBadgeView(lastAt: date, now: context.date,
-                                interval: store.codexPollIntervalSeconds(now: context.date),
-                                isSpinning: store.codex.isRefreshing, accessibilityName: "Codex", compact: true,
-                                refreshFailed: codexRefreshFailed) {
-                                Task { await store.codex.refresh() }
-                            }
-                        }
-                    }
+                // Prefer clock times; if the row is tight (layout toggles + 3 providers),
+                // drop times rather than wrapping "16:27" onto two lines.
+                ViewThatFits(in: .horizontal) {
+                    freshnessCluster(now: context.date, showTimes: true)
+                    freshnessCluster(now: context.date, showTimes: false)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             Spacer(minLength: 4)
             statusDivider
+            quotaLayoutControls
             VersionChangelogButton(idleForeground: secondaryText)
                 .padding(.trailing, -5)
         }
@@ -180,11 +194,99 @@ struct MenuBarWindowPanel: View {
             .accessibilityHidden(true)
     }
 
-    private func refreshFamily(_ family: RefreshFamily, date: Date?, now: Date) -> some View {
+    /// List / Cards / Pace chart — between freshness and version; display-only (no refresh).
+    private var quotaLayoutControls: some View {
+        HStack(spacing: 4) {
+            HStack(spacing: 4) {
+                quotaLayoutButton(
+                    layout: .list,
+                    icon: .system("list.bullet"),
+                    accessibilityName: "List view"
+                )
+                quotaLayoutButton(
+                    layout: .cards,
+                    icon: .cardsLayout,
+                    accessibilityName: "Card view"
+                )
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Quota layout")
+
+            quotaChartToggleButton
+            statusDivider
+        }
+    }
+
+    private func quotaLayoutButton(
+        layout: QuotaViewLayout,
+        icon: QuotaHeaderIconKind,
+        accessibilityName: String
+    ) -> some View {
+        let selected = quotaView == layout
+        return QuotaHeaderIconButton(
+            icon: icon,
+            selected: selected,
+            idleForeground: secondaryText,
+            help: accessibilityName,
+            accessibilityLabel: accessibilityName,
+            accessibilityValue: selected ? "Selected" : "Not selected"
+        ) {
+            quotaView = layout
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var quotaChartToggleButton: some View {
+        QuotaHeaderIconButton(
+            icon: .system("chart.xyaxis.line"),
+            selected: showPaceChart,
+            idleForeground: secondaryText,
+            help: showPaceChart ? "Hide pace chart" : "Show pace chart",
+            accessibilityLabel: "Pace chart",
+            accessibilityValue: showPaceChart ? "Shown" : "Hidden"
+        ) {
+            showPaceChart.toggle()
+        }
+        .accessibilityAddTraits(showPaceChart ? .isSelected : [])
+    }
+
+    private func freshnessCluster(now: Date, showTimes: Bool) -> some View {
+        HStack(spacing: 3) {
+            refreshFamily(.cursor, date: store.lastCursorRefreshed, now: now, showTime: showTimes)
+            Text("·")
+            refreshFamily(.grok, date: store.lastGrokRefreshed, now: now, showTime: showTimes)
+            if store.codex.enabled {
+                Text("·")
+                Image(nsImage: BarIcon.tintedAvatar(.codex, ink: NSColor(secondaryText), pointSize: 11))
+                    .frame(width: 11, height: 11)
+                if showTimes {
+                    Text(timeText(store.codex.lastRefreshed))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                if let date = store.codex.lastRefreshed {
+                    FreshnessBadgeView(lastAt: date, now: now,
+                        interval: store.codexPollIntervalSeconds(now: now),
+                        isSpinning: store.codex.isRefreshing, accessibilityName: "Codex", compact: true,
+                        refreshFailed: codexRefreshFailed) {
+                        Task { await store.codex.refresh() }
+                    }
+                }
+            }
+        }
+    }
+
+    private func refreshFamily(_ family: RefreshFamily, date: Date?, now: Date, showTime: Bool = true) -> some View {
         HStack(spacing: 3) {
             Image(nsImage: BarIcon.tintedAvatar(family == .cursor ? .cursor : .grok,
                 ink: NSColor(secondaryText), pointSize: 11)).frame(width: 11, height: 11)
-            Text(timeText(date)).monospacedDigit()
+            if showTime {
+                Text(timeText(date))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
             if let date {
                 FreshnessBadgeView(lastAt: date, now: now,
                     interval: store.pollIntervalSeconds(for: family, now: now),
@@ -229,7 +331,7 @@ struct MenuBarWindowPanel: View {
             )
             .opacity(cursorGrokRefreshFailed ? 0.48 : 1)
             if store.codex.enabled {
-                ForEach(store.codex.windows) { window in
+                ForEach(store.codex.displayWindows) { window in
                     codexMeterRow(window)
                 }
             }
@@ -311,7 +413,8 @@ struct MenuBarWindowPanel: View {
             periodStart: start, periodEnd: end).projected(at: now)
         return meterRow(title: window.title, meter: meter, avatar: .codex,
                         series: window.slot == "primary" ? .codex : .codexSecondary,
-                        meterId: .codex(window.id), expired: window.resetsAt.map { $0 <= now } ?? false)
+                        meterId: CodexFiveHourWeeklyRatioWindows.isApproximateShortWindow(window) ? nil : .codex(window.id),
+                        expired: window.resetsAt.map { $0 <= now } ?? false)
             .opacity(store.codex.error == nil && !store.codex.requiresSignIn ? 1 : 0.48)
     }
 
@@ -436,18 +539,31 @@ struct MenuBarWindowPanel: View {
     // MARK: - Chart well
 
     private var chartWell: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let weekly = weeklyCodexChartPeriod
+        let cursorPeriod = cursorChartPeriod
+        let accountID = store.codex.activeAccountID
+        return VStack(alignment: .leading, spacing: 0) {
             PaceHistoryChart(
                 cursorThresholds: cursorThresholds,
                 grokThresholds: grokThresholds,
                 series: historySeries,
                 showOtherModels: showOtherModels,
-                discrepancyClusters: discrepancyClustersForChart,
-                fiveHourWeeklyRatioRecords: store.fiveHourWeeklyRatioRecords,
+                discrepancyClusters: discrepancyClustersForChart(in: cursorPeriod),
+                cursorPeriod: cursorPeriod,
+                fiveHourWeeklyRatioRecords: store.fiveHourWeeklyRatioRecords.filter {
+                    accountID == nil || $0.accountID == nil || $0.accountID == accountID
+                },
                 fiveHourWeeklyRatioTrackingEnabled: store.codex.trackFiveHourWeeklyRatio,
-                fiveHourWeeklyRatioPeriodStart: fiveHourWeeklyRatioLongPeriod?.start,
-                fiveHourWeeklyRatioPeriodEnd: fiveHourWeeklyRatioLongPeriod?.end,
-                seriesNames: Dictionary(uniqueKeysWithValues: store.codex.windows.map { (.codex($0.id), $0.title) }),
+                fiveHourWeeklyRatioPeriodStart: weekly?.start,
+                fiveHourWeeklyRatioPeriodEnd: weekly?.end,
+                codexWeeklyMeterID: weekly.map { .codex($0.id) },
+                codexWeeklyShortWindows: weekly.map {
+                    CodexWeeklyShortWindow.overlapping(weeklyStart: $0.start, weeklyEnd: $0.end,
+                        records: store.windowObservationStore.allRecords().filter { accountID == nil || $0.accountID == nil || $0.accountID == accountID },
+                        live: CodexFiveHourWeeklyRatioWindows.selectPair(from: store.codex.windows)?.short,
+                        liveAccountID: accountID)
+                } ?? [],
+                seriesNames: Dictionary(uniqueKeysWithValues: chartCodexWindows.map { (.codex($0.id), $0.title) }),
                 seriesFilter: seriesFilter,
                 xDomain: $paceChartXDomain
             )
@@ -522,38 +638,40 @@ struct MenuBarWindowPanel: View {
         for id in PaceHistoryMeterId.allCases {
             map[id] = store.paceHistoryStore.series(for: id)
         }
-        if store.codex.enabled {
-            for window in store.codex.windows {
-                let id = PaceHistoryMeterId.codex(window.id)
-                map[id] = store.paceHistoryStore.series(for: id)
-            }
+        for window in chartCodexWindows {
+            let id = PaceHistoryMeterId.codex(window.id)
+            map[id] = store.paceHistoryStore.series(for: id)
         }
         return map
     }
 
-    private var discrepancyClustersForChart: [CursorDiscrepancyCluster] {
-        guard store.discrepancyDetectionEnabled,
-              let start = store.cursorModels.periodStart ?? store.otherModels.periodStart,
-              let end = store.cursorModels.periodEnd ?? store.otherModels.periodEnd
-        else {
-            return []
-        }
+    private var chartCodexWindows: [CodexQuotaWindow] {
+        guard store.codex.enabled else { return [] }
+        return store.codex.displayWindows.filter { !CodexFiveHourWeeklyRatioWindows.isApproximateShortWindow($0) }
+    }
+
+    private var cursorChartPeriod: ClosedRange<Date>? {
+        guard let start = store.cursorModels.periodStart ?? store.otherModels.periodStart,
+              let end = store.cursorModels.periodEnd ?? store.otherModels.periodEnd,
+              start < end else { return nil }
+        return start...end
+    }
+
+    private func discrepancyClustersForChart(in period: ClosedRange<Date>?) -> [CursorDiscrepancyCluster] {
+        guard store.discrepancyDetectionEnabled, let period else { return [] }
         return CursorDiscrepancyClusterer.cluster(
             events: store.cursorDiscrepancyEvents,
-            periodStart: start,
-            periodEnd: end
+            periodStart: period.lowerBound,
+            periodEnd: period.upperBound
         )
     }
 
-    /// Live Codex ≈7d window for painting a selected 5h→7d ratio band on the chart.
-    private var fiveHourWeeklyRatioLongPeriod: (start: Date, end: Date)? {
-        guard let pair = CodexFiveHourWeeklyRatioWindows.selectPair(from: store.codex.windows),
-              let end = pair.long.resetsAt,
-              let duration = pair.long.duration,
-              duration > 0,
-              duration.isFinite
+    private var weeklyCodexChartPeriod: (id: String, start: Date, end: Date)? {
+        guard let weekly = CodexFiveHourWeeklyRatioWindows.weeklyWindow(from: chartCodexWindows),
+              let end = weekly.resetsAt, end > now,
+              let duration = weekly.duration
         else { return nil }
-        return (end.addingTimeInterval(-duration), end)
+        return (weekly.id, end.addingTimeInterval(-duration), end)
     }
 
     private var showsBlockedNotice: Bool {
@@ -572,7 +690,7 @@ struct MenuBarWindowPanel: View {
         store.authError != nil
             || !failedRefreshProviders.isEmpty
             || showsDiscrepancyNotice
-            || showsBlockedNotice
+            || (showsBlockedNotice && quotaView == .list)
     }
 
     @ViewBuilder
@@ -887,6 +1005,84 @@ struct PanelActionRow: View {
                 isHovered = true
             case .ended:
                 isHovered = false
+            }
+        }
+    }
+}
+
+private enum QuotaHeaderIconKind {
+    case system(String)
+    /// Two stacked rounded cards — matches the Cards prototype header glyph.
+    case cardsLayout
+}
+
+/// Compact 16 pt header icon control (List / Cards / Pace chart).
+private struct QuotaHeaderIconButton: View {
+    var icon: QuotaHeaderIconKind
+    var selected: Bool
+    var idleForeground: Color
+    var help: String
+    var accessibilityLabel: String
+    var accessibilityValue: String
+    var action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            iconContent
+                .frame(width: 12, height: 12)
+                .frame(width: 16, height: 16)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(
+            PanelActionButtonStyle(
+                isHovered: isHovered,
+                idleForeground: idleForeground,
+                idleBackground: selected
+                    ? Color.primary.opacity(0.08)
+                    : .clear
+            )
+        )
+        .help(help)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityValue(accessibilityValue)
+        .onContinuousHover { phase in
+            switch phase {
+            case .active:
+                isHovered = true
+            case .ended:
+                isHovered = false
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var iconContent: some View {
+        switch icon {
+        case .system(let name):
+            Image(systemName: name)
+                .font(.system(size: 10, weight: .regular))
+        case .cardsLayout:
+            QuotaCardsLayoutGlyph()
+        }
+    }
+}
+
+/// Prototype Card-view glyph: two stacked 11×4 rounded rects in a 16×16 viewBox.
+private struct QuotaCardsLayoutGlyph: View {
+    var body: some View {
+        Canvas { context, size in
+            let s = size.width / 16
+            let style = StrokeStyle(lineWidth: 1.2 * s, lineCap: .round, lineJoin: .round)
+            let t = CGAffineTransform(scaleX: s, y: s)
+            for rect in [
+                CGRect(x: 2.5, y: 2.5, width: 11, height: 4),
+                CGRect(x: 2.5, y: 9.5, width: 11, height: 4),
+            ] {
+                var path = Path(roundedRect: rect, cornerRadius: 1)
+                path = path.applying(t)
+                context.stroke(path, with: .foreground, style: style)
             }
         }
     }

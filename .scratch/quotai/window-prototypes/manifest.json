@@ -6,7 +6,7 @@
   "sources": {
     "QuotAI/MenuBarWindowPanel.swift": "9a5d253fd1d9f0c39a2414e3fb6a3b591ac879c36d3ef3bc892de9e5268e2f63",
     "QuotAI/CodexQuotaViews.swift": "d6b80c9cbdc047449ef8e3cce992448d1db1a7e7d50ebf0c99f61f4e08432069",
-    "QuotAI/SettingsView.swift": "6bc8aff75fa89550ea5711faaa1bc09f252f509fa45b29c9c937114687c2bab4",
+    "QuotAI/SettingsView.swift": "258fea48328496c610355b064b1a55285d40d81d597a52ccf3ec2cbd650d0649",
     "QuotAI/QuotAIAboutView.swift": "bf20723879267074da00af786d129dca0fce8e913aee94ed831f16d9d2383b6e",
     "QuotAI/PaceHistoryChart.swift": "39ef41e2a398dc9dfbb02cf7932d1c3104d1a0d4f8c85dc9d2bd02e47ed1029b",
     "QuotAI/QuotaStore.swift": "d083bd0100f2f5f6106d57b927d7a36fbbcb578d0d52ef7782fe3cf925dbd628",
@@ -40,6 +40,17 @@
     "path": "locked/codex-matrix-2026-11-15/index.html?matrix=1",
     "sha256": "86dae2d60b4fbdab98e05204893f86259ad471356764f6adb63044e12d10c3e5",
     "note": "Perplexity is a future-provider placeholder; product omits it until integration."
+  },
+  "settingsBaseline": {
+    "path": "baselines/settings/index.html",
+    "version": "0.25.0-rc.52",
+    "date": "2026-11-29",
+    "sources": {
+      "QuotAI/SettingsView.swift": "77afd453f5c91aa4c0b23e76c2e624ebf4519ece8119c0258c96da8cc8502515",
+      "QuotAI/CodexQuotaViews.swift": "5e9b092c445fdd313dd4b0afd604b24c53563c193e3b33363f273301fa0802e0"
+    },
+    "verification": "Seeded native inspection of all six tabs. Checked Codex visibility in Display, inline help, both menu styles, and both plan renewal date states.",
+    "corridorMarkersNote": "Updated for rc.55: None, Border lines and Dots; native interaction and visual comparison pending."
   },
   "settingsExperiment": {
     "path": "experiments/codex-high-usage-settings/index.html",
@@ -86,5 +97,36 @@
     "decision": "Approved for release 2026-11-16; seeded native blocked and exhausted states visually checked; live account and discrepancy combination pending.",
     "lockedPath": "locked/codex-block-message-2026-11-16/index.html",
     "lockedSHA256": "17855bfd16534b4ff30865b07bd92784732e3707304ccc3e6751534436bccd31"
+  },
+  "codexWeeklyWindowBands": {
+    "candidate": "0.25.0-rc.49",
+    "path": "../../../docs/screenshots/codex-weekly-window-bands.png",
+    "verification": "Native seeded SwiftUI render checked one weekly series, four 5-hour windows, the emphasized band, and the inline list. A separate seeded render displayed No discrepancies in Advanced.",
+    "limitations": "Dropdown baseline hashes remain tied to the previously verified sources. Live interaction, offline refresh, and dense bottom labels remain open."
+  },
+  "advancedHistory": {
+    "candidate": "0.25.0-rc.59",
+    "reference": "baselines/dropdown/index.html",
+    "source": "QuotAI/PaceHistoryChart.swift",
+    "sourceSHA256": "5b39597abcd44d8647444f1eb6a0112453bad05cf85c481a7b2cabe9e17c1777",
+    "previousBaselineSHA256": "186b22eab83d5635a92096010ff103ebb052225d669f4e5069bd1f43f21b202d",
+    "verification": "Browser interaction verified independent count bubbles, label expansion and collapse, preserved list state when a group is hidden, and chart region visibility when closing and reopening Advanced. Seeded native renders confirmed the count bubble colors, a visible history with its region disabled, and no history bands with Advanced closed. rc.59 seeded native renders confirm the selected row retains its usage and chart highlight and only displays ratio detail when available.",
+    "limitations": "The web reference uses seeded list rows and is scoped to the region controls. It does not model all native history details."
+  },
+  "menuBarQuotaPalette": {
+    "candidate": "0.25.0-rc.54",
+    "scope": "Light menu-bar quota swatches, grey failed readings, and collapsed Codex weekly estimates."
+  },
+  "release024Studies": {
+    "chartEndLabels": "experiments/chart-end-label-collision/index.html?stagger=1",
+    "offlineNotice": "experiments/offline-refresh-notice/index.html?offline=combined",
+    "codexRatio": "experiments/codex-5h-weekly-ratio/index.html",
+    "status": "Historical studies for 0.24.0. Existing baseline hashes identify the prior verified sources.",
+    "nativeChecksPending": [
+      "Empty Advanced and tab switching",
+      "Offline provider notice and stale badges",
+      "Current inline Codex windows list and weekly bands",
+      "Dense end labels near the plot floor"
+    ]
   }
 }

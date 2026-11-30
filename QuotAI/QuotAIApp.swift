@@ -6,18 +6,23 @@ import QuotAICore
 struct QuotAIApp: App {
     @StateObject private var store = QuotaStore()
     @AppStorage("iconColorMode") private var iconColorMode: IconColorMode = .monochrome
-    @AppStorage("iconLook") private var iconLook: IconLook = .bars
+    @AppStorage(IconLook.storageKey) private var iconLook: IconLook = .bars
     @AppStorage("showRemaining") private var showRemaining = false
     /// Used / quota % beside the icon (bars + rings). Key kept for migration.
     @AppStorage("showPercent") private var showUsedPercent = true
     /// Elapsed % beside ring dials (ignored for bars).
     @AppStorage("showElapsedPercent") private var showElapsedPercent = true
-    /// Nested and by-pace rings: one beside slot blinks elapsed % ↔ time to reset.
+    /// One beside slot blinks elapsed % ↔ time to reset when using rings.
     @AppStorage("alternateElapsedRemaining") private var alternateElapsedRemaining = false
     @AppStorage("showAvatars") private var showAvatars = true
     @AppStorage("segmentElapsedRing") private var segmentElapsedRing = false
+    @AppStorage(RingIcon.Reading.codexSplitKey) private var codexSplitMenuBarRing = false
+    @AppStorage(RingIcon.Reading.codexExpandIdleKey) private var codexExpandIdleWeeklyRing = false
+    @AppStorage(RingIcon.Reading.quotaRemainingKey) private var ringQuotaShowsRemaining = false
+    @AppStorage(RingIcon.Reading.timeRemainingKey) private var ringTimeShowsRemaining = false
     @AppStorage("ringCenterContent") private var ringCenterContent: RingCenterContent = .remaining
     @AppStorage("showOtherModels") private var showOtherModels = false
+    @AppStorage(IconLook.nestCursorRingsKey) private var nestCursorRings = false
     @AppStorage("blinkSignificantPace") private var blinkSignificantPace = false
     @AppStorage("blinkUnderPercent") private var blinkUnderPercent = 75
     @AppStorage("blinkOverPercent") private var blinkOverPercent = 130
@@ -35,7 +40,7 @@ struct QuotAIApp: App {
     @AppStorage("grokOverCurvePct") private var grokOverCurvePct = 20
     @AppStorage("grokUnderCurvePct") private var grokUnderCurvePct = 20
 
-    /// Fixed pale-arc math for ring dial only — not a user Settings band anymore.
+    /// Fixed on-pace band for the quota presentation.
     private var onPaceLo: Double { PaceCalculator.greenLo }
     private var onPaceHi: Double { PaceCalculator.greenHi }
 
@@ -63,6 +68,7 @@ struct QuotAIApp: App {
     }
 
     init() {
+        IconLook.migrateStoredPreference(in: .standard)
         // MeterMenuBadges remains for NSMenu painting; panel uses SwiftUI chrome instead.
         NotificationAlertService.install()
     }
@@ -89,8 +95,12 @@ struct QuotAIApp: App {
                 alternateElapsedRemaining: alternateElapsedRemaining,
                 showAvatars: showAvatars,
                 segmentElapsedRing: segmentElapsedRing,
+                codexSplitMenuBarRing: codexSplitMenuBarRing,
+                codexExpandIdleWeeklyRing: codexExpandIdleWeeklyRing,
+                ringReading: .init(quotaRemaining: ringQuotaShowsRemaining, timeRemaining: ringTimeShowsRemaining),
                 ringCenterContent: ringCenterContent,
                 showOtherModels: showOtherModels,
+                nestCursorRings: nestCursorRings,
                 blinkSignificantPace: blinkSignificantPace,
                 blinkUnderPercent: blinkUnderPercent,
                 blinkOverPercent: blinkOverPercent,
@@ -372,8 +382,12 @@ private struct MenuBarIconLabel: View {
     let alternateElapsedRemaining: Bool
     let showAvatars: Bool
     let segmentElapsedRing: Bool
+    let codexSplitMenuBarRing: Bool
+    let codexExpandIdleWeeklyRing: Bool
+    let ringReading: RingIcon.Reading
     let ringCenterContent: RingCenterContent
     let showOtherModels: Bool
+    let nestCursorRings: Bool
     let blinkSignificantPace: Bool
     let blinkUnderPercent: Int
     let blinkOverPercent: Int
@@ -437,12 +451,7 @@ private struct MenuBarIconLabel: View {
 
     /// Nested Cursor dial: Models ↔ Other used % beside (~2.5s each).
     private var needsPairedUsedBlink: Bool {
-        switch iconLook {
-        case .ringsPaired, .ringsPace:
-            return showOtherModels && showUsedPercent
-        case .bars, .ringsPerQuota:
-            return false
-        }
+        iconLook == .rings && nestCursorRings && showOtherModels && showUsedPercent
     }
 
     /// Stored alternate flag takes effect on every ring style.
@@ -455,7 +464,7 @@ private struct MenuBarIconLabel: View {
         alternateElapsedActive
     }
 
-    /// One shared Cursor mark (bars, nested, by-pace) pulses when Models and Other
+    /// One shared Cursor mark (bars or nested rings) pulses when Models and Other
     /// disagree under vs over. One-per-meter dials each carry their own mark.
     private var needsCursorAvatarPulse: Bool {
         guard iconColorMode == .byLevel, showOtherModels else { return false }
@@ -464,10 +473,8 @@ private struct MenuBarIconLabel: View {
         switch iconLook {
         case .bars:
             return showAvatars
-        case .ringsPaired, .ringsPace:
-            return ringCenterContent == .icon
-        case .ringsPerQuota:
-            return false
+        case .rings:
+            return nestCursorRings && ringCenterContent == .icon
         }
     }
 
@@ -478,7 +485,7 @@ private struct MenuBarIconLabel: View {
 
     private var needsSignificantBlink: Bool {
         guard blinkSignificantPace else { return false }
-        if store.codex.enabled && store.codex.showInMenuBar && store.codex.windows.contains(where: { meterNeedsBlink(codexMeter($0)) }) { return true }
+        if store.codex.enabled && store.codex.showInMenuBar && store.codex.displayWindows.contains(where: { meterNeedsBlink(codexMeter($0)) }) { return true }
         if meterNeedsBlink(store.cursorModels) { return true }
         if showOtherModels, meterNeedsBlink(store.otherModels) { return true }
         return meterNeedsBlink(store.grokBot)
@@ -506,16 +513,32 @@ private struct MenuBarIconLabel: View {
         switch iconLook {
         case .bars:
             base = barIcon()
-        case .ringsPerQuota, .ringsPaired, .ringsPace:
+        case .rings:
             base = ringIcon()
         }
         return codexIndicators(appendingTo: base)
     }
 
+    private var codexReadingUnavailable: Bool {
+        store.codex.error != nil || store.codex.requiresSignIn
+    }
+
     private func codexIndicators(appendingTo base: NSImage) -> NSImage {
-        guard store.codex.enabled, store.codex.showInMenuBar, !store.codex.windows.isEmpty else { return base }
-        let stale = store.codex.error != nil || store.codex.requiresSignIn
-        let images: [NSImage] = store.codex.windows.map { window in
+        guard store.codex.enabled, store.codex.showInMenuBar else { return base }
+        let windows = store.codex.displayWindows
+        guard !windows.isEmpty else { return base }
+        let dim = codexReadingUnavailable && iconColorMode == .monochrome
+        let pair = iconLook.usesCombinedCodexRing(whenEnabled: codexSplitMenuBarRing)
+            ? CodexFiveHourWeeklyRatioWindows.menuBarSplitPair(from: store.codex.windows)
+            : nil
+        let firstPairedID = pair.flatMap { pair in
+            windows.first { $0.id == pair.short.id || $0.id == pair.long.id }?.id
+        }
+        let images: [NSImage] = windows.compactMap { window in
+            if let pair, window.id == pair.short.id || window.id == pair.long.id {
+                guard window.id == firstPairedID else { return nil }
+                return codexCombinedRing(short: pair.short, weekly: pair.long)
+            }
             let meter = codexMeter(window)
             let elapsed = meter.periodElapsedPercent(now: clock)
             let remaining = window.resetsAt.map { $0 > clock ? RemainingTime.format(seconds: $0.timeIntervalSince(clock)) : "↻" }
@@ -527,18 +550,18 @@ private struct MenuBarIconLabel: View {
             }
             let dial = RingIcon.Dial(avatar: .codex, showAvatar: true, usedPcts: [window.usedPercent],
                 brandColors: [color], avatarColor: lightAvatarColor(from: [color]), elapsedPct: elapsed, segmentCount: segmentElapsedRing ? ElapsedRingSegmentation.count(duration: window.duration) : nil,
-                remaining: remaining, displayedUsedIndex: 0, smartSignificant: [meterIsSmartSignificant(meter)],
+                remaining: remaining, displayedUsedIndex: 0,
                 blinkOff: [quotaBlinkOff(meter)])
-            return RingIcon.image(look: iconLook, dials: [dial], showAvatarsBeside: showAvatars,
+            return RingIcon.image(dials: [dial], showAvatarsBeside: showAvatars,
                 showUsedPercent: showUsedPercent, showElapsedPercent: alternateElapsedActive ? false : showElapsedPercent,
                 showRemainingBeside: alternateElapsedActive ? false : showRemaining,
                 alternateShowsRemaining: alternateElapsedActive ? alternateShowsRemainingPhase : nil,
-                ringCenter: ringCenterContent, colorMode: iconColorMode, onPaceLo: onPaceLo, onPaceHi: onPaceHi,
-                foreground: .white, paceColor: tintColor)
+                ringCenter: ringCenterContent, colorMode: iconColorMode,
+                reading: ringReading, foreground: .white)
         }
         // Ring images already carry padding on both sides. Overlap that transparent
         // padding so every pair of dial slots has the same spacing as RingIcon.
-        let ringStyle = iconLook != .bars
+        let ringStyle = iconLook == .rings
         let betweenImages: CGFloat = ringStyle ? RingIcon.dialSpacing - 2 * RingIcon.imageEdgePadding : 3
         let firstGap: CGFloat = ringStyle && store.authError == nil ? betweenImages : 3
         let width = base.size.width + firstGap + images.reduce(CGFloat(0)) { $0 + $1.size.width }
@@ -549,13 +572,47 @@ private struct MenuBarIconLabel: View {
             for (index, icon) in images.enumerated() {
                 x += index == 0 ? firstGap : betweenImages
                 icon.draw(in: NSRect(x: x, y: 0, width: icon.size.width, height: icon.size.height),
-                    from: .zero, operation: .sourceOver, fraction: stale ? 0.45 : 1,
+                    from: .zero, operation: .sourceOver, fraction: dim ? 0.45 : 1,
                     respectFlipped: true, hints: nil)
                 x += icon.size.width
             }
             return true
         }
         return image
+    }
+
+    private func codexCombinedRing(short: CodexQuotaWindow, weekly: CodexQuotaWindow) -> NSImage {
+        func period(_ window: CodexQuotaWindow) -> RingIcon.SplitPeriod {
+            let meter = codexMeter(window)
+            return RingIcon.SplitPeriod(
+                usedPct: window.usedPercent,
+                elapsedPct: meter.periodElapsedPercent(now: clock),
+                remaining: window.resetsAt.map { $0 > clock ? RemainingTime.format(seconds: $0.timeIntervalSince(clock)) : "↻" },
+                quotaColor: paceBarColor(meter),
+                blinkOff: quotaBlinkOff(meter)
+            )
+        }
+        let weeklyPeriod = period(weekly)
+        let layout = CodexFiveHourWeeklyRatioWindows.menuBarSplitLayout(short: short,
+            hideUnstartedShort: store.codex.hideUnstartedFiveHourWindow, expandIdle: codexExpandIdleWeeklyRing)
+        let dial: RingIcon.Dial
+        switch layout {
+        case .split(let showShort):
+            dial = RingIcon.Dial(avatar: .codex, showAvatar: true, usedPcts: [], brandColors: [],
+                elapsedPct: nil, remaining: nil, displayedUsedIndex: 0,
+                codexSplit: .init(short: showShort ? period(short) : nil, weekly: weeklyPeriod))
+        case .fullWeekly:
+            dial = RingIcon.Dial(avatar: .codex, showAvatar: true, usedPcts: [weeklyPeriod.usedPct],
+                brandColors: [weeklyPeriod.quotaColor], avatarColor: .white,
+                elapsedPct: weeklyPeriod.elapsedPct, segmentCount: 7, remaining: weeklyPeriod.remaining,
+                displayedUsedIndex: 0, blinkOff: [weeklyPeriod.blinkOff])
+        }
+        return RingIcon.image(dials: [dial], showAvatarsBeside: showAvatars,
+            showUsedPercent: showUsedPercent, showElapsedPercent: alternateElapsedActive ? false : showElapsedPercent,
+            showRemainingBeside: alternateElapsedActive ? false : showRemaining,
+            alternateShowsRemaining: alternateElapsedActive ? alternateShowsRemainingPhase : nil,
+            ringCenter: ringCenterContent, colorMode: iconColorMode,
+            reading: ringReading, foreground: .white)
     }
 
     private func codexMeter(_ window: CodexQuotaWindow) -> QuotaMeter {
@@ -650,7 +707,7 @@ private struct MenuBarIconLabel: View {
         let grokRemaining = liveRemaining(grok)
 
         // One phase for center icon color and beside used %; elapsed↔remaining is 2× slower.
-        let showOtherPhase = showOtherModels && pairedShowsOther
+        let showOtherPhase = nestCursorRings && showOtherModels && pairedShowsOther
 
         let dials: [RingIcon.Dial]
         let cursorAvatarColor: NSColor? = {
@@ -664,8 +721,7 @@ private struct MenuBarIconLabel: View {
         }()
         let grokAvatarColor = lightAvatarColor(from: [paceBarColor(grok)])
 
-        switch iconLook {
-        case .ringsPerQuota:
+        if !nestCursorRings {
             var list: [RingIcon.Dial] = [
                 RingIcon.Dial(
                     avatar: .cursor,
@@ -677,7 +733,6 @@ private struct MenuBarIconLabel: View {
                     segmentCount: cursorSegments,
                     remaining: cursorRemaining,
                     displayedUsedIndex: 0,
-                    smartSignificant: [meterIsSmartSignificant(cursor)],
                     blinkOff: [quotaBlinkOff(cursor)]
                 ),
             ]
@@ -692,7 +747,6 @@ private struct MenuBarIconLabel: View {
                     segmentCount: cursorSegments,
                     remaining: cursorRemaining,
                     displayedUsedIndex: 0,
-                    smartSignificant: [meterIsSmartSignificant(other)],
                     blinkOff: [quotaBlinkOff(other)]
                 ))
             }
@@ -706,11 +760,10 @@ private struct MenuBarIconLabel: View {
                 segmentCount: grokSegments,
                 remaining: grokRemaining,
                 displayedUsedIndex: 0,
-                smartSignificant: [meterIsSmartSignificant(grok)],
                 blinkOff: [quotaBlinkOff(grok)]
             ))
             dials = list
-        case .ringsPaired, .ringsPace:
+        } else {
             let useds: [Double?]
             let fills: [NSColor?]
             if showOtherModels {
@@ -723,9 +776,6 @@ private struct MenuBarIconLabel: View {
                 useds = [cursor.isUnavailable ? nil : cursor.percentUsed]
                 fills = [paceBarColor(cursor)]
             }
-            let cursorSmart: [Bool] = showOtherModels
-                ? [meterIsSmartSignificant(cursor), meterIsSmartSignificant(other)]
-                : [meterIsSmartSignificant(cursor)]
             let cursorBlink: [Bool] = showOtherModels
                 ? [quotaBlinkOff(cursor), quotaBlinkOff(other)]
                 : [quotaBlinkOff(cursor)]
@@ -740,7 +790,6 @@ private struct MenuBarIconLabel: View {
                     segmentCount: cursorSegments,
                     remaining: cursorRemaining,
                     displayedUsedIndex: showOtherPhase ? 1 : 0,
-                    smartSignificant: cursorSmart,
                     blinkOff: cursorBlink
                 ),
                 RingIcon.Dial(
@@ -753,16 +802,12 @@ private struct MenuBarIconLabel: View {
                     segmentCount: grokSegments,
                     remaining: grokRemaining,
                     displayedUsedIndex: 0,
-                    smartSignificant: [meterIsSmartSignificant(grok)],
                     blinkOff: [quotaBlinkOff(grok)]
                 ),
             ]
-        case .bars:
-            dials = []
         }
 
         return RingIcon.image(
-            look: iconLook,
             dials: dials,
             showAvatarsBeside: showAvatars,
             showUsedPercent: showUsedPercent,
@@ -771,10 +816,8 @@ private struct MenuBarIconLabel: View {
             alternateShowsRemaining: alternateElapsedActive ? alternateShowsRemainingPhase : nil,
             ringCenter: ringCenterContent,
             colorMode: iconColorMode,
-            onPaceLo: onPaceLo,
-            onPaceHi: onPaceHi,
-            foreground: .white,
-            paceColor: tintColor
+            reading: ringReading,
+            foreground: .white
         )
     }
 
@@ -787,47 +830,49 @@ private struct MenuBarIconLabel: View {
             base.isTemplate = true
             return base
         case .byLevel:
-            let config = NSImage.SymbolConfiguration(paletteColors: [tintColor(presentation.tint)])
+            let config = NSImage.SymbolConfiguration(paletteColors: [Self.unavailableQuotaColor])
             let tinted = base.withSymbolConfiguration(config) ?? base
             tinted.isTemplate = false
             return tinted
         }
     }
 
-    /// Menu-bar fills: neon on-pace (battery-like), saturated under/over.
+    private static let unavailableQuotaColor = NSColor(srgbRed: 0x9c / 255, green: 0x9c / 255, blue: 0xa3 / 255, alpha: 1)
+
+    /// Light Cards shades, sampled in sRGB from the supplied swatches.
     private func tintColor(_ tint: SymbolTint) -> NSColor {
         switch tint {
         case .neutral: return .labelColor
-        case .under: return NSColor(calibratedRed: 0.28, green: 0.72, blue: 1.0, alpha: 1)
-        case .ok: return NSColor(calibratedRed: 0.22, green: 0.95, blue: 0.35, alpha: 1)
-        case .warning: return NSColor(calibratedRed: 1.0, green: 0.55, blue: 0.05, alpha: 1)
-        case .critical: return NSColor(calibratedRed: 1.0, green: 0.25, blue: 0.30, alpha: 1)
+        case .under: return NSColor(srgbRed: 0x69 / 255, green: 0xb2 / 255, blue: 0xfd / 255, alpha: 1)
+        case .ok: return NSColor(srgbRed: 0x79 / 255, green: 0xd0 / 255, blue: 0x8e / 255, alpha: 1)
+        case .warning: return NSColor(srgbRed: 0xfc / 255, green: 0xbf / 255, blue: 0x5e / 255, alpha: 1)
+        case .critical: return NSColor(srgbRed: 0xfc / 255, green: 0x87 / 255, blue: 0x80 / 255, alpha: 1)
         }
     }
 
+    private func quotaReadingUnavailable(_ meter: QuotaMeter) -> Bool {
+        guard !meter.isUnavailable, meter.percentUsed?.isFinite == true else { return true }
+        if meter.name == "Codex" { return codexReadingUnavailable }
+        return store.failedQuotaFamilies.contains(PaceAlertFamily.resolve(meterName: meter.name))
+    }
+
     private func paceTint(_ meter: QuotaMeter) -> SymbolTint? {
-        guard iconColorMode == .byLevel, !meter.isUnavailable else { return nil }
+        guard iconColorMode == .byLevel, !quotaReadingUnavailable(meter) else { return nil }
         let tint = paceChrome(meter).tint
         return tint == .neutral ? nil : tint
     }
 
-    /// Bars / rings: corridor under blue / over orange / exhausted red (nil when monochrome or quiet).
+    /// Pace color for the quota fill in Bars and Rings.
     private func paceBarColor(_ meter: QuotaMeter) -> NSColor? {
-        guard let tint = paceTint(meter) else { return nil }
-        return tintColor(tint)
+        guard iconColorMode == .byLevel else { return nil }
+        if quotaReadingUnavailable(meter) { return Self.unavailableQuotaColor }
+        return paceTint(meter).map(tintColor)
     }
 
-    /// Corridor under/over/exhausted → solid brand fill (color already resolved in `paceBarColor`).
-    private func meterIsSmartSignificant(_ meter: QuotaMeter) -> Bool {
-        guard useSmartPaceAlerts, !meter.isUnavailable else { return false }
-        return PaceAlertBands.isSignificant(kind: meterAlertKind(meter) ?? .quiet)
-    }
-
-    /// Corridor-only chrome: quiet / alerts-off → neutral; blink only when significant.
+    /// Resolve corridor tint and the optional significant-pace blink.
     private func paceChrome(_ meter: QuotaMeter) -> PaceChrome {
-        let kind = meterAlertKind(meter) ?? .quiet
-        return PaceChromeResolver.resolve(
-            corridorKind: kind,
+        PaceChromeResolver.resolve(
+            corridorKind: meterAlertKind(meter),
             corridorAlertsEnabled: useSmartPaceAlerts,
             blinkEnabled: blinkSignificantPace
         )
@@ -854,7 +899,7 @@ private struct MenuBarIconLabel: View {
     }
 
     private func meterNeedsBlink(_ meter: QuotaMeter) -> Bool {
-        guard !meter.isUnavailable else { return false }
+        guard !quotaReadingUnavailable(meter) else { return false }
         return paceChrome(meter).blink
     }
 

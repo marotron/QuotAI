@@ -1,17 +1,40 @@
 import AppKit
 import QuotAICore
 
-/// Single-row menu-bar ring dials (proto A / B / G at 22pt).
+/// Single-row menu-bar ring dials (22 pt).
 enum RingIcon {
     static let imageEdgePadding: CGFloat = 2
     static let dialSpacing: CGFloat = 3
+    struct Reading {
+        static let quotaRemainingKey = "ringQuotaShowsRemaining"
+        static let timeRemainingKey = "ringTimeShowsRemaining"
+        static let codexSplitKey = "codexSplitMenuBarRing"
+        static let codexExpandIdleKey = "codexSplitExpandIdleWeeklyRing"
+
+        var quotaRemaining = false
+        var timeRemaining = false
+    }
+
+    struct SplitPeriod {
+        var usedPct: Double?
+        var elapsedPct: Double?
+        var remaining: String?
+        var quotaColor: NSColor?
+        var blinkOff: Bool
+    }
+
+    struct CodexSplit {
+        var short: SplitPeriod?
+        var weekly: SplitPeriod
+    }
+
     struct Dial {
         var avatar: BarIcon.Avatar
         /// Beside the ring when Show icons is on, and inside when Center is Icon.
         var showAvatar: Bool
         /// One fill, or Models + Other concentric (outer → inner).
         var usedPcts: [Double?]
-        /// Fill colors parallel to `usedPcts` (A/B by-pace → pace tint); ignored for pace-look arcs / mono.
+        /// Pace colors parallel to `usedPcts`; ignored in monochrome.
         var brandColors: [NSColor?]
         /// Center / beside avatar tint; nil → first fill color, else ink.
         var avatarColor: NSColor? = nil
@@ -20,12 +43,11 @@ enum RingIcon {
         /// Nil keeps the elapsed ring continuous.
         var segmentCount: Int? = nil
         var remaining: String?
-        /// Which `usedPcts` index drives the beside used % (B Models ↔ Other blink).
+        /// Which `usedPcts` index drives the beside used % (Models ↔ Other blink).
         var displayedUsedIndex: Int
-        /// Parallel to `usedPcts`. Smart under/over/exhausted → solid fill from `brandColors`.
-        var smartSignificant: [Bool] = []
         /// Parallel to `usedPcts`. Off beat of the bar-style significant-pace blink.
         var blinkOff: [Bool] = []
+        var codexSplit: CodexSplit? = nil
     }
 
     private struct Metrics {
@@ -41,11 +63,8 @@ enum RingIcon {
         let outerR: CGFloat = 9.8
         let timelineStroke: CGFloat = 1.6
         let quotaStroke: CGFloat = 1.6
-        /// Rings · by pace — thicker so neon segments read at 22pt.
-        let paceQuotaStroke: CGFloat = 2.4
         let ringGapStroke: CGFloat = 0.8
         var singleStroke: CGFloat { quotaStroke * 2 }
-        var paceSingleStroke: CGFloat { paceQuotaStroke * 2 }
         /// Changes the glyph size in a dual-value stack beside the ring.
         let dualFontSize: CGFloat = 10
         /// Distance from the row midpoint to each dual-stack baseline; lower values close the line gap.
@@ -62,7 +81,6 @@ enum RingIcon {
     }
 
     static func image(
-        look: IconLook,
         dials: [Dial],
         showAvatarsBeside: Bool,
         showUsedPercent: Bool,
@@ -72,83 +90,74 @@ enum RingIcon {
         alternateShowsRemaining: Bool? = nil,
         ringCenter: RingCenterContent,
         colorMode: IconColorMode,
-        onPaceLo: Double,
-        onPaceHi: Double,
-        foreground ink: NSColor,
-        paceColor: @escaping (SymbolTint) -> NSColor
+        reading: Reading = Reading(),
+        foreground ink: NSColor
     ) -> NSImage {
-        precondition(look != .bars, "RingIcon is for ring looks only")
         let m = Metrics()
-        let style: RingDialSegments.Style = look == .ringsPace ? .paceUnderPale : .timelineBrand
-        /// One text column: stack when exactly two beside values; three → % stack + remaining column.
-        let besideColumns: [(cols: [[(text: String, faded: Bool)]], widthExtras: [String])] = dials.map { dial in
+        typealias BesideColumn = (lines: [(text: String, faded: Bool)], alternatives: [String])
+
+        func besideReadings(used: Double?, elapsed: Double?, remaining: String?, window: String? = nil) -> [BesideColumn] {
             var lines: [(text: String, faded: Bool)] = []
             var widthExtras: [String] = []
+            func percent(_ value: Double?, remaining: Bool) -> String {
+                RingDialSegments.readout(value, showsRemaining: remaining).map(QuotaPercent.format) ?? "—"
+            }
             if showUsedPercent {
-                let usedIdx = min(max(dial.displayedUsedIndex, 0), max(dial.usedPcts.count - 1, 0))
-                let used = dial.usedPcts.indices.contains(usedIdx)
-                    ? dial.usedPcts[usedIdx].map { "\(QuotaPercent.display($0))%" } ?? "—"
-                    : "—"
-                lines.append((used, false))
+                lines.append((percent(used, remaining: reading.quotaRemaining), false))
             }
             if let showRem = alternateShowsRemaining {
-                let elapsedText = dial.elapsedPct.map { "\(QuotaPercent.display($0))%" } ?? "—"
-                let rem = dial.remaining ?? ""
-                let remText = rem.isEmpty ? "—" : rem
+                let elapsedText = percent(elapsed, remaining: reading.timeRemaining)
+                let remText = remaining.flatMap { $0.isEmpty ? nil : $0 } ?? "—"
                 lines.append((showRem ? remText : elapsedText, showRem))
-                // Keep column width stable across phases.
-                widthExtras.append(contentsOf: [elapsedText, remText])
+                widthExtras = [elapsedText, remText]
             } else {
                 if showElapsedPercent {
-                    lines.append((dial.elapsedPct.map { "\(QuotaPercent.display($0))%" } ?? "—", true))
+                    lines.append((percent(elapsed, remaining: reading.timeRemaining), true))
                 }
                 if showRemainingBeside {
-                    let rem = dial.remaining ?? ""
-                    lines.append((rem.isEmpty ? "—" : rem, false))
+                    lines.append((remaining.flatMap { $0.isEmpty ? nil : $0 } ?? "—", true))
                 }
             }
-            let cols: [[(text: String, faded: Bool)]]
+            if let window, !lines.isEmpty {
+                lines[0].text = "\(window) \(lines[0].text)"
+                if lines.count == 1 { widthExtras = widthExtras.map { "\(window) \($0)" } }
+            }
             switch lines.count {
-            case 0:
-                cols = []
-            case 1, 2:
-                cols = [lines]
-            default:
-                // used + elapsed stacked; remaining in its own column
-                cols = [Array(lines.prefix(2)), Array(lines.suffix(1))]
+            case 0: return []
+            case 1, 2: return [(lines, widthExtras)]
+            default: return [(Array(lines.prefix(2)), []), (Array(lines.suffix(1)), [])]
             }
-            return (cols, widthExtras)
         }
-        let columnWidths: [CGFloat] = {
-            guard let sample = besideColumns.first, !sample.cols.isEmpty else { return [] }
-            return sample.cols.indices.map { col in
-                var texts = besideColumns.compactMap { entry -> [String]? in
-                    guard entry.cols.indices.contains(col) else { return nil }
-                    return entry.cols[col].map(\.text)
-                }.flatMap { $0 }
-                if col == sample.cols.count - 1 {
-                    texts.append(contentsOf: besideColumns.flatMap(\.widthExtras))
-                }
-                let lineCount = sample.cols[col].count
-                let loneSingle = sample.cols.count == 1 && lineCount == 1
-                let font: NSFont
-                if loneSingle {
-                    font = m.singleFont
-                } else if lineCount > 1 {
-                    font = m.dualFont
-                } else {
-                    font = m.besideRemainingFont
-                }
-                return textWidth(texts, font: font, besideKern: m.besideKern)
+
+        let besideColumns = dials.map { dial -> [BesideColumn] in
+            if let split = dial.codexSplit {
+                let shortColumns = split.short.map {
+                    besideReadings(used: $0.usedPct, elapsed: $0.elapsedPct, remaining: $0.remaining, window: "5h")
+                } ?? []
+                let weekly = split.weekly
+                return shortColumns + besideReadings(used: weekly.usedPct, elapsed: weekly.elapsedPct,
+                                                      remaining: weekly.remaining, window: "7d")
             }
-        }()
+            let usedIdx = min(max(dial.displayedUsedIndex, 0), max(dial.usedPcts.count - 1, 0))
+            let used = dial.usedPcts.indices.contains(usedIdx) ? dial.usedPcts[usedIdx] : nil
+            return besideReadings(used: used, elapsed: dial.elapsedPct, remaining: dial.remaining)
+        }
+        let columnCount = besideColumns.map(\.count).max() ?? 0
+        let columnWidths = (0..<columnCount).map { col in
+            besideColumns.compactMap { columns -> CGFloat? in
+                guard columns.indices.contains(col) else { return nil }
+                let column = columns[col]
+                let font = column.lines.count > 1 ? m.dualFont : (columns.count == 1 ? m.singleFont : m.besideRemainingFont)
+                return textWidth(column.lines.map(\.text) + column.alternatives, font: font, besideKern: m.besideKern)
+            }.max() ?? 0
+        }
 
         var width: CGFloat = imageEdgePadding
         for (i, dial) in dials.enumerated() {
             if i > 0 { width += m.ringGap }
             if showAvatarsBeside, dial.showAvatar { width += m.avatar + m.avatarGap }
             width += m.ringD
-            for colWidth in columnWidths {
+            for colWidth in columnWidths.prefix(besideColumns[i].count) {
                 width += m.metricGap + colWidth
             }
         }
@@ -177,20 +186,17 @@ enum RingIcon {
                 drawDial(
                     dial,
                     at: CGPoint(x: cx, y: m.midY),
-                    style: style,
-                    look: look,
                     colorMode: colorMode,
                     ringCenter: ringCenter,
                     avatarColor: avatarColor,
-                    onPaceLo: onPaceLo,
-                    onPaceHi: onPaceHi,
+                    reading: reading,
                     ink: ink,
-                    paceColor: paceColor,
                     metrics: m
                 )
                 x += m.ringD
-                let columns = besideColumns[i].cols
-                for (col, lines) in columns.enumerated() {
+                let columns = besideColumns[i]
+                for (col, column) in columns.enumerated() {
+                    let lines = column.lines
                     let labelX = x + m.metricGap
                     let colWidth = columnWidths[col]
                     if lines.count == 2 {
@@ -229,92 +235,47 @@ enum RingIcon {
     private static func drawDial(
         _ dial: Dial,
         at center: CGPoint,
-        style: RingDialSegments.Style,
-        look: IconLook,
         colorMode: IconColorMode,
         ringCenter: RingCenterContent,
         avatarColor: NSColor,
-        onPaceLo: Double,
-        onPaceHi: Double,
+        reading: Reading,
         ink: NSColor,
-        paceColor: (SymbolTint) -> NSColor,
         metrics m: Metrics
     ) {
-        let useds = dial.usedPcts.map { $0.map { min(max($0, 0), 100) } ?? 0 }
-        let isPace = look == .ringsPace
-        let stroke: CGFloat = {
-            if isPace {
-                return useds.count > 1 ? m.paceQuotaStroke : m.paceSingleStroke
-            }
-            return useds.count > 1 ? m.quotaStroke : m.singleStroke
-        }()
-        let hasTimeline = !isPace && dial.elapsedPct != nil
+        if let split = dial.codexSplit {
+            drawCodexSplit(split, at: center, reading: reading, colorMode: colorMode,
+                           ringCenter: ringCenter, ink: ink, metrics: m)
+            return
+        }
+        let stroke = dial.usedPcts.count > 1 ? m.quotaStroke : m.singleStroke
+        let hasTimeline = dial.elapsedPct != nil
 
-        if hasTimeline, let elapsed = dial.elapsedPct {
-            drawTimelineTrack(at: center, elapsedPct: elapsed, segmentCount: dial.segmentCount, ink: ink, metrics: m)
+        if let elapsed = dial.elapsedPct {
+            drawTimelineTrack(at: center, elapsedPct: elapsed, segmentCount: dial.segmentCount,
+                              showsRemaining: reading.timeRemaining, ink: ink, metrics: m)
         }
 
-        for (index, used) in useds.enumerated() {
-            let r = hasTimeline
+        for (index, used) in dial.usedPcts.enumerated() {
+            let radius = hasTimeline
                 ? usedRadiusTimeline(index: index, stroke: stroke, metrics: m)
-                : usedRadiusPace(index: index, stroke: stroke, metrics: m)
-            drawPaleTrack(
-                at: center,
-                radius: r,
-                stroke: stroke,
-                ink: ink,
-                stronger: isPace
-            )
-
+                : usedRadiusWithoutTimeline(index: index, stroke: stroke, metrics: m)
             let brand = index < dial.brandColors.count ? dial.brandColors[index] : nil
-            let arcs = RingDialSegments.arcs(
-                usedPct: used,
-                elapsedPct: dial.elapsedPct ?? 0,
-                style: dial.elapsedPct == nil && style == .paceUnderPale ? .timelineBrand : style,
-                onPaceLo: onPaceLo,
-                onPaceHi: onPaceHi
-            )
-            // Smart under/over/exhausted → solid brand tint (blink still dims).
-            let forceSmart = colorMode != .monochrome
-                && index < dial.smartSignificant.count
-                && dial.smartSignificant[index]
+            let tint = colorMode == .byLevel ? brand : nil
+            let fill = RingDialSegments.progressRange(used, showsRemaining: reading.quotaRemaining)
+            let emptyTint = fill?.isEmpty != false ? tint?.withAlphaComponent(0.45) : nil
+            strokeFullCircle(at: center, radius: radius, color: emptyTint ?? ink.withAlphaComponent(0.18), width: stroke)
+            guard let fill, !fill.isEmpty else { continue }
+
+            let color = tint ?? ink
             let blinkOff = index < dial.blinkOff.count && dial.blinkOff[index]
-            for arc in arcs {
-                var color: NSColor
-                if forceSmart, let brand {
-                    color = brand
-                } else {
-                    color = strokeColor(
-                        tint: arc.tint,
-                        brand: brand,
-                        look: look,
-                        colorMode: colorMode,
-                        ink: ink,
-                        paceColor: paceColor
-                    )
-                }
-                if blinkOff {
-                    color = color.withAlphaComponent(0.35)
-                }
-                strokePctArc(
-                    at: center,
-                    radius: r,
-                    fromPct: arc.fromPct,
-                    toPct: arc.toPct,
-                    color: color,
-                    width: stroke
-                )
-            }
-            if isPace {
-                drawPaceGaps(
-                    arcs: arcs,
-                    elapsedPct: dial.elapsedPct,
-                    at: center,
-                    radius: r,
-                    stroke: stroke,
-                    gap: m.ringGapStroke
-                )
-            }
+            strokePctArc(
+                at: center,
+                radius: radius,
+                fromPct: fill.lowerBound,
+                toPct: fill.upperBound,
+                color: blinkOff ? color.withAlphaComponent(0.35) : color,
+                width: stroke
+            )
         }
 
         switch ringCenter {
@@ -326,10 +287,10 @@ enum RingIcon {
             }
         case .icon:
             guard dial.showAvatar else { break }
-            let last = max(useds.count - 1, 0)
+            let last = max(dial.usedPcts.count - 1, 0)
             let innerR = hasTimeline
                 ? usedRadiusTimeline(index: last, stroke: stroke, metrics: m)
-                : usedRadiusPace(index: last, stroke: stroke, metrics: m)
+                : usedRadiusWithoutTimeline(index: last, stroke: stroke, metrics: m)
             // Radial inset chosen for each mark; preserve the shared 50% opacity.
             let inset: CGFloat
             switch dial.avatar {
@@ -347,34 +308,71 @@ enum RingIcon {
         }
     }
 
-    private static func strokeColor(
-        tint: RingDialSegments.Tint,
-        brand: NSColor?,
-        look: IconLook,
-        colorMode: IconColorMode,
-        ink: NSColor,
-        paceColor: (SymbolTint) -> NSColor
-    ) -> NSColor {
-        if colorMode == .monochrome {
-            switch tint {
-            case .okPale: return ink.withAlphaComponent(0.28)
-            case .brand, .under, .ok, .over: return ink
+    private static func drawCodexSplit(
+        _ split: CodexSplit, at center: CGPoint, reading: Reading, colorMode: IconColorMode,
+        ringCenter: RingCenterContent, ink: NSColor, metrics m: Metrics
+    ) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        let usedR = usedRadiusTimeline(index: 0, stroke: m.singleStroke, metrics: m)
+
+        func paint(_ period: SplitPeriod, on lobe: ClosedRange<CGFloat>, count: Int) {
+            func fill(_ span: Range<Double>, radius: CGFloat, stroke: CGFloat, ink: NSColor) {
+                guard !span.isEmpty else { return }
+                let outer = radius + stroke / 2
+                let inner = radius - stroke / 2
+                func angle(_ percent: Double, radius: CGFloat) -> CGFloat {
+                    // Parallel end faces offset by half the 1 pt seam gap.
+                    let inset = asin(0.5 / radius)
+                    let start = (lobe.lowerBound - 90) * .pi / 180 + inset
+                    let sweep = (lobe.upperBound - lobe.lowerBound) * .pi / 180 - 2 * inset
+                    return start + sweep * percent / 100
+                }
+                let outerStart = angle(span.lowerBound, radius: outer)
+                let outerEnd = angle(span.upperBound, radius: outer)
+                let innerEnd = angle(span.upperBound, radius: inner)
+                let path = CGMutablePath()
+                path.addArc(center: center, radius: outer, startAngle: outerStart, endAngle: outerEnd, clockwise: false)
+                path.addLine(to: CGPoint(x: center.x + inner * cos(innerEnd), y: center.y + inner * sin(innerEnd)))
+                path.addArc(center: center, radius: inner, startAngle: innerEnd,
+                            endAngle: angle(span.lowerBound, radius: inner), clockwise: true)
+                path.closeSubpath()
+                context.setFillColor(ink.cgColor)
+                context.addPath(path)
+                context.fillPath()
+            }
+
+            let elapsed = RingDialSegments.progressRange(period.elapsedPct, showsRemaining: reading.timeRemaining)
+            let sweep = (lobe.upperBound - lobe.lowerBound) * .pi / 180 - 2 * asin(0.5 / m.outerR)
+            let gap = 0.65 / (m.outerR * sweep) * 100
+            let segment = (100 - Double(count - 1) * gap) / Double(count)
+            for index in 0..<count {
+                let start = Double(index) * (segment + gap)
+                let end = index == count - 1 ? 100 : start + segment
+                let span = start..<end
+                fill(span, radius: m.outerR, stroke: m.timelineStroke, ink: ink.withAlphaComponent(0.22))
+                if let elapsed {
+                    fill(elapsed.clamped(to: span), radius: m.outerR, stroke: m.timelineStroke,
+                         ink: ink.withAlphaComponent(0.92))
+                }
+            }
+            let quota = RingDialSegments.progressRange(period.usedPct, showsRemaining: reading.quotaRemaining)
+            let tint = colorMode == .byLevel ? period.quotaColor : nil
+            let emptyTint = quota?.isEmpty != false ? tint?.withAlphaComponent(0.45) : nil
+            fill(0..<100, radius: usedR, stroke: m.singleStroke, ink: emptyTint ?? ink.withAlphaComponent(0.18))
+            if let quota {
+                let quotaInk = tint ?? ink
+                fill(quota, radius: usedR, stroke: m.singleStroke,
+                     ink: period.blinkOff ? quotaInk.withAlphaComponent(0.35) : quotaInk)
             }
         }
-        // By-pace A/B: caller supplies pace tints via `brand` (same palette as bars).
-        // Rings · pace (G): arc tint drives the palette (incl. pale under-slack).
-        if look != .ringsPace {
-            return brand ?? ink
-        }
-        switch tint {
-        case .brand: return brand ?? ink
-        case .under: return paceColor(.under)
-        // 0 → used when on pace, and 0 → elapsed when mildly over.
-        case .ok: return Self.paceQuotaGreen
-        // Elapsed → used. Smart significant repaints both segments before this runs.
-        case .over: return paceColor(.warning)
-        // Under only: used → elapsed.
-        case .okPale: return Self.paceUnderSlack
+
+        if let short = split.short { paint(short, on: -75...75, count: 5) }
+        paint(split.weekly, on: 75...285, count: 7)
+        // Two reset times cannot share the center. The beside-meter labels retain both.
+        if ringCenter != .none {
+            let size = 2 * (usedR - m.singleStroke / 2 - 0.8)
+            BarIcon.drawAvatar(.codex, in: CGRect(x: center.x - size / 2, y: center.y - size / 2,
+                                                  width: size, height: size), ink: ink, opacity: 0.5)
         }
     }
 
@@ -384,119 +382,33 @@ enum RingIcon {
         return r
     }
 
-    private static func usedRadiusPace(index: Int, stroke: CGFloat, metrics m: Metrics) -> CGFloat {
+    private static func usedRadiusWithoutTimeline(index: Int, stroke: CGFloat, metrics m: Metrics) -> CGFloat {
         var r = m.outerR - stroke / 2
         for _ in 0..<index { r -= stroke + m.ringGapStroke }
         return r
     }
 
-    private static func drawTimelineTrack(at c: CGPoint, elapsedPct: Double, segmentCount: Int?, ink: NSColor, metrics m: Metrics) {
+    private static func drawTimelineTrack(
+        at c: CGPoint, elapsedPct: Double, segmentCount: Int?, showsRemaining: Bool, ink: NSColor, metrics m: Metrics
+    ) {
+        let progress = RingDialSegments.progressRange(elapsedPct, showsRemaining: showsRemaining)
+        let track = ink.withAlphaComponent(0.22)
+        let highlight = ink.withAlphaComponent(0.92)
         if let segmentCount {
-            let t = min(100, max(0, elapsedPct))
             for span in ElapsedRingSegmentation.spans(count: segmentCount, radius: Double(m.outerR)) {
-                strokePctArc(at: c, radius: m.outerR, fromPct: span.start, toPct: span.end, color: ink.withAlphaComponent(0.22), width: m.timelineStroke)
-                strokePctArc(at: c, radius: m.outerR, fromPct: span.start, toPct: min(t, span.end), color: ink.withAlphaComponent(0.92), width: m.timelineStroke)
+                strokePctArc(at: c, radius: m.outerR, fromPct: span.start, toPct: span.end, color: track, width: m.timelineStroke)
+                if let progress {
+                    strokePctArc(at: c, radius: m.outerR, fromPct: max(progress.lowerBound, span.start),
+                                 toPct: min(progress.upperBound, span.end), color: highlight, width: m.timelineStroke)
+                }
             }
             return
         }
-        let track = ink.withAlphaComponent(0.22)
         strokeFullCircle(at: c, radius: m.outerR, color: track, width: m.timelineStroke)
-        let t = min(100, max(0, elapsedPct))
-        if t > 0 {
-            strokePctArc(at: c, radius: m.outerR, fromPct: 0, toPct: t, color: ink.withAlphaComponent(0.92), width: m.timelineStroke)
+        if let progress {
+            strokePctArc(at: c, radius: m.outerR, fromPct: progress.lowerBound, toPct: progress.upperBound,
+                         color: highlight, width: m.timelineStroke)
         }
-    }
-
-    private static func drawPaleTrack(
-        at c: CGPoint,
-        radius: CGFloat,
-        stroke: CGFloat,
-        ink: NSColor,
-        stronger: Bool = false
-    ) {
-        let alpha: CGFloat = stronger ? 0.28 : 0.18
-        strokeFullCircle(at: c, radius: radius, color: ink.withAlphaComponent(alpha), width: stroke)
-    }
-
-    /// #72DE68 — quota fill from 0 through used when on pace, and 0 through elapsed when mildly over.
-    private static let paceQuotaGreen = NSColor(srgbRed: 0x72 / 255, green: 0xDE / 255, blue: 0x68 / 255, alpha: 1)
-    /// #6FA590 — under pace only, from used through elapsed.
-    private static let paceUnderSlack = NSColor(srgbRed: 0x6F / 255, green: 0xA5 / 255, blue: 0x90 / 255, alpha: 1)
-
-    /// Clear breaks the width of the gap between concentric rings. Elapsed is a white separator of that same width.
-    private static func drawPaceGaps(
-        arcs: [RingDialSegments.Arc],
-        elapsedPct: Double?,
-        at c: CGPoint,
-        radius: CGFloat,
-        stroke: CGFloat,
-        gap: CGFloat
-    ) {
-        var jointPcts: [Double] = []
-        for (i, arc) in arcs.enumerated() {
-            if i > 0 { jointPcts.append(arc.fromPct) }
-            if i == arcs.count - 1, arc.toPct > 0.05 { jointPcts.append(arc.toPct) }
-        }
-        let elapsed = elapsedPct.map { min(100, max(0, $0)) }
-        func isElapsed(_ pct: Double) -> Bool {
-            guard let elapsed, elapsed > 0.05 else { return false }
-            return abs(pct - elapsed) < 0.4
-        }
-        for pct in jointPcts where !isElapsed(pct) {
-            eraseRadialGap(at: c, radius: radius, pct: pct, stroke: stroke, gap: gap)
-        }
-        if let elapsed, elapsed > 0.05 {
-            strokeRadialSeparator(at: c, radius: radius, pct: elapsed, stroke: stroke, gap: gap)
-        }
-    }
-
-    /// White radial slot, same width as the gap between rings.
-    private static func strokeRadialSeparator(
-        at c: CGPoint,
-        radius: CGFloat,
-        pct: Double,
-        stroke: CGFloat,
-        gap: CGFloat
-    ) {
-        let deg = -90 + pct * 3.6
-        let rad = deg * Double.pi / 180
-        let cosA = CGFloat(cos(rad))
-        let sinA = CGFloat(sin(rad))
-        let half = stroke / 2 + 0.15
-        let path = NSBezierPath()
-        path.move(to: NSPoint(x: c.x + cosA * (radius - half), y: c.y + sinA * (radius - half)))
-        path.line(to: NSPoint(x: c.x + cosA * (radius + half), y: c.y + sinA * (radius + half)))
-        NSColor.white.setStroke()
-        path.lineWidth = gap
-        path.lineCapStyle = .butt
-        path.stroke()
-    }
-
-    /// Punches a transparent radial slot through this ring only.
-    private static func eraseRadialGap(
-        at c: CGPoint,
-        radius: CGFloat,
-        pct: Double,
-        stroke: CGFloat,
-        gap: CGFloat
-    ) {
-        guard let ctx = NSGraphicsContext.current else { return }
-        ctx.saveGraphicsState()
-        ctx.compositingOperation = .destinationOut
-        let deg = -90 + pct * 3.6
-        let rad = deg * Double.pi / 180
-        let cosA = CGFloat(cos(rad))
-        let sinA = CGFloat(sin(rad))
-        // Stay inside this stroke so the slot does not nick the next ring.
-        let half = stroke / 2 + 0.05
-        let path = NSBezierPath()
-        path.move(to: NSPoint(x: c.x + cosA * (radius - half), y: c.y + sinA * (radius - half)))
-        path.line(to: NSPoint(x: c.x + cosA * (radius + half), y: c.y + sinA * (radius + half)))
-        NSColor.black.setStroke()
-        path.lineWidth = gap
-        path.lineCapStyle = .butt
-        path.stroke()
-        ctx.restoreGraphicsState()
     }
 
     private static func strokeFullCircle(at c: CGPoint, radius: CGFloat, color: NSColor, width: CGFloat) {

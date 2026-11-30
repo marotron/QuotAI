@@ -4,6 +4,9 @@ import QuotAICore
 
 struct CodexAccountSettings: View {
     @ObservedObject var store: CodexQuotaStore
+    @AppStorage(CodexBillingCycleDates.renewalDateDefaultsKey) private var planRenewalInterval: Double = 0
+
+    private static let renewalHelp = "Find your plan’s auto-renewal date in ChatGPT → Settings → Billing. QuotAI uses this date to show the monthly billing cycle."
 
     var body: some View {
         Section {
@@ -11,27 +14,90 @@ struct CodexAccountSettings: View {
             if store.enabled {
                 if let email = store.email { Text(email).foregroundStyle(.secondary).textSelection(.enabled) }
                 if let error = store.error { Text(error).foregroundStyle(.orange) }
-                HStack {
-                    if store.isSigningIn {
-                        ProgressView().controlSize(.small)
-                        Button("Cancel sign-in") { store.cancelSignIn() }
-                    } else {
-                        Button(store.requiresSignIn ? "Sign in to Codex…" : "Sign in to another account…") { store.signIn() }
-                            .disabled(store.isRefreshing)
-                    }
-                    if !store.requiresSignIn {
-                        Button("Disconnect") { store.disconnect() }
-                            .disabled(store.isRefreshing)
+                settingsRow(help: "Sign in through your browser. QuotAI stores its credentials in Keychain and leaves your existing Codex login unchanged.") {
+                    HStack {
+                        if store.isSigningIn {
+                            ProgressView().controlSize(.small)
+                            Button("Cancel sign-in") { store.cancelSignIn() }
+                        } else {
+                            Button(store.requiresSignIn ? "Sign in to Codex…" : "Sign in to another account…") { store.signIn() }
+                                .disabled(store.isRefreshing)
+                        }
+                        if !store.requiresSignIn {
+                            Button("Disconnect") { store.disconnect() }
+                                .disabled(store.isRefreshing)
+                        }
                     }
                 }
-                Toggle("Show Codex windows in menu bar", isOn: $store.showInMenuBar)
-                Toggle("Track Codex 5h→7d ratio (experimental)", isOn: $store.trackFiveHourWeeklyRatio)
-                Text("Records closed 5-hour periods forever. The list is under Advanced → Codex 5h→7d on the pace chart. Disconnect or turning the toggle off stops new records; history stays.")
-                    .font(.footnote).foregroundStyle(.secondary)
-                Text("Sign in in your browser. Credentials stay in QuotAI’s Keychain item; your existing Codex login is unchanged.")
-                    .font(.footnote).foregroundStyle(.secondary)
+
+                settingsRow(help: "Record closed 5-hour periods for expandable details in Advanced → Codex 5-hour windows. Turning this off or disconnecting stops new records and keeps ratio history.") {
+                    Toggle("Track Codex 5h→7d ratio (experimental)", isOn: $store.trackFiveHourWeeklyRatio)
+                }
+
+                if planRenewalInterval > 0 {
+                    settingsRow(help: Self.renewalHelp) {
+                        DatePicker(
+                            "Plan auto-renewal date",
+                            selection: renewalDateBinding,
+                            displayedComponents: .date
+                        )
+                    }
+                    settingsRow(help: "Leave monthly billing dates unavailable.") {
+                        Button("Clear plan auto-renewal date") {
+                            planRenewalInterval = 0
+                        }
+                    }
+                } else {
+                    settingsRow(help: Self.renewalHelp) {
+                        Button("Set plan auto-renewal date…") {
+                            planRenewalInterval = Calendar.current.date(
+                                byAdding: .month, value: 1, to: Date()
+                            )?.timeIntervalSince1970 ?? Date().timeIntervalSince1970
+                        }
+                    }
+                }
             }
         } header: { Text("Codex") }
+    }
+
+    private var renewalDateBinding: Binding<Date> {
+        Binding(
+            get: {
+                Date(timeIntervalSince1970: planRenewalInterval)
+            },
+            set: { date in
+                planRenewalInterval = Calendar.current.startOfDay(for: date).timeIntervalSince1970
+            }
+        )
+    }
+}
+
+struct CodexDisplaySettings: View {
+    @ObservedObject var store: CodexQuotaStore
+    var showsRings: Bool
+
+    @AppStorage(RingIcon.Reading.codexSplitKey) private var combineRings = false
+    @AppStorage(RingIcon.Reading.codexExpandIdleKey) private var expandIdleWeeklyRing = false
+
+    var body: some View {
+        if store.enabled || showsRings {
+            Section("Codex") {
+                if store.enabled {
+                    Toggle("Show Codex windows in menu bar", isOn: $store.showInMenuBar)
+                    settingsRow(help: "Keep the 5-hour window out of the menu bar and dropdown until usage begins.") {
+                        Toggle("Hide 5-hour window until started", isOn: $store.hideUnstartedFiveHourWindow)
+                    }
+                }
+                if showsRings {
+                    Toggle("Combine Codex 5-hour and weekly dials", isOn: $combineRings)
+                    if combineRings {
+                        settingsRow(help: "Expand the weekly ring to 360° until the 5-hour window starts.") {
+                            Toggle("Use full weekly ring while 5-hour is idle", isOn: $expandIdleWeeklyRing)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
