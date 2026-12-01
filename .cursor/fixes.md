@@ -1,5 +1,17 @@
 # QuotAI fixes log
 
+## Reading discs off the pace curve
+
+- Issue ID: ISSUE-20261201-002
+- Status: open (awaiting user confirmation)
+- Symptom: Overview Readings discs float above/beside the quota stroke; mid-period humps peak higher than nearby discs.
+- Cause: Overview `LineMark` used `.monotone` (overshoot between vertices) while spaced marks could omit local extrema the line still visited.
+- Fix:
+  - Always `.linear` for quota series (match hover).
+  - Overview marks from the same downsampled line vertices.
+  - Spaced mark selection keeps strict local peaks/valleys.
+- Prevention: Do not restore overview `.monotone` for quota series while Readings discs mark a vertex subset; keep extrema when spacing marks.
+
 ## Chart zoom brush hang (dense reading marks)
 
 - Issue ID: ISSUE-20261201-001
