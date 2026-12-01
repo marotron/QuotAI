@@ -85,6 +85,33 @@ final class QuotaStore: ObservableObject {
         var minutes = 1
     }
 
+    private static let quotaHistoryRecordingKey = "recordQuotaHistory"
+    private static let previousQuotaResolutionKey = "keepPreviousQuotaWindowFullResolution"
+    private static let quotaHistoryResumedAtKey = "quotaHistoryRecordingResumedAt"
+
+    @Published var recordQuotaHistory = UserDefaults.standard.object(forKey: quotaHistoryRecordingKey) as? Bool ?? true {
+        didSet {
+            guard recordQuotaHistory != oldValue else { return }
+            UserDefaults.standard.set(recordQuotaHistory, forKey: Self.quotaHistoryRecordingKey)
+            if recordQuotaHistory {
+                quotaHistoryResumedAt = Date()
+                UserDefaults.standard.set(quotaHistoryResumedAt, forKey: Self.quotaHistoryResumedAtKey)
+            } else {
+                fiveHourWeeklyRatioTracker.abandonOpenPeriod()
+                discrepancyDetectorTask?.cancel()
+            }
+        }
+    }
+
+    @Published var keepPreviousQuotaWindowFullResolution =
+        UserDefaults.standard.object(forKey: previousQuotaResolutionKey) as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(keepPreviousQuotaWindowFullResolution, forKey: Self.previousQuotaResolutionKey)
+        }
+    }
+
+    private var quotaHistoryResumedAt = UserDefaults.standard.object(forKey: quotaHistoryResumedAtKey) as? Date
+
     @Published var quietHoursEnabled = UserDefaults.standard.bool(forKey: "quietHoursEnabled") {
         didSet { UserDefaults.standard.set(quietHoursEnabled, forKey: "quietHoursEnabled"); startPolling(refreshNow: false) }
     }
@@ -391,10 +418,39 @@ final class QuotaStore: ObservableObject {
                     let t = Double(step) / 7
                     return PaceHistorySample(meterId: .codex(window.id), usedPct: used * t,
                         elapsedPct: elapsed * t * 100,
-                        timestamp: start.addingTimeInterval(duration * elapsed * t), periodStart: start)
+                        timestamp: start.addingTimeInterval(duration * elapsed * t), periodStart: start, periodEnd: end)
                 }
             }
-            try? paceHistoryStore.append(contentsOf: codexSamples)
+            if let weekly = CodexFiveHourWeeklyRatioWindows.weeklyWindow(from: codex.windows),
+               let duration = weekly.duration, let end = weekly.resetsAt {
+                let boundary = end.addingTimeInterval(-duration)
+                let start = boundary.addingTimeInterval(-duration)
+                var prior = weekly
+                prior.resetsAt = boundary
+                var rollover = CodexFiveHourWeeklyRatioWindows.selectPair(from: codex.windows)?.short
+                rollover?.resetsAt = boundary.addingTimeInterval(3 * 3600)
+                rollover?.usedPercent = 84
+                let times = [start.addingTimeInterval(60), start.addingTimeInterval(duration * 0.6),
+                    boundary.addingTimeInterval(-7_800), boundary.addingTimeInterval(-120)]
+                let readings = zip(times, [8.0, 44.0, 62.0, 70.0]).compactMap { stamp, used in
+                    var window = prior
+                    window.usedPercent = used
+                    return window.paceHistorySample(at: stamp)
+                }
+                try? paceHistoryStore.append(contentsOf: readings)
+                let observed = [prior] + [rollover].compactMap { $0 }
+                _ = try? windowObservationStore.observe(windows: observed, accountID: nil,
+                    at: boundary.addingTimeInterval(-120))
+                _ = try? windowObservationStore.observe(windows: [weekly], accountID: nil, at: now)
+                let firstNewWeekSample = PaceHistorySample(meterId: .codex(weekly.id), usedPct: 4,
+                    elapsedPct: 2 * 3600 / duration * 100, timestamp: boundary.addingTimeInterval(2 * 3600),
+                    periodStart: boundary, periodEnd: end)
+                try? paceHistoryStore.append(contentsOf: (codexSamples + [firstNewWeekSample])
+                    .sorted { $0.timestamp < $1.timestamp })
+                codex.trackFiveHourWeeklyRatio = true
+            } else {
+                try? paceHistoryStore.append(contentsOf: codexSamples)
+            }
             codexChanges = codex.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         }
 
@@ -782,11 +838,13 @@ final class QuotaStore: ObservableObject {
             }
         }
         updateThresholds(now: stamp)
-        if !historyBatch.isEmpty {
-            try? paceHistoryStore.append(contentsOf: historyBatch)
+        if recordQuotaHistory, !historyBatch.isEmpty {
+            try? paceHistoryStore.append(
+                contentsOf: historyBatch, keepPreviousFullResolution: keepPreviousQuotaWindowFullResolution
+            )
             paceHistoryEpoch &+= 1
         }
-        if scope == .all || scope == .cursor {
+        if recordQuotaHistory && (scope == .all || scope == .cursor) {
             // Do not await: Agent Host log scan must not stall meters / Keychain return.
             scheduleCursorDiscrepancyDetector(at: stamp, accessToken: result.credentials.accessToken)
         }
@@ -803,14 +861,69 @@ final class QuotaStore: ObservableObject {
         )
     }
 
+    var codexHistoryObservations: [CodexWindowObservationRecord] {
+        guard codex.enabled, !codex.requiresSignIn else { return [] }
+        let accountID = codex.activeAccountID
+        return windowObservationStore.allRecords().filter { $0.accountID == accountID || $0.accountID == nil }
+    }
+
+    var codexCurrentWeek: CodexWeeklyHistoryPeriod? {
+        guard codex.enabled, !codex.requiresSignIn,
+              let weekly = CodexFiveHourWeeklyRatioWindows.weeklyWindow(from: codex.windows),
+              let period = CodexWeeklyHistoryPeriod(windowID: weekly.id, duration: weekly.duration, resetsAt: weekly.resetsAt),
+              period.start <= Date(), period.end > Date() else { return nil }
+        return period
+    }
+
+    private enum CodexHistoryTrimError: Error {
+        case weekUnavailable
+    }
+
+    func trimCodexHistory() throws {
+        guard let current = codexCurrentWeek else { throw CodexHistoryTrimError.weekUnavailable }
+        let weeks = CodexWeeklyHistoryPeriod.history(records: codexHistoryObservations, live: nil)
+        let cutoff = current.previous(in: weeks)?.start
+            ?? current.start.addingTimeInterval(-current.interval.duration)
+        let accountID = codex.activeAccountID
+        defer {
+            fiveHourWeeklyRatioRecords = fiveHourWeeklyRatioStore.records
+            paceHistoryEpoch &+= 1
+        }
+        try paceHistoryStore.trimCodexWeeklyHistory(before: cutoff, accountID: accountID)
+        try windowObservationStore.trim(before: cutoff, accountID: accountID)
+        try fiveHourWeeklyRatioStore.trim(before: cutoff, accountID: accountID)
+    }
+
+    func deleteQuotaReadingHistory() throws {
+        try paceHistoryStore.deleteHistory()
+        fiveHourWeeklyRatioTracker.abandonOpenPeriod()
+        paceHistoryEpoch &+= 1
+    }
+
     private func recordCodexHistory(_ windows: [CodexQuotaWindow], accountID: String?, at stamp: Date) {
+        guard recordQuotaHistory else { return }
         let weekly = CodexFiveHourWeeklyRatioWindows.weeklyWindow(from: windows)
-        // Read before appending, since the first reading of a new week replaces the old series.
-        let weeklyHistory = weekly.map { paceHistoryStore.series(for: .codex($0.id)) } ?? []
-        let samples = windows.compactMap { $0.paceHistorySample(at: stamp) }
+        let week = weekly.flatMap {
+            CodexWeeklyHistoryPeriod(windowID: $0.id, duration: $0.duration, resetsAt: $0.resetsAt)
+        }
+        do {
+            if let accountID { try paceHistoryStore.adoptLegacyCodexHistory(accountID: accountID) }
+        } catch {
+            codexHistoryError = "Could not update saved Codex history."
+            return
+        }
+        let weeklyHistory = week.map { paceHistoryStore.weeklySeries(for: $0, accountID: accountID) } ?? []
+        let samples = windows.filter { !CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow($0) }
+            .compactMap { window -> PaceHistorySample? in
+                guard var sample = window.paceHistorySample(at: stamp) else { return nil }
+                sample.accountID = accountID
+                return sample
+            }
         if !samples.isEmpty {
             do {
-                try paceHistoryStore.append(contentsOf: samples)
+                try paceHistoryStore.append(
+                    contentsOf: samples, keepPreviousFullResolution: keepPreviousQuotaWindowFullResolution
+                )
                 codexHistoryError = nil
                 paceHistoryEpoch &+= 1
             } catch {
@@ -867,7 +980,8 @@ final class QuotaStore: ObservableObject {
             usedPct: usedPct,
             elapsedPct: elapsedPct,
             timestamp: now,
-            periodStart: periodStart
+            periodStart: periodStart,
+            periodEnd: meter.periodEnd
         )
     }
 
@@ -882,11 +996,19 @@ final class QuotaStore: ObservableObject {
 
     /// Keeps filesystem access in the app target and matching rules in QuotAICore.
     private func updateCursorDiscrepancyDetector(at timestamp: Date, accessToken: String) async {
-        guard discrepancyDetectionEnabled, !isDetectingCursorActivity,
+        let recordingStart = quotaHistoryResumedAt ?? .distantPast
+        guard recordQuotaHistory, discrepancyDetectionEnabled, !Task.isCancelled,
+              timestamp >= recordingStart, !isDetectingCursorActivity,
               let periodStart = cursorModels.periodStart ?? otherModels.periodStart
         else {
             return
         }
+        func canContinueRecording() -> Bool {
+            recordQuotaHistory && discrepancyDetectionEnabled && !Task.isCancelled
+                && recordingStart == (quotaHistoryResumedAt ?? .distantPast)
+                && (cursorModels.periodStart ?? otherModels.periodStart) == periodStart
+        }
+
         isDetectingCursorActivity = true
         defer { isDetectingCursorActivity = false }
         do {
@@ -899,6 +1021,7 @@ final class QuotaStore: ObservableObject {
                 priorOffsets = await Task.detached {
                     reader.currentFileSizes()
                 }.value
+                guard canContinueRecording() else { return }
                 try cursorActivityStore.replaceLogByteOffsets(priorOffsets)
             }
             // Rescan once for stale activity ends and for routing reasons omitted by
@@ -911,7 +1034,8 @@ final class QuotaStore: ObservableObject {
             let read = await Task.detached {
                 reader.readNewTurns(priorOffsets: priorOffsets, knownTurns: knownTurns)
             }.value
-            let turns = read.turns.filter { $0.timestamp >= periodStart }
+            guard canContinueRecording() else { return }
+            let turns = read.turns.filter { $0.timestamp >= max(periodStart, recordingStart) }
             try cursorActivityStore.append(turns: turns)
             // Persist the activity before advancing cursors so an interrupted save can
             // safely replay records rather than permanently skipping them.
@@ -938,22 +1062,24 @@ final class QuotaStore: ObservableObject {
             )
 
             var state = cursorActivityStore.state
+            // A pause has no meter readings. Start a new baseline when recording resumes.
+            let recordedTurns = state.turns.filter { $0.timestamp >= recordingStart }
+            let recordedSnapshots = state.snapshots.filter { $0.timestamp >= recordingStart }
             let candidates = CursorDiscrepancyReconciler.reconcile(
-                turns: state.turns,
-                snapshots: state.snapshots,
+                turns: recordedTurns,
+                snapshots: recordedSnapshots,
                 billingChecks: state.billingChecks,
                 now: timestamp
             )
             let windows = CursorUsageBilling.windows(
-                events: candidates, turns: state.turns, checks: state.billingChecks,
+                events: candidates, turns: recordedTurns, checks: state.billingChecks,
                 lastLookup: state.lastBillingLookupAt, now: timestamp
             )
             if !windows.isEmpty {
                 try cursorActivityStore.recordBillingLookup(at: timestamp)
-                let lookupTurns = state.turns
+                let lookupTurns = recordedTurns
                 for window in windows {
-                    guard discrepancyDetectionEnabled,
-                          (cursorModels.periodStart ?? otherModels.periodStart) == periodStart else { return }
+                    guard canContinueRecording() else { return }
                     do {
                         let checks = try await Task.detached {
                             let result = try await CursorUsageBillingClient.fetch(window: window, accessToken: accessToken)
@@ -962,8 +1088,7 @@ final class QuotaStore: ObservableObject {
                                 turns: lookupTurns, now: timestamp
                             )
                         }.value
-                        guard discrepancyDetectionEnabled,
-                              (self.cursorModels.periodStart ?? self.otherModels.periodStart) == periodStart else { return }
+                        guard canContinueRecording() else { return }
                         try cursorActivityStore.merge(billingChecks: checks)
                     } catch {
                         // Optional billing enrichment never fails quota refresh or invents Free status.
@@ -971,15 +1096,15 @@ final class QuotaStore: ObservableObject {
                     }
                 }
             }
-            guard discrepancyDetectionEnabled,
-                  (cursorModels.periodStart ?? otherModels.periodStart) == periodStart else { return }
+            guard canContinueRecording() else { return }
             state = cursorActivityStore.state
             let events = CursorDiscrepancyReconciler.reconcile(
-                turns: state.turns, snapshots: state.snapshots, billingChecks: state.billingChecks, now: timestamp
+                turns: recordedTurns, snapshots: recordedSnapshots, billingChecks: state.billingChecks, now: timestamp
             )
             let known = Set(state.events.map(\.notificationSignature))
             let newEvents = events.filter { !known.contains($0.notificationSignature) }
-            try cursorActivityStore.replace(events: events)
+            let earlierEvents = state.events.filter { $0.timestamp < recordingStart }
+            try cursorActivityStore.replace(events: earlierEvents + events)
             cursorDiscrepancyEvents = cursorActivityStore.state.events
 
             guard discrepancyNotificationsEnabled, !newEvents.isEmpty else { return }

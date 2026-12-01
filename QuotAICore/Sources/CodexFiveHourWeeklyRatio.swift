@@ -129,6 +129,22 @@ public enum CodexFiveHourWeeklyRatioWindows {
         selectPair(from: windows)
     }
 
+    /// The ordinary weekly boundary can come before the active short window's own reset.
+    /// Keep returning it after it passes until a fresh weekly reading moves the boundary.
+    public static func earlierWeeklyReset(
+        for windowID: CodexQuotaWindow.ID, in windows: [CodexQuotaWindow], at now: Date
+    ) -> Date? {
+        guard let pair = selectPair(from: windows), pair.short.id == windowID,
+              !isUnstartedShortWindow(pair.short),
+              let shortEnd = pair.short.resetsAt, let shortDuration = pair.short.duration,
+              let weeklyEnd = pair.long.resetsAt,
+              shortEnd.timeIntervalSinceReferenceDate.isFinite, weeklyEnd.timeIntervalSinceReferenceDate.isFinite,
+              shortEnd > now, weeklyEnd < shortEnd,
+              weeklyEnd > shortEnd.addingTimeInterval(-shortDuration)
+        else { return nil }
+        return weeklyEnd
+    }
+
     /// Find the ordinary weekly window even when the provider omits the short one.
     public static func weeklyWindow(from windows: [CodexQuotaWindow]) -> CodexQuotaWindow? {
         nearest(to: longTarget, in: ordinaryTimedWindows(windows))?.0
@@ -192,7 +208,7 @@ public enum CodexFiveHourWeeklyRatioWindows {
     }
 }
 
-private enum CodexRatioWeeklyBaseline {
+enum CodexRatioWeeklyBaseline {
     // The longest supported polling interval is one hour. Allow five minutes
     // of scheduling slack before treating the preceding sample as too old.
     static let maximumAge: TimeInterval = 65 * 60
@@ -202,7 +218,7 @@ private enum CodexRatioWeeklyBaseline {
         weeklyStart: Date, in samples: [PaceHistorySample]
     ) -> Double? {
         samples.filter {
-            $0.meterId == meterID && $0.periodStart == weeklyStart
+            $0.meterId == meterID && CodexWindowObservationClassifier.anchorsMatch($0.periodStart, weeklyStart)
                 && $0.timestamp >= weeklyStart && $0.timestamp < shortStart
                 && shortStart.timeIntervalSince($0.timestamp) <= maximumAge
                 && (0...100).contains($0.usedPct)
@@ -250,9 +266,16 @@ public final class CodexFiveHourWeeklyRatioTracker: @unchecked Sendable {
             open = nil
         }
 
-        if let current = open, current.shortResetsAt != shortReset {
-            // Only a period that actually saw usage is worth storing.
-            let record = current.peak5h > 0 ? Self.close(current, nextWeekly: pair.long, at: stamp) : nil
+        if let current = open,
+           !CodexWindowObservationClassifier.anchorsMatch(current.shortResetsAt, shortReset) {
+            if stamp < current.shortResetsAt {
+                // An idle response cannot close an active window early.
+                guard !CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(pair.short) else { return nil }
+                // An active schedule correction supersedes the previous anchor.
+                open = Self.startIfActive(pair: pair, accountID: accountID, at: stamp, weeklyHistory: weeklyHistory)
+                return nil
+            }
+            let record = Self.close(current, nextWeekly: pair.long, at: stamp)
             open = Self.startIfActive(pair: pair, accountID: accountID, at: stamp, weeklyHistory: weeklyHistory)
             return record
         }
@@ -262,7 +285,9 @@ public final class CodexFiveHourWeeklyRatioTracker: @unchecked Sendable {
             return nil
         }
 
-        applyObservation(pair: pair, at: stamp)
+        if !CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(pair.short) {
+            applyObservation(pair: pair, at: stamp)
+        }
         return nil
     }
 
@@ -292,7 +317,7 @@ public final class CodexFiveHourWeeklyRatioTracker: @unchecked Sendable {
             current.missingUsage = true
         }
         if let longReset = pair.long.resetsAt {
-            if let started = current.longResetsAt, started != longReset {
+            if let started = current.longResetsAt, !CodexWindowObservationClassifier.anchorsMatch(started, longReset) {
                 current.weeklyResetChanged = true
             } else if current.longResetsAt == nil {
                 current.longResetsAt = longReset
@@ -339,6 +364,14 @@ public final class CodexFiveHourWeeklyRatioTracker: @unchecked Sendable {
         } else {
             baseline = nil
         }
+        let startsInPriorWeek: Bool
+        if let shortDuration, let longDuration = pair.long.duration, let longReset = pair.long.resetsAt {
+            let longStart = longReset.addingTimeInterval(-longDuration)
+            startsInPriorWeek = longStart > shortReset.addingTimeInterval(-shortDuration)
+                && longStart < shortReset
+        } else {
+            startsInPriorWeek = false
+        }
         return OpenPeriod(
             accountID: accountID,
             shortResetsAt: shortReset,
@@ -348,7 +381,7 @@ public final class CodexFiveHourWeeklyRatioTracker: @unchecked Sendable {
             weeklyStart: baseline,
             weeklyEnd: weekly,
             lastWeeklyReadingAt: weekly.map { _ in stamp },
-            weeklyResetChanged: false,
+            weeklyResetChanged: startsInPriorWeek,
             missingUsage: missing
         )
     }
@@ -378,7 +411,8 @@ public final class CodexFiveHourWeeklyRatioTracker: @unchecked Sendable {
         // An unchanged same-cycle reading after expiry can corroborate the last in-window amount.
         let endCorroborated = open.longResetsAt.map { longReset in
             stamp >= open.shortResetsAt && stamp < longReset
-                && nextWeekly.resetsAt == longReset && nextWeekly.usedPercent == weeklyEnd
+                && CodexWindowObservationClassifier.anchorsMatch(nextWeekly.resetsAt, longReset)
+                && nextWeekly.usedPercent == weeklyEnd
         } ?? false
         if open.weeklyResetChanged || crossesWeeklyReset {
             reason = .weeklyResetMidPeriod
@@ -455,6 +489,17 @@ public final class CodexFiveHourWeeklyRatioStore: @unchecked Sendable {
         try Self.save(stored, to: fileURL)
     }
 
+    public func trim(before cutoff: Date, accountID: String?) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        let kept = stored.filter { record in
+            guard record.accountID == accountID || record.accountID == nil else { return true }
+            return (record.shortResetsAt ?? record.closedAt) > cutoff
+        }
+        try Self.save(kept, to: fileURL)
+        stored = kept
+    }
+
     /// Recover a baseline only for a confirmed short window in the same account
     /// and retained week, with an in-window sample corroborating the saved end.
     @discardableResult
@@ -477,7 +522,7 @@ public final class CodexFiveHourWeeklyRatioStore: @unchecked Sendable {
             let record = revised[index]
             guard record.accountID == accountID, record.sampleComplete,
                   record.peak5h > 0, record.peak5h.isFinite,
-                  record.longResetsAt == weekEnd,
+                  CodexWindowObservationClassifier.anchorsMatch(record.longResetsAt, weekEnd),
                   let end = record.shortResetsAt, end <= weekEnd,
                   let oldStart = record.weeklyStart, let weeklyEnd = record.weeklyEnd,
                   observations.contains(where: {
@@ -494,7 +539,7 @@ public final class CodexFiveHourWeeklyRatioStore: @unchecked Sendable {
                 before: start, meterID: meterID, weeklyStart: weekStart, in: weeklyHistory
             ), baseline < oldStart, baseline <= weeklyEnd,
                   weeklyHistory.contains(where: {
-                      $0.meterId == meterID && $0.periodStart == weekStart
+                      $0.meterId == meterID && CodexWindowObservationClassifier.anchorsMatch($0.periodStart, weekStart)
                           && $0.timestamp >= start && $0.timestamp <= end && $0.usedPct == weeklyEnd
                   })
             else { continue }

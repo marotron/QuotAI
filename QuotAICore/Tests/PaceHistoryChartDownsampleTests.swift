@@ -115,6 +115,28 @@ final class PaceHistoryChartDownsampleTests: XCTestCase {
         XCTAssertEqual(PaceHistoryChartDownsample.zoomSamples(samples: [], domain: 0...10), [])
     }
 
+    func testZoomLineDropsCollinearPlateauPointsButMarkSourceKeepsEveryInDomainReading() {
+        // Flat mid-segment: zoomSamples thins the line; reading marks still use every sample.
+        let samples = [
+            sample(elapsedPct: 40, usedPct: 22),
+            sample(elapsedPct: 42, usedPct: 22),
+            sample(elapsedPct: 44, usedPct: 22),
+            sample(elapsedPct: 46, usedPct: 22),
+            sample(elapsedPct: 48, usedPct: 22),
+            sample(elapsedPct: 50, usedPct: 30),
+        ]
+        let domain = 41.0...49.0
+        let line = PaceHistoryChartDownsample.zoomSamples(samples: samples, domain: domain)
+        XCTAssertEqual(line.map(\.elapsedPct), [40, 48, 50])
+
+        let markable = PaceHistoryChartModel.markableElapsedPercents(
+            samples: samples.map(\.elapsedPct),
+            domain: domain,
+            spacing: 0
+        )
+        XCTAssertEqual(markable, [42, 44, 46, 48])
+    }
+
     func testDomainDownsampleUsesVisibleSamplesWithEdgeContext() {
         let samples = (0...10_000).map { index in
             let elapsed = Double(index) / 100

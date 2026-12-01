@@ -1,0 +1,984 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuotAI · Codex 5h lockout reveal</title>
+<style>
+  :root {
+    --bg: #111318;
+    --panel: #191d25;
+    --line: #2e3440;
+    --muted: #a5abb9;
+    --chip: #c5ceff;
+    --red: #c43b3b;
+    --red-dim: #5a2a2a;
+    --green: #2f9e6e;
+    --green-dim: #1e4a38;
+    --ring: #9aa3b5;
+    --ring-dim: #3d4452;
+    --ink: #edeef2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    padding: 32px 36px 100px;
+  }
+  main { max-width: 1080px; margin: 0 auto; }
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--chip);
+  }
+  h1 {
+    font-size: 26px;
+    letter-spacing: -0.5px;
+    font-weight: 600;
+    margin: 8px 0 8px;
+  }
+  .lede {
+    color: var(--muted);
+    line-height: 1.55;
+    max-width: 720px;
+    margin: 0 0 18px;
+  }
+  .model {
+    background: #161a22;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin: 0 0 22px;
+    max-width: 760px;
+  }
+  .model strong { color: #e8ebf3; }
+  .model ol { margin: 8px 0 0; padding-left: 18px; color: var(--muted); line-height: 1.55; }
+  .model li { margin: 4px 0; }
+  .seg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .seg button {
+    flex: 1 1 140px;
+  }
+  .compare-pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .panel h2 {
+    font-size: 13px;
+    font-weight: 600;
+    margin: 0 0 12px;
+    color: #d7dbe6;
+  }
+  .stage {
+    background: #3a3a3a;
+    border-radius: 12px;
+    padding: 28px 16px 18px;
+    display: grid;
+    place-items: center;
+    gap: 14px;
+    position: relative;
+  }
+  .stage svg.hero {
+    /* RingIcon height 22pt × HERO_SCALE 12 → 264 CSS px */
+    width: 264px;
+    height: 264px;
+  }
+  .menubar-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 22px;
+    padding: 0 8px;
+    background: #2c2c2e;
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 1px #0004;
+  }
+  .menubar-row svg {
+    width: 22px;
+    height: 22px;
+    display: block;
+    flex: none;
+  }
+  .menubar-cap {
+    font-size: 10px;
+    color: #a5abb9;
+    font-variant-numeric: tabular-nums;
+  }
+  .frame svg.hero {
+    width: 132px; /* 22 × 6 — mid zoom of true metrics */
+    height: 132px;
+  }
+  .readout {
+    margin-top: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .pill {
+    border: 1px solid #46506a;
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-size: 12px;
+    color: var(--chip);
+    font-variant-numeric: tabular-nums;
+  }
+  .pill.ok { border-color: #2f9e6e66; color: #8fd6b5; }
+  .controls { display: grid; gap: 14px; }
+  label.ctrl {
+    display: grid;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  label.ctrl strong { color: #e8ebf3; font-weight: 560; }
+  label.check {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.4;
+    cursor: pointer;
+  }
+  label.check strong { color: #e8ebf3; font-weight: 560; }
+  label.check input { margin-top: 2px; }
+  input[type="range"] { width: 100%; }
+  .row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  button {
+    font: inherit;
+    font-size: 12px;
+    color: #e8ebf3;
+    background: #2a3140;
+    border: 1px solid #46506a;
+    border-radius: 8px;
+    padding: 7px 12px;
+    cursor: pointer;
+  }
+  button:hover { background: #343c4e; }
+  button.active { background: #3b4a6a; border-color: #6b7fb0; color: #dce6ff; }
+  .strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .frame {
+    background: #3a3a3a;
+    border-radius: 10px;
+    padding: 10px 8px 8px;
+    text-align: center;
+  }
+  .frame svg { width: 100%; max-width: 120px; height: auto; }
+  .frame .cap {
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .ref {
+    margin-top: 18px;
+  }
+  .ref img {
+    width: 100%;
+    max-width: 520px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    display: block;
+  }
+  .note {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+    margin: 8px 0 0;
+    max-width: 720px;
+  }
+</style>
+
+<main>
+  <div class="eyebrow">Experiment · scratch only · no native contract change</div>
+  <h1>5h exhausted → lockout reveal</h1>
+  <p class="lede">
+    When the Codex ≈5-hour quota hits 100% used, you are blocked until that window’s
+    <code>resetsAt</code>. Latest idea (<strong>F</strong>): keep the <em>outer elapsed</em> and
+    <em>inner weekly used</em> rings at normal strength the whole time, and use the lockout
+    pie to reveal <em>only the center icon</em>. A–E remain for comparison.
+  </p>
+
+  <div class="model">
+    <strong>Model under test · reveal inks</strong>
+    <ol>
+      <li><strong>F · Live rings + icon</strong> (current idea) → outer elapsed stays normal; pie reveals white used fill + dark Codex mark; countdown in red.</li>
+      <li><strong>A–E</strong> → earlier experiments (dim exhausted base + pie over various bright inks).</li>
+      <li>Weekly elapsed advances while locked; weekly used stays frozen.</li>
+    </ol>
+  </div>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>Live local timer</h2>
+      <div class="stage" id="live-stage"></div>
+      <div class="readout">
+        <span class="pill" id="pill-left">Left at exhaustion · 1h</span>
+        <span class="pill" id="pill-elapsed">Lockout elapsed · 0%</span>
+        <span class="pill" id="pill-remain">Until reset · —</span>
+        <span class="pill" id="pill-target">Reveal · big logo</span>
+        <span class="pill" id="pill-weekly">Weekly · used 37% · elapsed —</span>
+        <span class="pill" id="pill-timeout">Center · Codex icon</span>
+        <span class="pill" id="pill-state">State · exhausted / locked</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Seed the lockout</h2>
+      <div class="controls">
+        <label class="ctrl">
+          <strong>Reveal ink</strong>
+          <div class="seg" role="group" aria-label="Reveal ink" id="mode-seg">
+            <button type="button" data-mode="iconReveal" class="active">F · Live rings + icon</button>
+            <button type="button" data-mode="logo">A · Big logo</button>
+            <button type="button" data-mode="washed">B · Washed-off</button>
+            <button type="button" data-mode="weekly">C · Weekly truth</button>
+            <button type="button" data-mode="spine">D · Elapsed spine</button>
+            <button type="button" data-mode="quotaCenter">E · Quota center</button>
+          </div>
+        </label>
+        <label class="check" id="expand-idle-wrap">
+          <input id="expand-idle" type="checkbox">
+          <span>
+            <strong>Use full weekly ring while 5-hour is idle</strong><br>
+            Applies to washed-off silhouette only · ON → full weekly track · OFF → combo tracks (empty)
+          </span>
+        </label>
+        <label class="check">
+          <input id="exaggerate-elapsed" type="checkbox" checked>
+          <span>
+            <strong>Exaggerate weekly elapsed motion (proto)</strong><br>
+            Real 1h lockout is ~0.6% of a week — boost so the outer arc visibly advances in this demo
+          </span>
+        </label>
+        <label class="check">
+          <input id="show-timeout" type="checkbox" checked>
+          <span>
+            <strong>Show timeout timer</strong><br>
+            Compact lockout countdown in the dial center (overrides E’s weekly used %)
+          </span>
+        </label>
+        <label class="ctrl">
+          <strong>Time left when exhausted</strong>
+          <input id="left-range" type="range" min="5" max="300" step="5" value="60">
+          <span id="left-label">60 min → full arc</span>
+        </label>
+        <label class="ctrl">
+          <strong>Demo speed</strong>
+          <input id="speed-range" type="range" min="1" max="120" step="1" value="30">
+          <span id="speed-label">30× realtime (1h → 2 min demo)</span>
+        </label>
+        <label class="ctrl">
+          <strong>Scrub reveal (overrides live)</strong>
+          <input id="scrub-range" type="range" min="0" max="100" step="1" value="0">
+          <span id="scrub-label">Live · not scrubbing</span>
+        </label>
+        <div class="row">
+          <button type="button" id="btn-restart" class="active">Restart at 0%</button>
+          <button type="button" id="btn-25">Jump 25%</button>
+          <button type="button" id="btn-50">Jump 50%</button>
+          <button type="button" id="btn-75">Jump 75%</button>
+          <button type="button" id="btn-live">Resume live</button>
+        </div>
+        <p class="note">
+          No Codex requests in this proto. Progress is
+          <code>(now − exhaustedAt) / lockoutDuration</code> on the local clock
+          (optionally sped up for the demo).
+        </p>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel" style="margin-top:16px">
+    <h2>Static strip · reveal sequence</h2>
+    <p class="note" style="margin-top:0;margin-bottom:10px">
+      Same ink as the live control; frames at 0% / 25% / 50% / 75%.
+    </p>
+    <div class="strip" id="strip"></div>
+  </section>
+
+  <section class="panel" style="margin-top:16px">
+    <h2>Compare · all reveal inks at 50%</h2>
+    <p class="note" style="margin-top:0;margin-bottom:10px">
+      Same lockout progress and weekly reading. Dim exhausted base is identical;
+      only the bright wedge differs.
+    </p>
+    <div class="compare-pair" id="compare-pair"></div>
+    <div class="ref">
+      <img src="ref-user-strip.png" alt="User reference: four dials revealing clockwise from dim to bright">
+      <p class="note">Your original reference strip. A–E above are the current experiment set.</p>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-top:16px">
+    <h2>Blocked · current direction</h2>
+    <p class="note" style="margin-top:0;margin-bottom:10px">
+      <strong>Static pale last-read</strong> — same dial geometry as Normal, painted with
+      the exhausted lockout-dim alphas. No motion. Menu-bar preview uses this.
+    </p>
+    <div class="strip" style="grid-template-columns:1fr 1fr;max-width:360px">
+      <div class="frame">
+        <div id="normal-stage"></div>
+        <div class="cap">Normal</div>
+      </div>
+      <div class="frame">
+        <div id="blocked-pale-stage"></div>
+        <div class="cap">Blocked · pale last-read</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-top:16px">
+    <h2>Blocked · parked idea (not moving forward)</h2>
+    <p class="note" style="margin-top:0;margin-bottom:10px">
+      Scrolling 45° hatch punching dial ink toward the background at exhausted-dim
+      strength (Cards stale-stripe language). Kept here as a recorded idea only —
+      not wired in the native preview anymore.
+    </p>
+    <div class="strip" style="grid-template-columns:1fr;max-width:180px">
+      <div class="frame">
+        <div id="blocked-hatch-stage"></div>
+        <div class="cap">Parked · diagonal hatch</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+/** Production RingIcon.Metrics (pt) — QuotAI/RingIcon.swift */
+const APP = {
+  size: 22,
+  outerR: 9.8,
+  timelineStroke: 1.6,
+  usedStroke: 3.2, // singleStroke = quotaStroke * 2
+  ringGapStroke: 0.8,
+  centerInset: 0.8,
+  centerFont: 8.5,
+  centerKern: -0.9,
+};
+const HERO_SCALE = 12; // 22pt → 264 CSS px
+const FRAME_SCALE = 6; // strip / compare frames
+const WEEKLY_USED = 0.37; // frozen while 5h-locked (no Codex use)
+const WEEKLY_ELAPSED_AT_EXHAUST = 0.40;
+const WEEK_SECONDS = 7 * 24 * 3600;
+const MODE_LABELS = {
+  iconReveal: "F · Live rings + icon",
+  logo: "A · Big logo",
+  washed: "B · Washed-off",
+  weekly: "C · Weekly truth",
+  spine: "D · Elapsed spine",
+  quotaCenter: "E · Quota center",
+};
+
+function geometryAt(scale) {
+  const outerR = APP.outerR * scale;
+  const timelineStroke = APP.timelineStroke * scale;
+  const usedStroke = APP.usedStroke * scale;
+  const ringGap = APP.ringGapStroke * scale;
+  const usedR = outerR - timelineStroke / 2 - ringGap - usedStroke / 2;
+  const size = APP.size * scale;
+  const logo = Math.max(0, (usedR - usedStroke / 2 - APP.centerInset * scale) * 2);
+  // Elapsed-ring outer diameter — big reveal mark sits at that visual scale.
+  const logoBig = Math.max(0, (outerR + timelineStroke / 2) * 2 * 0.92);
+  return {
+    scale, size, outerR, timelineStroke, usedStroke, usedR, logo, logoBig,
+    cx: size / 2, cy: size / 2,
+    centerFont: APP.centerFont * scale,
+    centerKern: APP.centerKern * scale,
+  };
+}
+
+function polar(g, deg, r) {
+  const rad = (deg - 90) * Math.PI / 180;
+  return [g.cx + r * Math.cos(rad), g.cy + r * Math.sin(rad)];
+}
+
+function arcPath(g, r, a0, a1) {
+  const large = Math.abs(a1 - a0) > 180 ? 1 : 0;
+  const [x0, y0] = polar(g, a0, r);
+  const [x1, y1] = polar(g, a1, r);
+  const sweep = a1 >= a0 ? 1 : 0;
+  return `M ${x0} ${y0} A ${r} ${r} 0 ${large} ${sweep} ${x1} ${y1}`;
+}
+
+function fullDiscPath(g, R) {
+  return `M ${g.cx} ${g.cy - R}
+    A ${R} ${R} 0 1 1 ${g.cx - 0.01} ${g.cy - R} Z`;
+}
+
+/** Revealed wedge (0 at 12 o’clock, clockwise). */
+function pieClipPath(g, pct) {
+  const p = Math.max(0, Math.min(1, pct));
+  const R = g.outerR + g.timelineStroke;
+  if (p <= 0) return `M ${g.cx} ${g.cy}`;
+  if (p >= 1) return fullDiscPath(g, R);
+  const end = p * 360;
+  const large = end > 180 ? 1 : 0;
+  const [x1, y1] = polar(g, end, R);
+  return `M ${g.cx} ${g.cy} L ${g.cx} ${g.cy - R}
+    A ${R} ${R} 0 ${large} 1 ${x1} ${y1} Z`;
+}
+
+/** Unrevealed remainder — evenodd disc minus revealed pie so dim colors never sit under bright ink. */
+function unrevealedClipPath(g, pct) {
+  const p = Math.max(0, Math.min(1, pct));
+  const R = g.outerR + g.timelineStroke;
+  if (p <= 0) return fullDiscPath(g, R);
+  if (p >= 1) return `M ${g.cx} ${g.cy}`;
+  return `${fullDiscPath(g, R)} ${pieClipPath(g, p)}`;
+}
+
+function lobeSegments(g, count, a0, a1, color) {
+  const span = a1 - a0;
+  const gap = span * 0.04;
+  const piece = (span - gap * (count - 1)) / count;
+  let d = "";
+  for (let i = 0; i < count; i++) {
+    const s = a0 + i * (piece + gap);
+    const e = s + piece;
+    d += `<path d="${arcPath(g, g.outerR, s, e)}" fill="none" stroke="${color}"
+      stroke-width="${g.timelineStroke}" stroke-linecap="butt"/>`;
+  }
+  return d;
+}
+
+function usedLobe(g, a0, a1, color) {
+  return `<path d="${arcPath(g, g.usedR, a0, a1)}" fill="none" stroke="${color}"
+    stroke-width="${g.usedStroke}" stroke-linecap="butt"/>`;
+}
+
+function usedPartial(g, a0, a1, fraction, color) {
+  const f = Math.max(0, Math.min(1, fraction));
+  if (f <= 0.001) return "";
+  return usedLobe(g, a0, a0 + (a1 - a0) * f, color);
+}
+
+function logoMark(g, opacity, size = g.logo) {
+  return `
+    <g opacity="${opacity}" transform="translate(${g.cx - size / 2} ${g.cy - size / 2})">
+      <image href="avatars/codex.svg" width="${size}" height="${size}"
+        style="filter: invert(1) brightness(0.72);"/>
+    </g>`;
+}
+
+/** Neutral A: large Codex mark ≈ elapsed-ring diameter — logo only, no rings. */
+function bigLogoBright(g) {
+  return logoMark(g, 0.78, g.logoBig);
+}
+
+/**
+ * Neutral B: switched-off empty tracks in grayscale only.
+ * No red / green / pace fills — timeline + empty used strokes, same ink.
+ */
+function washedOffBright(g, { expandIdle = false } = {}) {
+  const track = "#8b919e";
+  const empty = "#8b919e";
+  if (expandIdle) {
+    return `
+      ${lobeSegments(g, 7, 0, 360, track)}
+      <g opacity="0.35">${usedLobe(g, 0, 359.9, empty)}</g>
+    `;
+  }
+  return `
+    ${lobeSegments(g, 5, -75, 75, track)}
+    ${lobeSegments(g, 7, 75, 285, track)}
+    <g opacity="0.35">
+      ${usedLobe(g, -74.5, 74.5, empty)}
+      ${usedLobe(g, 75.5, 284.5, empty)}
+    </g>
+  `;
+}
+
+/** Continuous outer timeline: track + elapsed arc from 12 o’clock. */
+function timelineElapsed(g, elapsedPct, {
+  track = "#5c6370", elapsed = "#d0d5e0",
+} = {}) {
+  const e = Math.max(0, Math.min(1, elapsedPct));
+  const trackPath = `<circle cx="${g.cx}" cy="${g.cy}" r="${g.outerR}" fill="none"
+    stroke="${track}" stroke-width="${g.timelineStroke}"/>`;
+  if (e <= 0.001) return trackPath;
+  if (e >= 0.999) {
+    return `${trackPath}<circle cx="${g.cx}" cy="${g.cy}" r="${g.outerR}" fill="none"
+      stroke="${elapsed}" stroke-width="${g.timelineStroke}"/>`;
+  }
+  return `${trackPath}<path d="${arcPath(g, g.outerR, 0, e * 360)}" fill="none"
+    stroke="${elapsed}" stroke-width="${g.timelineStroke}" stroke-linecap="butt"/>`;
+}
+
+function emptyUsedTrack(g, color = "#8b919e", opacity = 0.28) {
+  return `<g opacity="${opacity}">${usedLobe(g, 0, 359.9, color)}</g>`;
+}
+
+function centerPercent(g, fraction) {
+  const text = `${Math.round(Math.max(0, Math.min(1, fraction)) * 100)}`;
+  return `<text x="${g.cx}" y="${g.cy}" text-anchor="middle" dominant-baseline="central"
+    font-family="-apple-system, BlinkMacSystemFont, sans-serif"
+    font-size="${g.centerFont}" letter-spacing="${g.centerKern}"
+    fill="#ffffff" opacity="0.88">${text}</text>`;
+}
+
+/** C · Weekly truth — full weekly ring: live elapsed + current weekly used. */
+function weeklyTruthBright(g, { weeklyElapsed = 0.4, weeklyUsed = WEEKLY_USED } = {}) {
+  return `
+    ${timelineElapsed(g, weeklyElapsed, { track: "#4a5160", elapsed: "#cfd5e2" })}
+    ${emptyUsedTrack(g)}
+    ${usedPartial(g, 0, 360, weeklyUsed, "#6aa889")}
+  `;
+}
+
+/** D · Elapsed spine — emphasize moving elapsed; cool used fill for weekly quota. */
+function elapsedSpineBright(g, { weeklyElapsed = 0.4, weeklyUsed = WEEKLY_USED } = {}) {
+  return `
+    ${timelineElapsed(g, weeklyElapsed, { track: "#3f4552", elapsed: "#ebeff8" })}
+    ${emptyUsedTrack(g, "#7a8292", 0.22)}
+    ${usedPartial(g, 0, 360, weeklyUsed, "#8fa0c8")}
+  `;
+}
+
+/**
+ * E · Quota center — live elapsed outer; weekly used as center %
+ * (caller suppresses this when timeout timer occupies center).
+ */
+function quotaCenterBright(g, {
+  weeklyElapsed = 0.4, weeklyUsed = WEEKLY_USED, showUsedCenter = true,
+} = {}) {
+  return `
+    ${timelineElapsed(g, weeklyElapsed, { track: "#3f4552", elapsed: "#ebeff8" })}
+    ${emptyUsedTrack(g, "#7a8292", 0.2)}
+    ${showUsedCenter ? centerPercent(g, weeklyUsed) : ""}
+  `;
+}
+
+/**
+ * F · Outer elapsed always normal; empty used track only.
+ * Pie reveals white used fill + dark center mark; countdown is red on top.
+ */
+function liveWeeklyBase(g, { weeklyElapsed = 0.4 } = {}) {
+  return `
+    ${timelineElapsed(g, weeklyElapsed, {
+      track: "var(--ring)", elapsed: "#eceff5",
+    })}
+    ${emptyUsedTrack(g, "var(--ring)", 0.22)}
+  `;
+}
+
+function liveWeeklyQuotaReveal(g, { weeklyUsed = WEEKLY_USED } = {}) {
+  return `
+    ${usedPartial(g, 0, 360, weeklyUsed, "#ffffff")}
+    ${logoMarkDark(g, 0.78)}
+  `;
+}
+
+/** Dark Codex mark for white pie reveal (readable on light fill). */
+function logoMarkDark(g, opacity, size = g.logo) {
+  return `
+    <g opacity="${opacity}" transform="translate(${g.cx - size / 2} ${g.cy - size / 2})">
+      <image href="avatars/codex.svg" width="${size}" height="${size}"
+        style="filter: brightness(0);"/>
+    </g>`;
+}
+
+/** Compact RemainingTime.format — Nd / Nh / Nm; under 1m → Ns so the countdown ticks. */
+function fmtCompact(seconds) {
+  const s = Math.max(0, seconds);
+  if (s < 1) return "↻";
+  if (s >= 86400) return `${Math.floor(s / 86400)}d`;
+  if (s >= 3600) return `${Math.floor(s / 3600)}h`;
+  if (s >= 60) return `${Math.floor(s / 60)}m`;
+  return `${Math.floor(s)}s`;
+}
+
+/** Red lockout countdown on top — not dimmed, not pie-clipped with reveal progress. */
+function centerTimeoutOnTop(g, text) {
+  if (!text) return "";
+  return `<text x="${g.cx}" y="${g.cy}" text-anchor="middle" dominant-baseline="central"
+    font-family="-apple-system, BlinkMacSystemFont, sans-serif"
+    font-size="${g.centerFont}" letter-spacing="${g.centerKern}"
+    fill="#fc8780" opacity="1">${text}</text>`;
+}
+
+function exhaustedCombo(g, { dim = true } = {}) {
+  const ring = dim ? "var(--ring-dim)" : "var(--ring)";
+  const top = dim ? "var(--red-dim)" : "var(--red)";
+  const bot = dim ? "var(--green-dim)" : "var(--green)";
+  return `
+    ${lobeSegments(g, 5, -75, 75, ring)}
+    ${lobeSegments(g, 7, 75, 285, ring)}
+    ${usedLobe(g, -74.5, 74.5, top)}
+    ${usedPartial(g, 75.5, 284.5, WEEKLY_USED, bot)}
+  `;
+}
+
+function normalCombo(g) {
+  return `
+    ${lobeSegments(g, 5, -75, 75, "var(--ring)")}
+    ${lobeSegments(g, 7, 75, 285, "var(--ring)")}
+    ${usedPartial(g, -74.5, 74.5, 0.23, "var(--green)")}
+    ${usedPartial(g, 75.5, 284.5, WEEKLY_USED, "var(--green)")}
+    ${logoMark(g, 0.5)}
+  `;
+}
+
+function paleCombo(g) {
+  return `
+    ${lobeSegments(g, 5, -75, 75, "var(--ring-dim)")}
+    ${lobeSegments(g, 7, 75, 285, "var(--ring-dim)")}
+    ${usedPartial(g, -74.5, 74.5, 0.23, "var(--green-dim)")}
+    ${usedPartial(g, 75.5, 284.5, WEEKLY_USED, "var(--green-dim)")}
+    ${logoMark(g, 0.28)}
+  `;
+}
+
+function blockedHatchLayer(g, phase, clipId) {
+  const cell = 3.5 * g.scale * 2; // ≥200% of early 3.5pt cell
+  const band = cell / 2;
+  const offset = (phase % 1) * cell;
+  const r = g.outerR + g.timelineStroke;
+  const extent = r + cell;
+  const skew = extent * 2;
+  const fill = "rgba(58,58,58,0.68)";
+  let bands = "";
+  for (let x = -extent * 2 + offset; x < extent * 2 + cell; x += cell) {
+    const x0 = g.cx + x;
+    bands += `<polygon points="
+      ${x0},${g.cy - extent}
+      ${x0 + band},${g.cy - extent}
+      ${x0 + band - skew},${g.cy + extent}
+      ${x0 - skew},${g.cy + extent}
+    " fill="${fill}"/>`;
+  }
+  return `<g clip-path="url(#${clipId})">${bands}</g>`;
+}
+
+function brightInk(g, {
+  mode = "logo", expandIdle = false,
+  weeklyElapsed = WEEKLY_ELAPSED_AT_EXHAUST,
+  weeklyUsed = WEEKLY_USED,
+  showUsedCenter = true,
+} = {}) {
+  switch (mode) {
+    case "washed":
+      return washedOffBright(g, { expandIdle });
+    case "weekly":
+      return weeklyTruthBright(g, { weeklyElapsed, weeklyUsed });
+    case "spine":
+      return elapsedSpineBright(g, { weeklyElapsed, weeklyUsed });
+    case "quotaCenter":
+      return quotaCenterBright(g, { weeklyElapsed, weeklyUsed, showUsedCenter });
+    default:
+      return bigLogoBright(g);
+  }
+}
+
+function dialSVG(revealPct, {
+  scale = HERO_SCALE, id = "", expandIdle = false, timeout = null,
+  cssClass = "hero", mode = "logo",
+  weeklyElapsed = WEEKLY_ELAPSED_AT_EXHAUST,
+  weeklyUsed = WEEKLY_USED,
+} = {}) {
+  const g = geometryAt(scale);
+  const uid = id || Math.random().toString(36).slice(2, 9);
+  const brightClip = `clip-bright-${uid}`;
+  const dimClip = `clip-dim-${uid}`;
+  const iconClip = `clip-icon-${uid}`;
+  const pct = Math.max(0, Math.min(1, revealPct));
+
+  // F: elapsed normal; pie reveals white used + dark icon; red countdown.
+  if (mode === "iconReveal") {
+    return `
+<svg class="${cssClass}" viewBox="0 0 ${g.size} ${g.size}" width="${g.size}" height="${g.size}"
+  role="img" aria-label="Lockout icon reveal ${Math.round(pct * 100)} percent">
+  <defs>
+    <clipPath id="${iconClip}"><path d="${pieClipPath(g, pct)}"/></clipPath>
+  </defs>
+  ${liveWeeklyBase(g, { weeklyElapsed })}
+  <g clip-path="url(#${iconClip})">${liveWeeklyQuotaReveal(g, { weeklyUsed })}</g>
+  ${centerTimeoutOnTop(g, timeout)}
+</svg>`;
+  }
+
+  const showUsedCenter = mode === "quotaCenter" && !timeout;
+  const bright = brightInk(g, {
+    mode, expandIdle, weeklyElapsed, weeklyUsed, showUsedCenter,
+  });
+  return `
+<svg class="${cssClass}" viewBox="0 0 ${g.size} ${g.size}" width="${g.size}" height="${g.size}"
+  role="img" aria-label="Lockout reveal ${Math.round(pct * 100)} percent">
+  <defs>
+    <clipPath id="${brightClip}"><path d="${pieClipPath(g, pct)}"/></clipPath>
+    <clipPath id="${dimClip}" clip-rule="evenodd">
+      <path d="${unrevealedClipPath(g, pct)}" clip-rule="evenodd"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#${dimClip})">${exhaustedCombo(g, { dim: true })}</g>
+  <g clip-path="url(#${brightClip})">${bright}</g>
+  ${centerTimeoutOnTop(g, timeout)}
+</svg>`;
+}
+
+function normalDialSVG({
+  scale = FRAME_SCALE, id = "n", pale = false, hatchPhase = null,
+} = {}) {
+  const g = geometryAt(scale);
+  const clipId = `hatch-clip-${id}`;
+  const r = g.outerR + g.timelineStroke;
+  const label = hatchPhase != null ? "Blocked hatch" : pale ? "Blocked pale" : "Normal";
+  return `
+<svg class="hero" viewBox="0 0 ${g.size} ${g.size}" width="${g.size}" height="${g.size}"
+  role="img" aria-label="${label} dial">
+  <defs>
+    <clipPath id="${clipId}"><circle cx="${g.cx}" cy="${g.cy}" r="${r}"/></clipPath>
+  </defs>
+  ${pale ? paleCombo(g) : normalCombo(g)}
+  ${hatchPhase == null ? "" : blockedHatchLayer(g, hatchPhase, clipId)}
+</svg>`;
+}
+
+function fmtDuration(seconds) {
+  const s = Math.max(0, Math.round(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${r}s`;
+  return `${r}s`;
+}
+
+const liveStage = document.getElementById("live-stage");
+const strip = document.getElementById("strip");
+const comparePair = document.getElementById("compare-pair");
+const normalStage = document.getElementById("normal-stage");
+const blockedPaleStage = document.getElementById("blocked-pale-stage");
+const blockedHatchStage = document.getElementById("blocked-hatch-stage");
+const leftRange = document.getElementById("left-range");
+const speedRange = document.getElementById("speed-range");
+const scrubRange = document.getElementById("scrub-range");
+const expandIdle = document.getElementById("expand-idle");
+const expandIdleWrap = document.getElementById("expand-idle-wrap");
+const exaggerateElapsed = document.getElementById("exaggerate-elapsed");
+const showTimeout = document.getElementById("show-timeout");
+const modeSeg = document.getElementById("mode-seg");
+const leftLabel = document.getElementById("left-label");
+const speedLabel = document.getElementById("speed-label");
+const scrubLabel = document.getElementById("scrub-label");
+let hatchPhase = 0;
+/** @type {keyof typeof MODE_LABELS} */
+let revealMode = "iconReveal";
+
+let lockoutSeconds = 60 * 60;
+let speed = 30;
+let exhaustedAt = performance.now();
+let scrubbing = false;
+let scrubPct = 0;
+
+function setRevealMode(mode) {
+  revealMode = mode;
+  for (const btn of modeSeg.querySelectorAll("button[data-mode]")) {
+    btn.classList.toggle("active", btn.dataset.mode === mode);
+  }
+  expandIdleWrap.style.opacity = mode === "washed" ? "1" : "0.45";
+  expandIdle.disabled = mode !== "washed";
+  render();
+}
+
+function lockoutElapsedPct(now = performance.now()) {
+  if (scrubbing) return scrubPct;
+  const demoMs = (lockoutSeconds * 1000) / speed;
+  return Math.min(1, Math.max(0, (now - exhaustedAt) / demoMs));
+}
+
+/** Weekly elapsed advances while locked; optional proto boost for visible motion. */
+function weeklyElapsedAt(revealPct) {
+  const real = WEEKLY_ELAPSED_AT_EXHAUST + (revealPct * lockoutSeconds) / WEEK_SECONDS;
+  if (exaggerateElapsed.checked) {
+    return Math.min(0.98, WEEKLY_ELAPSED_AT_EXHAUST + revealPct * 0.12);
+  }
+  return Math.min(0.98, real);
+}
+
+function timeoutLabel(remainSec) {
+  return showTimeout.checked ? fmtCompact(remainSec) : null;
+}
+
+function dialOpts(pct, timeout, extra = {}) {
+  return {
+    expandIdle: expandIdle.checked,
+    timeout,
+    mode: revealMode,
+    weeklyElapsed: weeklyElapsedAt(pct),
+    weeklyUsed: WEEKLY_USED,
+    ...extra,
+  };
+}
+
+function render() {
+  const pct = lockoutElapsedPct();
+  const remainReal = lockoutSeconds * (1 - pct);
+  const timeout = timeoutLabel(remainReal);
+  const mode = revealMode;
+  const wElapsed = weeklyElapsedAt(pct);
+
+  liveStage.innerHTML = `
+    ${dialSVG(pct, { id: "live", scale: HERO_SCALE, ...dialOpts(pct, timeout) })}
+    <div class="menubar-row" title="True 22 pt menu-bar scale">
+      ${dialSVG(pct, { id: "mb", scale: 1, cssClass: "", ...dialOpts(pct, timeout) })}
+      <span class="menubar-cap">22 pt · menu-bar scale</span>
+    </div>`;
+
+  document.getElementById("pill-left").textContent =
+    `Left at exhaustion · ${fmtDuration(lockoutSeconds)}`;
+  document.getElementById("pill-elapsed").textContent =
+    `Lockout elapsed · ${Math.round(pct * 100)}%`;
+  document.getElementById("pill-remain").textContent =
+    pct >= 1 ? "Until reset · due" : `Until reset · ${fmtDuration(remainReal)}`;
+  document.getElementById("pill-target").textContent =
+    `Reveal · ${MODE_LABELS[mode] || mode}`;
+  document.getElementById("pill-weekly").textContent =
+    `Weekly · used ${Math.round(WEEKLY_USED * 100)}% · elapsed ${Math.round(wElapsed * 100)}%`;
+  document.getElementById("pill-timeout").textContent = timeout
+    ? `Center · timeout ${timeout}`
+    : (mode === "quotaCenter"
+      ? `Center · weekly used ${Math.round(WEEKLY_USED * 100)}`
+      : (mode === "iconReveal"
+        ? "Center · quota color + icon reveal"
+        : "Center · (ink-dependent)"));
+  const state = document.getElementById("pill-state");
+  if (pct >= 1) {
+    state.textContent = "State · reset due · await refresh";
+    state.classList.add("ok");
+  } else {
+    state.textContent = "State · exhausted / locked";
+    state.classList.remove("ok");
+  }
+
+  leftLabel.textContent = `${leftRange.value} min → full arc`;
+  const demoSec = lockoutSeconds / speed;
+  speedLabel.textContent = `${speed}× realtime (${fmtDuration(lockoutSeconds)} → ${fmtDuration(demoSec)} demo)`;
+  scrubLabel.textContent = scrubbing
+    ? `Scrubbing · ${Math.round(scrubPct * 100)}% reveal`
+    : "Live · not scrubbing";
+
+  renderStrip();
+  renderCompare();
+  renderBlockedCompare();
+}
+
+function renderBlockedCompare() {
+  normalStage.innerHTML = normalDialSVG({ id: "norm", scale: FRAME_SCALE });
+  blockedPaleStage.innerHTML = normalDialSVG({ id: "pale", scale: FRAME_SCALE, pale: true });
+  blockedHatchStage.innerHTML = normalDialSVG({ id: "hatch", scale: FRAME_SCALE, hatchPhase });
+}
+
+function renderStrip() {
+  const frames = [0, 0.25, 0.5, 0.75];
+  strip.innerHTML = frames.map((p, i) => {
+    const remain = lockoutSeconds * (1 - p);
+    const timeout = timeoutLabel(remain);
+    return `
+    <div class="frame">
+      ${dialSVG(p, { id: `f${i}`, scale: FRAME_SCALE, ...dialOpts(p, timeout) })}
+      <div class="cap">${Math.round(p * 100)}% · el ${Math.round(weeklyElapsedAt(p) * 100)}%</div>
+    </div>`;
+  }).join("");
+}
+
+function renderCompare() {
+  const p = 0.5;
+  const timeout = timeoutLabel(lockoutSeconds * (1 - p));
+  const modes = ["iconReveal", "logo", "washed", "weekly", "spine", "quotaCenter"];
+  comparePair.innerHTML = modes.map((mode) => `
+    <div class="frame">
+      ${dialSVG(p, {
+        id: `cmp-${mode}`, scale: FRAME_SCALE,
+        ...dialOpts(p, timeout, { mode }),
+      })}
+      <div class="cap">${MODE_LABELS[mode]} · 50%</div>
+    </div>`).join("");
+}
+
+function restart() {
+  scrubbing = false;
+  scrubRange.value = "0";
+  exhaustedAt = performance.now();
+  render();
+}
+
+modeSeg.addEventListener("click", (ev) => {
+  const btn = ev.target.closest("button[data-mode]");
+  if (btn) setRevealMode(btn.dataset.mode);
+});
+expandIdle.addEventListener("change", render);
+exaggerateElapsed.addEventListener("change", render);
+showTimeout.addEventListener("change", render);
+leftRange.addEventListener("input", () => {
+  lockoutSeconds = Number(leftRange.value) * 60;
+  restart();
+});
+speedRange.addEventListener("input", () => {
+  const prevPct = lockoutElapsedPct();
+  speed = Number(speedRange.value);
+  const demoMs = (lockoutSeconds * 1000) / speed;
+  exhaustedAt = performance.now() - prevPct * demoMs;
+  render();
+});
+scrubRange.addEventListener("input", () => {
+  scrubbing = true;
+  scrubPct = Number(scrubRange.value) / 100;
+  render();
+});
+document.getElementById("btn-restart").addEventListener("click", restart);
+document.getElementById("btn-25").addEventListener("click", () => {
+  scrubbing = true; scrubPct = 0.25; scrubRange.value = "25"; render();
+});
+document.getElementById("btn-50").addEventListener("click", () => {
+  scrubbing = true; scrubPct = 0.5; scrubRange.value = "50"; render();
+});
+document.getElementById("btn-75").addEventListener("click", () => {
+  scrubbing = true; scrubPct = 0.75; scrubRange.value = "75"; render();
+});
+document.getElementById("btn-live").addEventListener("click", () => {
+  const pct = scrubbing ? scrubPct : lockoutElapsedPct();
+  scrubbing = false;
+  const demoMs = (lockoutSeconds * 1000) / speed;
+  exhaustedAt = performance.now() - pct * demoMs;
+  render();
+});
+
+setRevealMode("iconReveal");
+requestAnimationFrame(function tick(now) {
+  hatchPhase = ((now / 1000) / 2) % 1;
+  if (!scrubbing) render();
+  else renderBlockedCompare();
+  requestAnimationFrame(tick);
+});
+</script>
+</html>

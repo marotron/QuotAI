@@ -72,6 +72,46 @@ final class CodexFiveHourWeeklyRatioTests: XCTestCase {
         XCTAssertEqual(CodexFiveHourWeeklyRatioWindows.weeklyWindow(from: [additional, weekly])?.id, weekly.id)
     }
 
+    func testEarlierWeeklyResetStaysDueUntilWeeklyReadingChanges() {
+        let short = window(id: "codex.primary", slot: "primary", used: 68,
+            duration: shortDuration, resetsAt: t0.addingTimeInterval(12_600))
+        let weekEnd = t0.addingTimeInterval(180)
+        var weekly = window(id: "codex.secondary", slot: "secondary", used: 70,
+            duration: longDuration, resetsAt: weekEnd)
+
+        XCTAssertEqual(CodexFiveHourWeeklyRatioWindows.earlierWeeklyReset(
+            for: short.id, in: [short, weekly], at: t0), weekEnd)
+        XCTAssertEqual(CodexFiveHourWeeklyRatioWindows.earlierWeeklyReset(
+            for: short.id, in: [short, weekly], at: weekEnd.addingTimeInterval(60)), weekEnd)
+        XCTAssertNil(CodexFiveHourWeeklyRatioWindows.earlierWeeklyReset(
+            for: weekly.id, in: [short, weekly], at: t0))
+        weekly.resetsAt = weekEnd.addingTimeInterval(longDuration)
+        XCTAssertNil(CodexFiveHourWeeklyRatioWindows.earlierWeeklyReset(
+            for: short.id, in: [short, weekly], at: weekEnd.addingTimeInterval(60)))
+    }
+
+    func testEarlierWeeklyResetIgnoresIdleAndUnrelatedWindows() {
+        var short = window(id: "codex.secondary", slot: "secondary", used: 0,
+            duration: shortDuration, resetsAt: t0.addingTimeInterval(12_600))
+        var weekly = window(id: "codex.primary", slot: "primary", used: 70,
+            duration: longDuration, resetsAt: t0.addingTimeInterval(180))
+        XCTAssertNil(CodexFiveHourWeeklyRatioWindows.earlierWeeklyReset(
+            for: short.id, in: [short, weekly], at: t0))
+        short.usedPercent = 68
+        XCTAssertEqual(CodexFiveHourWeeklyRatioWindows.earlierWeeklyReset(
+            for: short.id, in: [short, weekly], at: t0), weekly.resetsAt)
+        weekly.id = "research.primary"
+        XCTAssertNil(CodexFiveHourWeeklyRatioWindows.earlierWeeklyReset(
+            for: short.id, in: [short, weekly], at: t0))
+        weekly.id = "codex.primary"
+        weekly.resetsAt = t0.addingTimeInterval(-7_200)
+        XCTAssertNil(CodexFiveHourWeeklyRatioWindows.earlierWeeklyReset(
+            for: short.id, in: [short, weekly], at: t0))
+        weekly.resetsAt = short.resetsAt
+        XCTAssertNil(CodexFiveHourWeeklyRatioWindows.earlierWeeklyReset(
+            for: short.id, in: [short, weekly], at: t0))
+    }
+
     // MARK: - Hide unstarted short window
 
     func testMenuBarSplitUsesOnlyVisibleOrdinaryWindows() {
@@ -216,6 +256,28 @@ final class CodexFiveHourWeeklyRatioTests: XCTestCase {
         XCTAssertEqual(record?.shortDurationSeconds ?? -1, shortDuration, accuracy: 0.0001)
         XCTAssertTrue(record?.sampleComplete == true)
         XCTAssertNil(record?.incompleteReason)
+    }
+
+    func testAnchorJitterDoesNotCloseShortWindowOrInvalidateWeeklyEstimate() throws {
+        let tracker = CodexFiveHourWeeklyRatioTracker()
+        let end = t0.addingTimeInterval(shortDuration)
+        let weeklyEnd = t0.addingTimeInterval(longDuration - 86_400)
+        let readings = [weeklySample(44, at: t0.addingTimeInterval(-60))]
+        func read(_ shortUsed: Double, _ weeklyUsed: Double, shortReset: Date, weeklyReset: Date, at stamp: Date)
+            -> CodexFiveHourWeeklyRatioRecord? {
+            tracker.observe(windows: [
+                window(id: "codex.primary", slot: "primary", used: shortUsed, duration: shortDuration, resetsAt: shortReset),
+                window(id: "codex.secondary", slot: "secondary", used: weeklyUsed, duration: longDuration, resetsAt: weeklyReset),
+            ], accountID: "acct", at: stamp, weeklyHistory: readings)
+        }
+        XCTAssertNil(read(23, 46, shortReset: end, weeklyReset: weeklyEnd, at: t0.addingTimeInterval(60)))
+        XCTAssertNil(read(100, 60, shortReset: end.addingTimeInterval(1), weeklyReset: weeklyEnd.addingTimeInterval(1),
+                          at: end.addingTimeInterval(-60)))
+        let closed = try XCTUnwrap(read(0, 60, shortReset: end.addingTimeInterval(shortDuration),
+                                       weeklyReset: weeklyEnd, at: end.addingTimeInterval(30)))
+        XCTAssertEqual(closed.peak5h, 100)
+        XCTAssertEqual(closed.weeklyDelta, 16)
+        XCTAssertEqual(closed.weeklyEstimate, 16)
     }
 
     // MARK: - Implied % skip rules

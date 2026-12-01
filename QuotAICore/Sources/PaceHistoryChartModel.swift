@@ -7,6 +7,8 @@ public enum PaceHistoryChartLayer: String, CaseIterable, Hashable, Sendable {
     case even
     case names
     case icons
+    /// Saved-reading marks along each quota series (end tips stay separate).
+    case readings
     /// Discrepancy and Codex window bands are independent legend layers.
     case disc
     case codexWindows
@@ -80,6 +82,58 @@ public enum PaceHistoryChartModel {
         }
     }
 
+    /// Keep the portion inside the visible elapsed range, adding intersections at its edges.
+    /// Used for tests and callers that need a hard clip; chart drawing leaves Charts to
+    /// clip marks to the plot box.
+    public static func clippedPoints(
+        _ points: [PaceHistoryChartPoint], to domain: ClosedRange<Double>
+    ) -> [PaceHistoryChartPoint] {
+        var visible = points.filter { domain.contains($0.elapsedPct) }
+        func intersection(at x: Double) -> PaceHistoryChartPoint? {
+            guard points.first.map({ $0.elapsedPct < x }) == true,
+                  points.last.map({ $0.elapsedPct > x }) == true,
+                  let used = PaceHistoryInterpolation.usedPct(samples: points, atElapsed: x) else { return nil }
+            return PaceHistoryChartPoint(elapsedPct: x, usedPct: used)
+        }
+        if visible.first?.elapsedPct != domain.lowerBound,
+           let first = intersection(at: domain.lowerBound) {
+            visible.insert(first, at: 0)
+        }
+        if visible.last?.elapsedPct != domain.upperBound,
+           let last = intersection(at: domain.upperBound) {
+            visible.append(last)
+        }
+        return visible
+    }
+
+    /// Elapsed % values that should receive a reading mark.
+    ///
+    /// - Always restricted to `domain` (context samples outside the zoom window stay unmarked).
+    /// - `spacing == 0` keeps every in-domain sample (zoomed charts).
+    /// - `spacing > 0` keeps the first in-domain sample, then samples at least `spacing` apart,
+    ///   and always the last in-domain sample.
+    public static func markableElapsedPercents(
+        samples: [Double],
+        domain: ClosedRange<Double>,
+        spacing: Double
+    ) -> Set<Double> {
+        let inDomain = samples.filter { domain.contains($0) }
+        guard let first = inDomain.first, let last = inDomain.last else { return [] }
+        guard spacing > 0 else { return Set(inDomain) }
+        var kept: [Double] = [first]
+        var lastKept = first
+        for elapsed in inDomain.dropFirst() {
+            if elapsed - lastKept >= spacing || elapsed == last {
+                kept.append(elapsed)
+                lastKept = elapsed
+            }
+        }
+        if kept.last != last {
+            kept.append(last)
+        }
+        return Set(kept)
+    }
+
     /// Layers that should paint given the legend filter set (empty → none).
     public static func visibleLayers(from filters: Set<PaceHistoryChartLayer>) -> Set<PaceHistoryChartLayer> {
         filters
@@ -116,5 +170,29 @@ public enum PaceHistoryInterpolation {
             }
         }
         return samples[samples.count - 1].usedPct
+    }
+}
+
+/// Classifies a plotted reading or linear estimate at the pointer.
+public enum PaceHistoryReadingPresentation {
+    public enum Reading: Equatable {
+        case saved(PaceHistorySample)
+        case estimated(Double)
+    }
+
+    public static func reading(
+        _ samples: [PaceHistorySample], at elapsed: Double, snap: Double
+    ) -> Reading? {
+        let right = samples.firstIndex { $0.elapsedPct >= elapsed } ?? samples.endIndex
+        let neighbors = [right, right - 1].filter { samples.indices.contains($0) }.map { samples[$0] }
+        if let nearest = neighbors.min(by: { abs($0.elapsedPct - elapsed) < abs($1.elapsedPct - elapsed) }),
+           abs(nearest.elapsedPct - elapsed) <= snap {
+            return .saved(nearest)
+        }
+        guard right > 0, right < samples.count else { return nil }
+        let before = samples[right - 1]
+        let after = samples[right]
+        let fraction = (elapsed - before.elapsedPct) / (after.elapsedPct - before.elapsedPct)
+        return .estimated(before.usedPct + fraction * (after.usedPct - before.usedPct))
     }
 }

@@ -21,6 +21,8 @@ enum RingIcon {
         var remaining: String?
         var quotaColor: NSColor?
         var blinkOff: Bool
+        /// When set, overrides `Reading.quotaRemaining` for this lobe only (lockout recover paint).
+        var quotaShowsRemaining: Bool? = nil
     }
 
     struct CodexSplit {
@@ -48,6 +50,25 @@ enum RingIcon {
         /// Parallel to `usedPcts`. Off beat of the bar-style significant-pace blink.
         var blinkOff: [Bool] = []
         var codexSplit: CodexSplit? = nil
+        /// When set (0…1), draw exhausted lockout recovery: dim dial under a clockwise pie reveal.
+        /// Nil keeps ordinary quota fill. Preview / proposed menu-bar path until product approval.
+        var lockoutRevealPct: Double? = nil
+        /// Bright layer under the pie clip. Dim base always uses this dial’s body (exhausted combo).
+        /// Nil → reuse the same body (legacy same-dial reveal).
+        var lockoutRevealBright: LockoutRevealBright? = nil
+        /// Static pale last-read paint (same alphas as lockout dim). Used for Blocked preview.
+        var paleReading: Bool = false
+    }
+
+    /// What the lockout pie reveals as it grows.
+    enum LockoutRevealBright {
+        /// Full weekly ring only (no 5h top segment). Earlier preview experiment.
+        case fullWeekly(SplitPeriod)
+        /// Combo split with recovered 5h (green + full) and the current weekly lobe.
+        case recoveredCombo(short: SplitPeriod, weekly: SplitPeriod)
+        /// Live weekly elapsed at normal strength; pie reveals white used fill + dark center mark.
+        /// Countdown ink is drawn red on top (not pie-clipped).
+        case liveWeeklyIcon(SplitPeriod)
     }
 
     private struct Metrics {
@@ -242,17 +263,163 @@ enum RingIcon {
         ink: NSColor,
         metrics m: Metrics
     ) {
+        // Lockout timeout label sits on top in near-white — not dimmed / not pie-clipped.
+        let lockoutTimeoutOnTop = dial.lockoutRevealPct != nil
+            && ringCenter == .remaining
+            && !(dial.remaining?.isEmpty ?? true)
+        let bodyCenter: RingCenterContent = lockoutTimeoutOnTop ? .none : ringCenter
+
+        if let reveal = dial.lockoutRevealPct {
+            let pct = min(max(reveal, 0), 1)
+            if case .liveWeeklyIcon(let weekly) = dial.lockoutRevealBright {
+                // F: outer elapsed stays normal; empty used track only.
+                // Pie reveals white quota fill + dark center mark (neutral, not pace green).
+                let revealFill = NSColor.white
+                let revealMark = NSColor.black.withAlphaComponent(0.78)
+                var base = dial
+                base.codexSplit = nil
+                base.usedPcts = [nil]
+                base.brandColors = [nil]
+                base.avatarColor = revealFill
+                base.elapsedPct = weekly.elapsedPct
+                base.segmentCount = 7
+                base.remaining = dial.remaining ?? weekly.remaining
+                base.displayedUsedIndex = 0
+                base.blinkOff = [false]
+                drawDialBody(base, at: center, colorMode: colorMode, ringCenter: .none,
+                             avatarColor: revealFill, reading: reading, ink: ink, metrics: m, lockoutDim: false)
+                if pct > 0.001 {
+                    NSGraphicsContext.saveGraphicsState()
+                    addPieRevealClip(at: center, fraction: pct, radius: m.outerR + m.timelineStroke)
+                    var revealed = base
+                    revealed.usedPcts = [weekly.usedPct]
+                    revealed.brandColors = [revealFill]
+                    revealed.blinkOff = [weekly.blinkOff]
+                    drawDialBody(revealed, at: center, colorMode: colorMode, ringCenter: .none,
+                                 avatarColor: revealFill, reading: reading, ink: ink, metrics: m, lockoutDim: false)
+                    drawCenterAvatar(dial.avatar, at: center, avatarColor: revealMark, opacity: 1, metrics: m)
+                    NSGraphicsContext.restoreGraphicsState()
+                }
+            } else {
+                drawDialBody(dial, at: center, colorMode: colorMode, ringCenter: bodyCenter,
+                             avatarColor: avatarColor, reading: reading, ink: ink, metrics: m, lockoutDim: true)
+                if pct > 0.001 {
+                    NSGraphicsContext.saveGraphicsState()
+                    addPieRevealClip(at: center, fraction: pct, radius: m.outerR + m.timelineStroke)
+                    drawLockoutRevealBright(
+                        dial.lockoutRevealBright, fallback: dial, at: center, colorMode: colorMode,
+                        ringCenter: bodyCenter, avatarColor: avatarColor, reading: reading, ink: ink, metrics: m
+                    )
+                    NSGraphicsContext.restoreGraphicsState()
+                }
+            }
+            if lockoutTimeoutOnTop, let rem = dial.remaining {
+                // Lockout countdown stays red on top of the white pie / dark field.
+                let countdownRed = NSColor(srgbRed: 0xfc / 255, green: 0x87 / 255, blue: 0x80 / 255, alpha: 1)
+                drawCenterRemaining(rem, at: center, font: m.centerFont, kern: m.centerKern,
+                                    ink: countdownRed)
+            }
+        } else {
+            drawDialBody(dial, at: center, colorMode: colorMode, ringCenter: ringCenter,
+                         avatarColor: avatarColor, reading: reading, ink: ink, metrics: m,
+                         lockoutDim: dial.paleReading)
+        }
+    }
+
+    private static func drawCenterAvatar(
+        _ avatar: BarIcon.Avatar,
+        at center: CGPoint,
+        avatarColor: NSColor,
+        opacity: CGFloat,
+        metrics m: Metrics
+    ) {
+        let stroke = m.singleStroke
+        let innerR = usedRadiusTimeline(index: 0, stroke: stroke, metrics: m)
+        let inset: CGFloat
+        switch avatar {
+        case .cursor, .grok: inset = 0.5
+        case .codex: inset = 0.8
+        }
+        let s = max(0, (innerR - stroke / 2 - inset) * 2)
+        BarIcon.drawAvatar(
+            avatar,
+            in: NSRect(x: center.x - s / 2, y: center.y - s / 2, width: s, height: s),
+            ink: avatarColor,
+            opacity: opacity
+        )
+    }
+
+    private static func drawLockoutRevealBright(
+        _ bright: LockoutRevealBright?,
+        fallback dial: Dial,
+        at center: CGPoint,
+        colorMode: IconColorMode,
+        ringCenter: RingCenterContent,
+        avatarColor: NSColor,
+        reading: Reading,
+        ink: NSColor,
+        metrics m: Metrics
+    ) {
+        switch bright {
+        case .fullWeekly(let weekly):
+            var body = dial
+            body.codexSplit = nil
+            body.usedPcts = [weekly.usedPct]
+            body.brandColors = [weekly.quotaColor]
+            body.avatarColor = .white
+            body.elapsedPct = weekly.elapsedPct
+            body.segmentCount = 7
+            // Keep an explicit lockout timeout label when present.
+            body.remaining = dial.remaining ?? weekly.remaining
+            body.displayedUsedIndex = 0
+            body.blinkOff = [weekly.blinkOff]
+            drawDialBody(body, at: center, colorMode: colorMode, ringCenter: ringCenter,
+                         avatarColor: .white, reading: reading, ink: ink, metrics: m, lockoutDim: false)
+        case .recoveredCombo(let short, let weekly):
+            drawCodexSplit(
+                .init(short: short, weekly: weekly),
+                at: center, reading: reading, colorMode: colorMode,
+                ringCenter: ringCenter, centerRemaining: dial.remaining,
+                ink: ink, metrics: m, lockoutDim: false
+            )
+        case .liveWeeklyIcon:
+            // Drawn in `drawDial` (rings unclipped + icon pie). Nothing here.
+            break
+        case nil:
+            drawDialBody(dial, at: center, colorMode: colorMode, ringCenter: ringCenter,
+                         avatarColor: avatarColor, reading: reading, ink: ink, metrics: m, lockoutDim: false)
+        }
+    }
+
+    private static func drawDialBody(
+        _ dial: Dial,
+        at center: CGPoint,
+        colorMode: IconColorMode,
+        ringCenter: RingCenterContent,
+        avatarColor: NSColor,
+        reading: Reading,
+        ink: NSColor,
+        metrics m: Metrics,
+        lockoutDim: Bool
+    ) {
         if let split = dial.codexSplit {
             drawCodexSplit(split, at: center, reading: reading, colorMode: colorMode,
-                           ringCenter: ringCenter, ink: ink, metrics: m)
+                           ringCenter: ringCenter, centerRemaining: dial.remaining,
+                           ink: ink, metrics: m, lockoutDim: lockoutDim)
             return
         }
         let stroke = dial.usedPcts.count > 1 ? m.quotaStroke : m.singleStroke
         let hasTimeline = dial.elapsedPct != nil
+        let trackAlpha: CGFloat = lockoutDim ? 0.12 : 0.22
+        let elapsedAlpha: CGFloat = lockoutDim ? 0.28 : 0.92
+        let emptyAlpha: CGFloat = lockoutDim ? 0.10 : 0.18
+        let fillAlpha: CGFloat = lockoutDim ? 0.32 : 1
+        let avatarOpacity: CGFloat = lockoutDim ? 0.28 : 0.5
 
         if let elapsed = dial.elapsedPct {
             drawTimelineTrack(at: center, elapsedPct: elapsed, segmentCount: dial.segmentCount,
-                              showsRemaining: reading.timeRemaining, ink: ink, metrics: m)
+                              showsRemaining: reading.timeRemaining, ink: ink, metrics: m,
+                              trackAlpha: trackAlpha, elapsedAlpha: elapsedAlpha)
         }
 
         for (index, used) in dial.usedPcts.enumerated() {
@@ -262,18 +429,19 @@ enum RingIcon {
             let brand = index < dial.brandColors.count ? dial.brandColors[index] : nil
             let tint = colorMode == .byLevel ? brand : nil
             let fill = RingDialSegments.progressRange(used, showsRemaining: reading.quotaRemaining)
-            let emptyTint = fill?.isEmpty != false ? tint?.withAlphaComponent(0.45) : nil
-            strokeFullCircle(at: center, radius: radius, color: emptyTint ?? ink.withAlphaComponent(0.18), width: stroke)
+            let emptyTint = fill?.isEmpty != false ? tint?.withAlphaComponent(lockoutDim ? 0.22 : 0.45) : nil
+            strokeFullCircle(at: center, radius: radius, color: emptyTint ?? ink.withAlphaComponent(emptyAlpha), width: stroke)
             guard let fill, !fill.isEmpty else { continue }
 
             let color = tint ?? ink
             let blinkOff = index < dial.blinkOff.count && dial.blinkOff[index]
+            let drawn = blinkOff ? color.withAlphaComponent(0.35 * fillAlpha) : color.withAlphaComponent(fillAlpha)
             strokePctArc(
                 at: center,
                 radius: radius,
                 fromPct: fill.lowerBound,
                 toPct: fill.upperBound,
-                color: blinkOff ? color.withAlphaComponent(0.35) : color,
+                color: drawn,
                 width: stroke
             )
         }
@@ -283,7 +451,8 @@ enum RingIcon {
             break
         case .remaining:
             if let rem = dial.remaining, !rem.isEmpty {
-                drawCenterRemaining(rem, at: center, font: m.centerFont, kern: m.centerKern, ink: ink)
+                drawCenterRemaining(rem, at: center, font: m.centerFont, kern: m.centerKern,
+                                    ink: ink.withAlphaComponent(lockoutDim ? 0.35 : 1))
             }
         case .icon:
             guard dial.showAvatar else { break }
@@ -291,7 +460,7 @@ enum RingIcon {
             let innerR = hasTimeline
                 ? usedRadiusTimeline(index: last, stroke: stroke, metrics: m)
                 : usedRadiusWithoutTimeline(index: last, stroke: stroke, metrics: m)
-            // Radial inset chosen for each mark; preserve the shared 50% opacity.
+            // Radial inset chosen for each mark; preserve the shared opacity (dimmed under lockout).
             let inset: CGFloat
             switch dial.avatar {
             case .cursor: inset = 0.5
@@ -303,17 +472,44 @@ enum RingIcon {
                 dial.avatar,
                 in: NSRect(x: center.x - s / 2, y: center.y - s / 2, width: s, height: s),
                 ink: avatarColor,
-                opacity: 0.5
+                opacity: avatarOpacity
             )
         }
     }
 
+    /// Clockwise pie from 12 o’clock — same angle convention as `strokePctArc` in the flipped image.
+    private static func addPieRevealClip(at c: CGPoint, fraction: Double, radius: CGFloat) {
+        let pct = min(max(fraction, 0), 1)
+        if pct >= 0.999 { return }
+        if pct <= 0.001 {
+            NSBezierPath(rect: .zero).addClip()
+            return
+        }
+        let startAngle = -90.0
+        let endAngle = -90.0 + pct * 360
+        let path = NSBezierPath()
+        path.move(to: c)
+        path.line(to: NSPoint(
+            x: c.x + radius * Foundation.cos(startAngle * .pi / 180),
+            y: c.y + radius * Foundation.sin(startAngle * .pi / 180)
+        ))
+        path.appendArc(withCenter: c, radius: radius, startAngle: startAngle, endAngle: endAngle, clockwise: false)
+        path.close()
+        path.addClip()
+    }
+
     private static func drawCodexSplit(
         _ split: CodexSplit, at center: CGPoint, reading: Reading, colorMode: IconColorMode,
-        ringCenter: RingCenterContent, ink: NSColor, metrics m: Metrics
+        ringCenter: RingCenterContent, centerRemaining: String? = nil,
+        ink: NSColor, metrics m: Metrics, lockoutDim: Bool = false
     ) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         let usedR = usedRadiusTimeline(index: 0, stroke: m.singleStroke, metrics: m)
+        let trackAlpha: CGFloat = lockoutDim ? 0.12 : 0.22
+        let elapsedAlpha: CGFloat = lockoutDim ? 0.28 : 0.92
+        let emptyAlpha: CGFloat = lockoutDim ? 0.10 : 0.18
+        let fillAlpha: CGFloat = lockoutDim ? 0.32 : 1
+        let avatarOpacity: CGFloat = lockoutDim ? 0.28 : 0.5
 
         func paint(_ period: SplitPeriod, on lobe: ClosedRange<CGFloat>, count: Int) {
             func fill(_ span: Range<Double>, radius: CGFloat, stroke: CGFloat, ink: NSColor) {
@@ -350,30 +546,44 @@ enum RingIcon {
                 let start = Double(index) * (segment + gap)
                 let end = index == count - 1 ? 100 : start + segment
                 let span = start..<end
-                fill(span, radius: m.outerR, stroke: m.timelineStroke, ink: ink.withAlphaComponent(0.22))
+                fill(span, radius: m.outerR, stroke: m.timelineStroke, ink: ink.withAlphaComponent(trackAlpha))
                 if let elapsed {
                     fill(elapsed.clamped(to: span), radius: m.outerR, stroke: m.timelineStroke,
-                         ink: ink.withAlphaComponent(0.92))
+                         ink: ink.withAlphaComponent(elapsedAlpha))
                 }
             }
-            let quota = RingDialSegments.progressRange(period.usedPct, showsRemaining: reading.quotaRemaining)
+            let showsQuotaRemaining = period.quotaShowsRemaining ?? reading.quotaRemaining
+            let quota = RingDialSegments.progressRange(period.usedPct, showsRemaining: showsQuotaRemaining)
             let tint = colorMode == .byLevel ? period.quotaColor : nil
-            let emptyTint = quota?.isEmpty != false ? tint?.withAlphaComponent(0.45) : nil
-            fill(0..<100, radius: usedR, stroke: m.singleStroke, ink: emptyTint ?? ink.withAlphaComponent(0.18))
+            let emptyTint = quota?.isEmpty != false
+                ? tint?.withAlphaComponent(lockoutDim ? 0.22 : 0.45)
+                : nil
+            fill(0..<100, radius: usedR, stroke: m.singleStroke, ink: emptyTint ?? ink.withAlphaComponent(emptyAlpha))
             if let quota {
                 let quotaInk = tint ?? ink
-                fill(quota, radius: usedR, stroke: m.singleStroke,
-                     ink: period.blinkOff ? quotaInk.withAlphaComponent(0.35) : quotaInk)
+                let drawn = period.blinkOff
+                    ? quotaInk.withAlphaComponent(0.35 * fillAlpha)
+                    : quotaInk.withAlphaComponent(fillAlpha)
+                fill(quota, radius: usedR, stroke: m.singleStroke, ink: drawn)
             }
         }
 
         if let short = split.short { paint(short, on: -75...75, count: 5) }
         paint(split.weekly, on: 75...285, count: 7)
-        // Two reset times cannot share the center. The beside-meter labels retain both.
-        if ringCenter != .none {
+        // Two reset times cannot share the center. Timeout / remaining can occupy it
+        // when requested (lockout timer); otherwise the Codex mark. Beside labels keep both.
+        switch ringCenter {
+        case .none:
+            break
+        case .remaining:
+            if let rem = centerRemaining, !rem.isEmpty {
+                drawCenterRemaining(rem, at: center, font: m.centerFont, kern: m.centerKern,
+                                    ink: ink.withAlphaComponent(lockoutDim ? 0.35 : 1))
+            }
+        case .icon:
             let size = 2 * (usedR - m.singleStroke / 2 - 0.8)
             BarIcon.drawAvatar(.codex, in: CGRect(x: center.x - size / 2, y: center.y - size / 2,
-                                                  width: size, height: size), ink: ink, opacity: 0.5)
+                                                  width: size, height: size), ink: ink, opacity: avatarOpacity)
         }
     }
 
@@ -390,11 +600,12 @@ enum RingIcon {
     }
 
     private static func drawTimelineTrack(
-        at c: CGPoint, elapsedPct: Double, segmentCount: Int?, showsRemaining: Bool, ink: NSColor, metrics m: Metrics
+        at c: CGPoint, elapsedPct: Double, segmentCount: Int?, showsRemaining: Bool, ink: NSColor, metrics m: Metrics,
+        trackAlpha: CGFloat = 0.22, elapsedAlpha: CGFloat = 0.92
     ) {
         let progress = RingDialSegments.progressRange(elapsedPct, showsRemaining: showsRemaining)
-        let track = ink.withAlphaComponent(0.22)
-        let highlight = ink.withAlphaComponent(0.92)
+        let track = ink.withAlphaComponent(trackAlpha)
+        let highlight = ink.withAlphaComponent(elapsedAlpha)
         if let segmentCount {
             for span in ElapsedRingSegmentation.spans(count: segmentCount, radius: Double(m.outerR)) {
                 strokePctArc(at: c, radius: m.outerR, fromPct: span.start, toPct: span.end, color: track, width: m.timelineStroke)

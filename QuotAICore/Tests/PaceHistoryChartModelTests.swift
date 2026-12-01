@@ -2,6 +2,57 @@ import XCTest
 @testable import QuotAICore
 
 final class PaceHistoryChartModelTests: XCTestCase {
+    func testHoverMarksValuesBetweenReadingsAsEstimatedEvenAcrossLongGaps() {
+        let start = Date(timeIntervalSinceReferenceDate: 0)
+        func point(_ x: Double, _ y: Double, minutes: Double) -> PaceHistorySample {
+            PaceHistorySample(meterId: .grok, usedPct: y, elapsedPct: x,
+                              timestamp: start.addingTimeInterval(minutes * 60), periodStart: start)
+        }
+        let a = point(55, 44, minutes: 0)
+        let b = point(57, 48, minutes: 60)
+        let c = point(72, 0, minutes: 1_468)
+        let readings = [a, b, c]
+        XCTAssertEqual(PaceHistoryReadingPresentation.reading(readings, at: 57.1, snap: 0.2), .saved(b))
+        XCTAssertEqual(PaceHistoryReadingPresentation.reading(readings, at: 56, snap: 0.2), .estimated(46))
+        XCTAssertEqual(PaceHistoryReadingPresentation.reading(readings, at: 64.5, snap: 0.2), .estimated(24))
+        XCTAssertNil(PaceHistoryReadingPresentation.reading(readings, at: 80, snap: 0.2))
+    }
+
+    func testZoomClipsContinuousTraceAtVisibleEdges() {
+        let trace = [
+            PaceHistoryChartPoint(elapsedPct: 20, usedPct: 45),
+            PaceHistoryChartPoint(elapsedPct: 80, usedPct: 15)
+        ]
+        XCTAssertEqual(PaceHistoryChartModel.clippedPoints(trace, to: 40...60), [
+            PaceHistoryChartPoint(elapsedPct: 40, usedPct: 35),
+            PaceHistoryChartPoint(elapsedPct: 60, usedPct: 25)
+        ])
+        XCTAssertEqual(PaceHistoryChartModel.clippedPoints(trace, to: 0...20), [trace[0]])
+        XCTAssertTrue(PaceHistoryChartModel.clippedPoints(trace, to: 90...100).isEmpty)
+    }
+
+    func testMarkableElapsedKeepsEveryInDomainSampleWhenSpacingIsZero() {
+        let samples = [38.0, 40.0, 41.5, 43.0, 45.0, 52.0]
+        XCTAssertEqual(
+            PaceHistoryChartModel.markableElapsedPercents(
+                samples: samples, domain: 40...45, spacing: 0
+            ),
+            [40.0, 41.5, 43.0, 45.0]
+        )
+    }
+
+    func testMarkableElapsedHonorsSpacingAndAlwaysKeepsDomainEnds() {
+        let samples = Array(stride(from: 0.0, through: 100.0, by: 0.5))
+        let marked = PaceHistoryChartModel.markableElapsedPercents(
+            samples: samples, domain: 0...100, spacing: 5
+        )
+        XCTAssertTrue(marked.contains(0))
+        XCTAssertTrue(marked.contains(100))
+        XCTAssertFalse(marked.contains(0.5))
+        XCTAssertTrue(marked.contains(5))
+        XCTAssertEqual(marked.count, 21)
+    }
+
     func testOverBoundaryUsesPaceAlertBands() {
         let thresholds = PaceAlertThresholds.default
         let points = PaceHistoryChartModel.overBoundary(thresholds: thresholds)
@@ -30,8 +81,9 @@ final class PaceHistoryChartModelTests: XCTestCase {
     func testLayerCasesIncludeBothAdvancedGroups() {
         XCTAssertEqual(
             Set(PaceHistoryChartLayer.allCases),
-            [.over, .under, .even, .names, .icons, .disc, .codexWindows]
+            [.over, .under, .even, .names, .icons, .readings, .disc, .codexWindows]
         )
+        XCTAssertEqual(PaceHistoryChartLayer.readings.rawValue, "readings")
         XCTAssertEqual(PaceHistoryChartLayer.disc.rawValue, "disc")
         XCTAssertEqual(PaceHistoryChartLayer.codexWindows.rawValue, "codexWindows")
     }
