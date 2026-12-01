@@ -7,7 +7,7 @@ When recording a feature proposal, check existing GitHub issues, including close
 
 ### CI/CD
 
-PR and `main` run `make test`; tag `v*` runs test → DMG → GitHub Release. See `docs/agents/ci-cd.md`.
+PR runs `make test`; tag `v*` runs DMG → GitHub Release. See `docs/agents/ci-cd.md`.
 
 ### Application specifications
 
