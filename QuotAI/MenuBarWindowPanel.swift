@@ -554,6 +554,7 @@ struct MenuBarWindowPanel: View {
                 series: historySeries,
                 showOtherModels: showOtherModels,
                 discrepancyClusters: discrepancyClustersForChart(in: cursorPeriod),
+                midWindowQuotaResets: midWindowQuotaResetsForChart(in: historySeries),
                 cursorPeriod: cursorPeriod,
                 quotaHistory: store.paceHistoryStore,
                 codexHistoryAccountID: accountID,
@@ -644,6 +645,17 @@ struct MenuBarWindowPanel: View {
         )
     }
 
+    private func midWindowQuotaResetsForChart(
+        in series: [PaceHistoryMeterId: [PaceHistorySample]]
+    ) -> [MidWindowQuotaResetEvent] {
+        let plotted = Set(series.keys)
+        return store.midWindowQuotaResetEvents.filter { plotted.contains($0.meterId) }
+    }
+
+    private var latestPlottedMidWindowReset: MidWindowQuotaResetEvent? {
+        midWindowQuotaResetsForChart(in: historySeries).last
+    }
+
     private var showsBlockedNotice: Bool {
         store.codex.enabled
             && CodexQuotaSnapshot.shouldShowBlockedNotice(
@@ -656,10 +668,15 @@ struct MenuBarWindowPanel: View {
         store.discrepancyDetectionEnabled && store.cursorDiscrepancyEvents.last != nil
     }
 
+    private var showsMidWindowResetNotice: Bool {
+        latestPlottedMidWindowReset != nil
+    }
+
     private var showsNoticeStack: Bool {
         store.authError != nil
             || !failedRefreshProviders.isEmpty
             || showsDiscrepancyNotice
+            || showsMidWindowResetNotice
             || (showsBlockedNotice && quotaView == .list)
     }
 
@@ -686,6 +703,14 @@ struct MenuBarWindowPanel: View {
                     title: "Cursor usage discrepancy",
                     when: discrepancyWhen(for: event),
                     body: discrepancyText(for: event)
+                )
+            }
+
+            if let reset = latestPlottedMidWindowReset {
+                panelNotice(
+                    title: "Mid-window quota reset",
+                    when: midWindowResetWhen(for: reset),
+                    body: midWindowResetText(for: reset)
                 )
             }
 
@@ -743,6 +768,26 @@ struct MenuBarWindowPanel: View {
         let models = event.displayModelLabel
         let modelsSuffix = models == "—" ? "" : " · \(models)"
         return "\(direction)\(modelsSuffix)"
+    }
+
+    private func midWindowResetWhen(for event: MidWindowQuotaResetEvent) -> String {
+        event.afterTimestamp.formatted(
+            .dateTime.day().month(.abbreviated).year().hour().minute()
+        )
+    }
+
+    private func midWindowResetText(for event: MidWindowQuotaResetEvent) -> String {
+        let meter: String
+        switch event.meterId {
+        case .cursor: meter = "Cursor Models"
+        case .other: meter = "Other Models"
+        case .grok: meter = "Grok Bot"
+        case .codex(let id):
+            meter = store.codex.displayWindows.first(where: { $0.id == id })?.title ?? "Codex"
+        }
+        let before = String(format: "%.1f", event.beforeUsedPct)
+        let after = String(format: "%.1f", event.afterUsedPct)
+        return "\(meter): \(before)% → \(after)% used"
     }
 
     // MARK: - Actions

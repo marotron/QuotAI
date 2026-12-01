@@ -210,6 +210,47 @@ public final class PaceHistorySampleStore: @unchecked Sendable {
         return samples.filter { $0.meterId == meterId }
     }
 
+    /// Active series plus each meter’s previous full-resolution archive (for one-shot anomaly backfill).
+    public func retainedFullResolutionSeries() -> [[PaceHistorySample]] {
+        lock.lock()
+        defer { lock.unlock() }
+        var meters = Set(samples.map(Meter.init))
+        for readings in archive.previous {
+            if let first = readings.first { meters.insert(Meter(first)) }
+        }
+        var groups: [[PaceHistorySample]] = []
+        for meter in meters {
+            let active = samples.filter { Meter($0) == meter }
+            if !active.isEmpty { groups.append(active) }
+            if let previous = archive.previous.first(where: { $0.first.map(Meter.init) == meter }), !previous.isEmpty {
+                groups.append(previous)
+            }
+        }
+        return groups
+    }
+
+    /// Period starts still retained at full resolution (active + previous) for mid-window reset pruning.
+    public func retainedFullResolutionPeriods() -> [(meterId: PaceHistoryMeterId, accountID: String?, periodStart: Date)] {
+        lock.lock()
+        defer { lock.unlock() }
+        var periods: [(PaceHistoryMeterId, String?, Date)] = []
+        var seen = Set<Meter>()
+        for sample in samples {
+            let meter = Meter(sample)
+            guard !seen.contains(meter) else { continue }
+            seen.insert(meter)
+            if let start = samples.last(where: { Meter($0) == meter })?.periodStart {
+                periods.append((meter.id, meter.accountID, start))
+            }
+        }
+        for readings in archive.previous {
+            guard let first = readings.first else { continue }
+            let meter = Meter(first)
+            periods.append((meter.id, meter.accountID, first.periodStart))
+        }
+        return periods
+    }
+
     /// Full-resolution evidence only. Compact chart cells never feed Codex estimates.
     public func weeklySeries(for week: CodexWeeklyHistoryPeriod, accountID: String? = nil) -> [PaceHistorySample] {
         lock.lock()

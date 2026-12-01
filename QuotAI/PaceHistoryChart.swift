@@ -10,6 +10,8 @@ struct PaceHistoryChart: View {
     var showOtherModels: Bool
     /// Precomputed discrepancy clusters for soft grey bands + advanced strip.
     var discrepancyClusters: [CursorDiscrepancyCluster] = []
+    /// Mid-window used-% cliffs for the currently plotted meters.
+    var midWindowQuotaResets: [MidWindowQuotaResetEvent] = []
     var cursorPeriod: ClosedRange<Date>? = nil
     var quotaHistory: PaceHistorySampleStore? = nil
     var codexHistoryAccountID: String? = nil
@@ -47,17 +49,20 @@ struct PaceHistoryChart: View {
     @State private var selectedClusterID: String?
     @State private var selectedCodexWindowID: CodexAdvancedWindow.ID?
     @State private var selectedDiscrepancyEventID: CursorDiscrepancyEvent.ID?
+    @State private var selectedQuotaResetID: MidWindowQuotaResetEvent.ID?
     /// Hover-expanding legend chip title (Over / Under / Ideal).
     @State private var hoveredLegendChip: String?
 
     private enum AdvancedTab: String, Hashable {
         case discrepancies
         case codex
+        case resets
 
         var chartLayer: PaceHistoryChartLayer {
             switch self {
             case .discrepancies: return .disc
             case .codex: return .codexWindows
+            case .resets: return .quotaResets
             }
         }
     }
@@ -141,6 +146,7 @@ struct PaceHistoryChart: View {
     private static let tertiary = Color(red: 0x8e / 255, green: 0x8e / 255, blue: 0x93 / 255)
     private static let discColor = Color(red: 0x7c / 255, green: 0x3a / 255, blue: 0xed / 255)
     private static let codexBandColor = Color(red: 0x14 / 255, green: 0xb8 / 255, blue: 0xa6 / 255)
+    private static let quotaResetColor = Color(red: 0xf5 / 255, green: 0x9e / 255, blue: 0x0b / 255)
     /// ~1.5pt min band width in elapsed-% space at `plotW`.
     private var discMinElapsedSpan: Double { Double(1.5 / plotW * 100) }
 
@@ -181,6 +187,7 @@ struct PaceHistoryChart: View {
         Chart {
             discBandMarks
             codexShortWindowMarks
+            quotaResetBandMarks
             overMarks
             underMarks
             evenMarks
@@ -485,12 +492,41 @@ struct PaceHistoryChart: View {
     }
 
     @ChartContentBuilder
+    private var quotaResetBandMarks: some ChartContent {
+        if showsAdvancedLayer(.quotaResets) {
+            ForEach(midWindowQuotaResets) { event in
+                if let span = clippedToDomain(paintedQuotaResetSpan(for: event)) {
+                    RectangleMark(
+                        xStart: .value("ResetStart", span.lo),
+                        xEnd: .value("ResetEnd", span.hi),
+                        yStart: .value("Bottom", 0.0),
+                        yEnd: .value("Top", 100.0)
+                    )
+                    .foregroundStyle(Self.quotaResetColor.opacity(0.13))
+                }
+            }
+        }
+    }
+
+    @ChartContentBuilder
     private var advancedSelectionMarks: some ChartContent {
         if showsAdvancedLayer(.codexWindows),
            let id = selectedCodexWindowID,
            let row = codexAdvancedRows.first(where: { $0.id == id }),
            let span = chartSpan(for: row), let clipped = clippedToDomain(span) {
             selectedBand(clipped, color: Self.codexBandColor)
+        }
+        if showsAdvancedLayer(.quotaResets), advancedTab == .resets,
+           let resetID = selectedQuotaResetID,
+           let event = midWindowQuotaResets.first(where: { $0.id == resetID }),
+           let clipped = clippedToDomain(paintedQuotaResetSpan(for: event)) {
+            selectedBand(clipped, color: Self.quotaResetColor)
+            let elapsed = event.afterElapsedPct
+            if xDomain.contains(elapsed) {
+                RuleMark(x: .value("Quota reset", elapsed))
+                    .foregroundStyle(Self.quotaResetColor.opacity(0.85))
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+            }
         }
         if showsAdvancedLayer(.disc), advancedTab == .discrepancies,
            let eventID = selectedDiscrepancyEventID,
@@ -511,6 +547,12 @@ struct PaceHistoryChart: View {
                   let clipped = clippedToDomain(paintedDiscSpan(for: cluster)) {
             selectedBand(clipped, color: Self.discColor)
         }
+    }
+
+    private func paintedQuotaResetSpan(for event: MidWindowQuotaResetEvent) -> (lo: Double, hi: Double) {
+        let halfWidth = max(discMinElapsedSpan / 2, (xDomain.upperBound - xDomain.lowerBound) * 3 / plotW)
+        let elapsed = event.afterElapsedPct
+        return (elapsed - halfWidth, elapsed + halfWidth)
     }
 
     private func selectedBand(_ span: (lo: Double, hi: Double), color: Color) -> some ChartContent {
@@ -869,6 +911,7 @@ struct PaceHistoryChart: View {
     private var advancedToggle: some View {
         let discCount = discrepancyEventCount
         let shortCount = codexAdvancedRows.count
+        let resetCount = midWindowQuotaResets.count
         return Button {
             setAdvancedOpen(!advancedOpen)
         } label: {
@@ -884,8 +927,8 @@ struct PaceHistoryChart: View {
         .help(advancedOpen ? "Hide advanced" : "Advanced")
         .accessibilityLabel(
             advancedOpen
-                ? "Advanced, \(discCount) discrepancies, \(shortCount) Codex 5-hour windows"
-                : "Show advanced, \(discCount) discrepancies, \(shortCount) Codex 5-hour windows"
+                ? "Advanced, \(discCount) discrepancies, \(shortCount) Codex 5-hour windows, \(resetCount) mid-window resets"
+                : "Show advanced, \(discCount) discrepancies, \(shortCount) Codex 5-hour windows, \(resetCount) mid-window resets"
         )
         .accessibilityAddTraits(advancedOpen ? .isSelected : [])
     }
@@ -904,7 +947,7 @@ struct PaceHistoryChart: View {
     private var advancedContent: some View {
         let codexRows = codexAdvancedRows
         return VStack(alignment: .leading, spacing: 8) {
-            advancedTabBar(codexCount: codexRows.count)
+            advancedTabBar(codexCount: codexRows.count, resetCount: midWindowQuotaResets.count)
             if let quotaHistory {
                 quotaHistoryPicker(quotaHistory)
             }
@@ -935,6 +978,8 @@ struct PaceHistoryChart: View {
                             .foregroundStyle(Self.tertiary)
                     }
                     codexWindowsList(codexRows)
+                case .resets:
+                    quotaResetsList
                 case nil:
                     EmptyView()
                 }
@@ -1012,7 +1057,7 @@ struct PaceHistoryChart: View {
         return endLabel(for: meter)
     }
 
-    private func advancedTabBar(codexCount: Int) -> some View {
+    private func advancedTabBar(codexCount: Int, resetCount: Int) -> some View {
         HStack(spacing: 0) {
             advancedTabButton(
                 .discrepancies,
@@ -1025,6 +1070,12 @@ struct PaceHistoryChart: View {
                 title: "Codex 5-hour windows",
                 count: codexCount,
                 color: Self.codexBandColor
+            )
+            advancedTabButton(
+                .resets,
+                title: "Resets",
+                count: resetCount,
+                color: Self.quotaResetColor
             )
         }
         .padding(2)
@@ -1044,6 +1095,7 @@ struct PaceHistoryChart: View {
         guard advancedTab != tab else { return }
         selectedCodexWindowID = nil
         selectedDiscrepancyEventID = nil
+        selectedQuotaResetID = nil
         if tab == .discrepancies { selectedClusterID = nil }
         advancedTab = tab
     }
@@ -1573,8 +1625,94 @@ struct PaceHistoryChart: View {
             stripBodyOpen = false
             selectedCodexWindowID = nil
             selectedDiscrepancyEventID = nil
+            selectedQuotaResetID = nil
             selectedClusterID = nil
         }
+    }
+
+    private var quotaResetsList: some View {
+        Group {
+            if midWindowQuotaResets.isEmpty {
+                Text("No mid-window quota resets")
+                    .foregroundStyle(Self.tertiary)
+                    .padding(.vertical, 4)
+            } else {
+                ScrollViewReader { proxy in
+                    advancedHistoryList(count: midWindowQuotaResets.count) {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            ForEach(midWindowQuotaResets) { event in
+                                quotaResetRow(event)
+                                    .id(event.id)
+                            }
+                        }
+                    }
+                    .task(id: selectedQuotaResetID) {
+                        guard let id = selectedQuotaResetID else { return }
+                        await Task.yield()
+                        if !Task.isCancelled { proxy.scrollTo(id) }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func quotaResetRow(_ event: MidWindowQuotaResetEvent) -> some View {
+        let selected = selectedQuotaResetID == event.id
+        return Button {
+            toggleQuotaReset(event)
+        } label: {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(Self.quotaResetColor.opacity(selected ? 0.9 : 0.55))
+                    .frame(width: 6, height: 6)
+                Text(quotaResetDateLabel(event))
+                    .fontWeight(selected ? .semibold : .regular)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Text(quotaResetSummary(event))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .padding(.vertical, 4)
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .background(
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(selected ? Self.quotaResetColor.opacity(0.12) : Color.clear)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(quotaResetDateLabel(event)). \(quotaResetSummary(event))")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func toggleQuotaReset(_ event: MidWindowQuotaResetEvent) {
+        if selectedQuotaResetID == event.id {
+            selectedQuotaResetID = nil
+        } else {
+            selectedQuotaResetID = event.id
+            selectedCodexWindowID = nil
+            selectedDiscrepancyEventID = nil
+            selectedClusterID = nil
+            if !showsAdvancedLayer(.quotaResets) {
+                toggleLayer(.quotaResets)
+            }
+        }
+    }
+
+    private func quotaResetDateLabel(_ event: MidWindowQuotaResetEvent) -> String {
+        event.afterTimestamp.formatted(
+            .dateTime.month(.abbreviated).day().hour().minute()
+        )
+    }
+
+    private func quotaResetSummary(_ event: MidWindowQuotaResetEvent) -> String {
+        let meter = endLabel(for: event.meterId)
+        let before = String(format: "%.1f", event.beforeUsedPct)
+        let after = String(format: "%.1f", event.afterUsedPct)
+        return "\(meter) \(before)→\(after)%"
     }
 
     private func selectCluster(atElapsed elapsed: Double) {
