@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.26.0 — 2026-12-01
+
+### Added
+
+- Detect mid-window quota resets when used % drops by 5 or more points inside the same billing window. QuotAI records the cliff, shows a panel notice, and adds an Advanced **Resets** tab with amber chart marks. Existing Grok/Cursor cliffs backfill once from saved pace history. Pace and corridor math are unchanged.
+
 ## 0.25.2 — 2026-12-01
 
 ### Fixed
