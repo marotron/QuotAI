@@ -128,6 +128,7 @@ final class PaceHistoryChartModelTests: XCTestCase {
             [.over, .under, .even, .names, .icons, .readings, .disc, .codexWindows, .quotaResets]
         )
         XCTAssertEqual(PaceHistoryChartLayer.readings.rawValue, "readings")
+        XCTAssertEqual(PaceHistoryChartLayer.defaultHiddenLayersRaw, "readings")
         XCTAssertEqual(PaceHistoryChartLayer.disc.rawValue, "disc")
         XCTAssertEqual(PaceHistoryChartLayer.codexWindows.rawValue, "codexWindows")
         XCTAssertEqual(PaceHistoryChartLayer.quotaResets.rawValue, "quotaResets")

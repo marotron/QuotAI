@@ -16,6 +16,7 @@ Providers sometimes drop used % inside an open billing window (monthly Cursor, w
 4. **Persistence:** `mid-window-quota-resets.json` via `MidWindowQuotaResetStore`. Dedup by stable id (meter + account + periodStart + after-timestamp). Retain for active + previous full-resolution periods; Settings → Account history delete clears these too.
 5. **Surfaces:** panel notice (“Mid-window quota reset”); Advanced **Resets** tab + amber `quotaResets` chart layer; no OS notification / email in v1.
 6. **Backfill:** one-shot on first store load after upgrade, scanning active + previous full-resolution pace history.
+7. **Chart region (2026-12-01):** the amber band spans the uncertainty gap — last known reading before the drop → first known reading after (`beforeElapsedPct`…`afterElapsedPct`). Do not pin a single vertical rule to the after sample; the exact reset moment is unknown.
 
 ## Follow-up (explicitly out of v1)
 

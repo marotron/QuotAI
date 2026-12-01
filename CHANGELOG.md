@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- Pace chart **Readings** marks start hidden; turn them on from the legend chip. Existing legend preferences are unchanged.
+- Mid-window **Resets** chart region spans the gap between the last known reading before the drop and the first known after (exact reset time is unknown).
+- Advanced Codex tab label uses the Codex avatar instead of the word “Codex” (`5-hour windows`).
+
 ## 0.26.0 — 2026-12-01
 
 ### Added

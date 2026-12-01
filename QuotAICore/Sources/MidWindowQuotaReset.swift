@@ -15,6 +15,13 @@ public struct MidWindowQuotaResetEvent: Identifiable, Equatable, Codable, Sendab
 
     public var dropMagnitude: Double { beforeUsedPct - afterUsedPct }
 
+    /// Elapsed-% interval where the reset could have occurred: last known reading before the drop → first known after.
+    public var uncertaintyElapsedSpan: (lo: Double, hi: Double) {
+        let lo = min(beforeElapsedPct, afterElapsedPct)
+        let hi = max(beforeElapsedPct, afterElapsedPct)
+        return (lo, hi)
+    }
+
     public init(
         id: String,
         meterId: PaceHistoryMeterId,
