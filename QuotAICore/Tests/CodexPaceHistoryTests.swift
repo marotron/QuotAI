@@ -44,6 +44,38 @@ final class CodexPaceHistoryTests: XCTestCase {
         XCTAssertTrue(cleared.series(for: second).isEmpty)
         XCTAssertEqual(cleared.series(for: .cursor).count, 1)
     }
+    func testWeeklyRollPreservesLegacySeriesThroughJitterAndRelaunch() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("pace-history.json")
+        let store = PaceHistorySampleStore(fileURL: url)
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let week = CodexFiveHourWeeklyRatioWindows.longTarget
+        let reset = start.addingTimeInterval(week)
+        let meter = PaceHistoryMeterId.codex("codex.secondary")
+        let old = PaceHistorySample(meterId: meter, usedPct: 56, elapsedPct: 50,
+            timestamp: start.addingTimeInterval(week / 2), periodStart: start)
+        let corrected = PaceHistorySample(meterId: meter, usedPct: 65, elapsedPct: 98,
+            timestamp: reset.addingTimeInterval(-300), periodStart: start.addingTimeInterval(1),
+            periodEnd: reset.addingTimeInterval(1))
+        let next = PaceHistorySample(meterId: meter, usedPct: 3, elapsedPct: 1,
+            timestamp: reset.addingTimeInterval(3600), periodStart: reset, periodEnd: reset.addingTimeInterval(week))
+        let previousPeriod = try XCTUnwrap(CodexWeeklyHistoryPeriod(
+            windowID: "codex.secondary", duration: week, resetsAt: reset.addingTimeInterval(1)
+        ))
+        try store.append(contentsOf: [old, corrected, next])
+        let reloaded = PaceHistorySampleStore(fileURL: url)
+        XCTAssertEqual(reloaded.series(for: meter), [next])
+        XCTAssertEqual(reloaded.weeklySeries(for: previousPeriod).map(\.usedPct), [56, 65])
+        try reloaded.trimCodexWeeklyHistory(before: previousPeriod.start)
+        XCTAssertEqual(reloaded.weeklySeries(for: previousPeriod).count, 2)
+        try reloaded.trimCodexWeeklyHistory(before: reset)
+        XCTAssertTrue(reloaded.weeklySeries(for: previousPeriod).isEmpty)
+        XCTAssertEqual(reloaded.series(for: meter), [next])
+        try reloaded.removeCodexHistory()
+        XCTAssertTrue(PaceHistorySampleStore(fileURL: url).series(for: meter).isEmpty)
+    }
+
     func testCodexWindowsHaveIndependentFiltersAndTipFamilies() {
         let primary = PaceHistoryMeterId.codex("codex.primary")
         let secondary = PaceHistoryMeterId.codex("codex.secondary")

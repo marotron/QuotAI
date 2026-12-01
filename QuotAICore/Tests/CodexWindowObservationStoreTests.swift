@@ -92,15 +92,49 @@ final class CodexWindowObservationStoreTests: XCTestCase {
         XCTAssertNil(observationsOnly[0].ratio)
     }
 
-    func testAdvancedHistoryPrefersTheClosestResetOverRolloverReadTime() {
+    func testAdvancedHistoryCollapsesCloseAnchorsAndDiscardsPrematureCloses() {
         let end = Date(timeIntervalSince1970: 1_700_000_000)
         let window = CodexWeeklyShortWindow(start: end.addingTimeInterval(-18_000), end: end,
             usedPercent: 25, accountID: "acct")
         let nearest = ratio(end: end.addingTimeInterval(5), closedAt: end.addingTimeInterval(5_000), accountID: "acct")
         let laterRead = ratio(end: end.addingTimeInterval(30), closedAt: end.addingTimeInterval(6_000), accountID: "acct")
-        let rows = CodexAdvancedWindow.rows(windows: [window], ratios: [laterRead, nearest])
+        var premature = ratio(end: end, closedAt: end.addingTimeInterval(-3_600), accountID: "acct")
+        premature.peak5h = 100
+        let rows = CodexAdvancedWindow.rows(windows: [window], ratios: [laterRead, nearest, premature])
+        XCTAssertEqual(rows.map(\.id), [.observed(end)])
         XCTAssertEqual(rows.first?.ratio?.id, nearest.id)
-        XCTAssertEqual(rows.last?.id, .ratio(laterRead.id))
+        XCTAssertEqual(CodexAdvancedWindow.rows(windows: [], ratios: [laterRead, nearest, premature]).count, 1)
+    }
+
+    func testSplitKeepsTheWholeWindowAndSeparatesWeeklyReadings() throws {
+        let reset = Date(timeIntervalSince1970: 1_700_000_000)
+        let duration = CodexFiveHourWeeklyRatioWindows.longTarget
+        let prior = try XCTUnwrap(CodexWeeklyHistoryPeriod(
+            windowID: "codex.secondary", duration: duration, resetsAt: reset
+        ))
+        let current = try XCTUnwrap(CodexWeeklyHistoryPeriod(
+            windowID: "codex.secondary", duration: duration, resetsAt: reset.addingTimeInterval(duration + 34)
+        ))
+        let interval = DateInterval(start: reset.addingTimeInterval(-7_200), end: reset.addingTimeInterval(10_800))
+        let split = try XCTUnwrap(CodexWeeklyWindowSplit.resolve(short: interval, weeks: [prior, current]))
+        XCTAssertEqual(split.before.interval.duration, 7_200)
+        XCTAssertEqual(split.after.interval.duration, 10_800)
+        XCTAssertEqual(split.before.week, prior)
+        XCTAssertEqual(split.after.week, current)
+        XCTAssertEqual(current.previous(in: [prior, current]), prior)
+        func reading(_ percent: Double, at offset: TimeInterval, week: CodexWeeklyHistoryPeriod) -> PaceHistorySample {
+            PaceHistorySample(meterId: .codex(week.windowID), usedPct: percent, elapsedPct: 0,
+                timestamp: reset.addingTimeInterval(offset), periodStart: week.start)
+        }
+        let samples = [reading(60, at: -7_500, week: prior), reading(70, at: -120, week: prior),
+                       reading(4, at: 9_000, week: current), reading(8, at: 11_000, week: current)]
+        XCTAssertEqual(split.before.weeklyChange(in: samples, asOf: interval.end, startsAtReset: false), 10)
+        XCTAssertEqual(split.after.weeklyChange(in: samples, asOf: interval.end, startsAtReset: true), 4)
+        XCTAssertNil(split.before.weeklyChange(in: Array(samples.dropFirst()), asOf: interval.end, startsAtReset: false))
+        XCTAssertNil(split.after.weeklyChange(in: samples, asOf: reset, startsAtReset: true))
+        let onlyCurrent = try XCTUnwrap(CodexWeeklyWindowSplit.resolve(short: interval, weeks: [current]))
+        XCTAssertNil(onlyCurrent.before.week)
+        XCTAssertEqual(onlyCurrent.after.interval.start, current.start)
     }
 
     private func ratio(end: Date?, closedAt: Date, accountID: String) -> CodexFiveHourWeeklyRatioRecord {
@@ -285,7 +319,6 @@ final class CodexWindowObservationStoreTests: XCTestCase {
         let data = try JSONEncoder().encode(Payload(records: [older, newer]))
         try data.write(to: fileURL)
         let store = CodexWindowObservationStore(fileURL: fileURL)
-        try store.prune(now: t0.addingTimeInterval(60))
         let records = store.allRecords()
         XCTAssertEqual(records.count, 1)
         XCTAssertEqual(records[0].usedPercent, 32)
@@ -312,7 +345,7 @@ final class CodexWindowObservationStoreTests: XCTestCase {
         )
     }
 
-    func testRetentionPrunesOlderThanNinetyDays() throws {
+    func testObservationsKeepOlderRecordsUntilManualTrim() throws {
         let store = CodexWindowObservationStore(fileURL: fileURL)
         let now = Date()
         let old = now.addingTimeInterval(-(91 * 24 * 60 * 60))
@@ -336,7 +369,11 @@ final class CodexWindowObservationStoreTests: XCTestCase {
             resetsAt: now.addingTimeInterval(7 * 86400)
         )
         try store.observe(windows: [fresh], accountID: "acct", at: now)
-        let ids = Set(store.allRecords().map(\.windowID))
+        XCTAssertEqual(CodexWindowObservationStore(fileURL: fileURL).allRecords().count, 2)
+        try store.trim(before: now, accountID: "other")
+        XCTAssertEqual(store.allRecords().count, 2)
+        try store.trim(before: now, accountID: "acct")
+        let ids = Set(CodexWindowObservationStore(fileURL: fileURL).allRecords().map(\.windowID))
         XCTAssertEqual(ids, ["codex.secondary"])
     }
 

@@ -48,23 +48,30 @@ public struct PaceHistorySample: Equatable, Codable, Sendable {
     public var timestamp: Date
     /// Billing window start; changing this rolls the meter’s series.
     public var periodStart: Date
+    /// Provider-supplied end when known.
+    public var periodEnd: Date?
+    public var accountID: String?
 
     public init(
         meterId: PaceHistoryMeterId,
         usedPct: Double,
         elapsedPct: Double,
         timestamp: Date,
-        periodStart: Date
+        periodStart: Date,
+        periodEnd: Date? = nil,
+        accountID: String? = nil
     ) {
         self.meterId = meterId
         self.usedPct = usedPct
         self.elapsedPct = elapsedPct
         self.timestamp = timestamp
         self.periodStart = periodStart
+        self.periodEnd = periodEnd
+        self.accountID = accountID
     }
 }
 
-/// File-backed history of pace samples, one series per meter.
+/// Current and previous readings plus compact completed quota history.
 public final class PaceHistorySampleStore: @unchecked Sendable {
     public static let defaultFileName = "pace-history.json"
 
@@ -76,58 +83,330 @@ public final class PaceHistorySampleStore: @unchecked Sendable {
             .appendingPathComponent(defaultFileName)
     }
 
+    public struct ArchivedPeriod: Hashable, Sendable {
+        public let start: Date
+        public let fullResolution: Bool
+    }
+
+    private struct Meter: Hashable, Codable {
+        let id: PaceHistoryMeterId
+        let accountID: String?
+        init(_ sample: PaceHistorySample) {
+            id = sample.meterId
+            accountID = sample.accountID
+        }
+        init(_ id: PaceHistoryMeterId, accountID: String?) {
+            self.id = id
+            if case .codex = id { self.accountID = accountID } else { self.accountID = nil }
+        }
+    }
+
+    private struct Summary: Codable {
+        let meter: Meter
+        let start: Date
+        let end: Date?
+        let cells: Data
+
+        init(_ samples: [PaceHistorySample], first: PaceHistorySample) {
+            meter = Meter(first)
+            start = first.periodStart
+            end = samples.reversed().lazy.compactMap { sample -> Date? in
+                if let end = sample.periodEnd, end > first.periodStart { return end }
+                let elapsed = sample.timestamp.timeIntervalSince(first.periodStart)
+                guard elapsed > 0, sample.elapsedPct > 0, sample.elapsedPct < 100 else { return nil }
+                return first.periodStart.addingTimeInterval(elapsed * 100 / sample.elapsedPct)
+            }.first
+            var grid = [UInt8](repeating: .max, count: 100)
+            for sample in samples where sample.elapsedPct.isFinite && sample.usedPct.isFinite {
+                let x = Self.cell(sample.elapsedPct)
+                grid[x] = UInt8(Self.cell(sample.usedPct))
+            }
+            cells = Data(grid)
+        }
+
+        private static func cell(_ percent: Double) -> Int {
+            Int((min(100, max(0, percent)) * 99 / 100).rounded())
+        }
+
+        var readings: [PaceHistorySample] {
+            cells.enumerated().compactMap { column, row in
+                guard column < 100, row < 100 else { return nil }
+                let elapsed = Double(column) * 100 / 99
+                let timestamp = end.map { start.addingTimeInterval($0.timeIntervalSince(start) * elapsed / 100) } ?? start
+                return PaceHistorySample(meterId: meter.id, usedPct: Double(row) * 100 / 99,
+                    elapsedPct: elapsed, timestamp: timestamp, periodStart: start, periodEnd: end, accountID: meter.accountID)
+            }
+        }
+    }
+
+    private struct Archive: Codable {
+        var previous: [[PaceHistorySample]] = []
+        var summaries: [Summary] = []
+
+        mutating func close(_ readings: [PaceHistorySample], keepPreviousFullResolution: Bool = true) {
+            let readings = readings.sorted { $0.timestamp < $1.timestamp }
+            guard let first = readings.first else { return }
+            let meter = Meter(first)
+            summaries.removeAll { $0.meter == meter && $0.start == first.periodStart }
+            summaries.append(Summary(readings, first: first))
+            if let index = previous.firstIndex(where: { $0.first.map(Meter.init) == meter }) {
+                if let current = previous[index].first, current.periodStart <= first.periodStart {
+                    if keepPreviousFullResolution {
+                        previous[index] = readings
+                    } else {
+                        previous.remove(at: index)
+                    }
+                }
+            } else if keepPreviousFullResolution {
+                previous.append(readings)
+            }
+        }
+    }
+
     private let fileURL: URL
     private let lock = NSLock()
     private var samples: [PaceHistorySample]
+    private var archive: Archive
+    private var didAdoptLegacyCodexHistory = false
+
+    private var archiveURL: URL { historyURL(suffix: "-archive.json") }
+    private var legacyFolders: [URL] { [historyURL(suffix: "-codex-weeks"), historyURL(suffix: "-grok-weeks")] }
+
+    private func historyURL(suffix: String) -> URL {
+        fileURL.deletingLastPathComponent().appendingPathComponent(fileURL.deletingPathExtension().lastPathComponent + suffix)
+    }
 
     public init(fileURL: URL = PaceHistorySampleStore.defaultFileURL) {
         self.fileURL = fileURL
-        self.samples = Self.load(from: fileURL)
+        samples = Self.load(from: fileURL)
+        archive = Archive()
+        if let data = try? Data(contentsOf: archiveURL),
+           let decoded = try? JSONDecoder().decode(Archive.self, from: data) {
+            archive = decoded
+        }
+        try? migrateLegacyArchives()
     }
 
-    /// Samples for `meterId` in append order.
+    private func migrateLegacyArchives() throws {
+        let files = legacyFolders.flatMap {
+            (try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil)) ?? []
+        }.filter { $0.pathExtension == "json" }
+        guard !files.isEmpty else { return }
+        var updated = archive
+        let migrated = files.filter { file in
+            let readings = Self.load(from: file)
+            guard !readings.isEmpty else { return false }
+            updated.close(readings)
+            return true
+        }
+        guard !migrated.isEmpty else { return }
+        try saveArchive(updated)
+        for file in migrated { try FileManager.default.removeItem(at: file) }
+    }
+
     public func series(for meterId: PaceHistoryMeterId) -> [PaceHistorySample] {
         lock.lock()
         defer { lock.unlock() }
         return samples.filter { $0.meterId == meterId }
     }
 
-    /// Remove Codex readings when credentials are replaced or disconnected.
+    /// Full-resolution evidence only. Compact chart cells never feed Codex estimates.
+    public func weeklySeries(for week: CodexWeeklyHistoryPeriod, accountID: String? = nil) -> [PaceHistorySample] {
+        lock.lock()
+        defer { lock.unlock() }
+        let meter = PaceHistoryMeterId.codex(week.windowID)
+        func matches(_ sample: PaceHistorySample) -> Bool {
+            sample.meterId == meter && (sample.accountID == accountID || sample.accountID == nil)
+                && CodexWindowObservationClassifier.anchorsMatch(sample.periodStart, week.start)
+        }
+        let current = samples.filter(matches)
+        if !current.isEmpty { return current }
+        return archive.previous.first { $0.first.map(matches) == true } ?? []
+    }
+
+    /// Adopt pre-upgrade Codex readings for the currently validated account.
+    public func adoptLegacyCodexHistory(accountID: String) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !didAdoptLegacyCodexHistory else { return }
+        func owned(_ sample: PaceHistorySample) -> PaceHistorySample {
+            guard case .codex = sample.meterId, sample.accountID == nil else { return sample }
+            var updated = sample
+            updated.accountID = accountID
+            return updated
+        }
+        var updated = archive
+        let updatedSamples = samples.map(owned)
+        let previous = archive.previous.map { $0.map(owned) }
+        if updatedSamples != samples {
+            try Self.save(updatedSamples, to: fileURL)
+            samples = updatedSamples
+        }
+        let unowned = updated.summaries.contains { summary in
+            if case .codex = summary.meter.id { return summary.meter.accountID == nil }
+            return false
+        }
+        if unowned || previous != archive.previous {
+            updated.previous = previous
+            updated.summaries = updated.summaries.map { summary in
+                guard case .codex = summary.meter.id, summary.meter.accountID == nil,
+                      let first = summary.readings.first else { return summary }
+                return Summary(summary.readings.map(owned), first: owned(first))
+            }
+            try saveArchive(updated)
+        }
+        didAdoptLegacyCodexHistory = true
+    }
+
+    public func archivedMeters(accountID: String?) -> [PaceHistoryMeterId] {
+        lock.lock()
+        defer { lock.unlock() }
+        return Set(archive.summaries.map(\.meter).filter {
+            $0 == Meter($0.id, accountID: accountID)
+        }.map(\.id)).sorted { $0.rawValue < $1.rawValue }
+    }
+
+    public func archivedPeriods(for id: PaceHistoryMeterId, accountID: String? = nil) -> [ArchivedPeriod] {
+        lock.lock()
+        defer { lock.unlock() }
+        let meter = Meter(id, accountID: accountID)
+        let previousStart = archive.previous.first { $0.first.map(Meter.init) == meter }?.first?.periodStart
+        let currentStart = samples.last { Meter($0) == meter }?.periodStart
+        return archive.summaries.filter { $0.meter == meter && $0.start != currentStart }
+            .map { ArchivedPeriod(start: $0.start, fullResolution: $0.start == previousStart) }
+            .sorted { $0.start > $1.start }
+    }
+
+    public func archivedSeries(for id: PaceHistoryMeterId, startingAt start: Date, accountID: String? = nil) -> [PaceHistorySample] {
+        lock.lock()
+        defer { lock.unlock() }
+        let meter = Meter(id, accountID: accountID)
+        if let raw = archive.previous.first(where: { $0.first.map { Meter($0) == meter && $0.periodStart == start } == true }) {
+            return raw
+        }
+        return archive.summaries.first { $0.meter == meter && $0.start == start }?.readings ?? []
+    }
+
+    public func archivedGrokPeriodStarts() -> [Date] { archivedPeriods(for: .grok).map(\.start) }
+
+    public func archivedGrokSeries(startingAt start: Date) -> [PaceHistorySample] {
+        archivedSeries(for: .grok, startingAt: start)
+    }
+
+    public var storedBytes: Int64 {
+        lock.lock()
+        defer { lock.unlock() }
+        let legacy = legacyFolders.flatMap {
+            (try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil)) ?? []
+        }
+        return ([fileURL, archiveURL] + legacy).reduce(0) { total, url in
+            total + Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        }
+    }
+
+    public func deleteHistory() throws {
+        lock.lock()
+        defer { lock.unlock() }
+        for folder in legacyFolders where FileManager.default.fileExists(atPath: folder.path) {
+            try FileManager.default.removeItem(at: folder)
+        }
+        try saveArchive(Archive())
+        try Self.save([], to: fileURL)
+        samples = []
+    }
+
+    /// Clear active readings when credentials change. Completed records stay scoped to their account.
     public func removeCodexHistory() throws {
         lock.lock()
         defer { lock.unlock() }
-        samples.removeAll { if case .codex = $0.meterId { return true }; return false }
-        try Self.save(samples, to: fileURL)
+        let kept = samples.filter { if case .codex = $0.meterId { return false }; return true }
+        try Self.save(kept, to: fileURL)
+        samples = kept
+        // Legacy records for an unverified account must never be adopted by a replacement account.
+        var updated = archive
+        updated.previous.removeAll { $0.first.map { isUnownedCodex(Meter($0)) } == true }
+        updated.summaries.removeAll { isUnownedCodex($0.meter) }
+        if updated.previous.count != archive.previous.count || updated.summaries.count != archive.summaries.count {
+            try saveArchive(updated)
+        }
     }
 
-    /// Append a sample. Clears that meter’s series when `periodStart` differs from the stored period.
-    public func append(_ sample: PaceHistorySample) throws {
+    private func isUnownedCodex(_ meter: Meter) -> Bool {
+        if case .codex = meter.id { return meter.accountID == nil }
+        return false
+    }
+
+    public func trimCodexWeeklyHistory(before cutoff: Date, accountID: String? = nil) throws {
         lock.lock()
         defer { lock.unlock() }
-        applyAppend(sample)
-        try Self.save(samples, to: fileURL)
+        func eligible(_ meter: Meter) -> Bool {
+            if case .codex = meter.id { return meter.accountID == accountID }
+            return false
+        }
+        func expired(start: Date, end: Date?) -> Bool {
+            guard start < cutoff else { return false }
+            guard let end else { return true }
+            let week = CodexFiveHourWeeklyRatioWindows.longTarget
+            let duration = end.timeIntervalSince(start)
+            let isWeekly = abs(duration - week) / week <= CodexFiveHourWeeklyRatioWindows.durationTolerance
+            return end <= cutoff || (isWeekly && CodexWindowObservationClassifier.anchorsMatch(end, cutoff))
+        }
+        var updated = archive
+        updated.previous.removeAll { readings in
+            guard let first = readings.first, eligible(Meter(first)) else { return false }
+            return expired(start: first.periodStart, end: Summary(readings, first: first).end)
+        }
+        updated.summaries.removeAll { eligible($0.meter) && expired(start: $0.start, end: $0.end) }
+        try saveArchive(updated)
+        let kept = samples.filter { !eligible(Meter($0)) || !expired(start: $0.periodStart, end: $0.periodEnd ?? $0.timestamp) }
+        try Self.save(kept, to: fileURL)
+        samples = kept
     }
 
-    /// Append several samples (each may roll its own meter).
-    public func append(contentsOf batch: [PaceHistorySample]) throws {
+    public func append(_ sample: PaceHistorySample) throws {
+        try append(contentsOf: [sample])
+    }
+
+    public func append(contentsOf batch: [PaceHistorySample], keepPreviousFullResolution: Bool = true) throws {
         guard !batch.isEmpty else { return }
         lock.lock()
         defer { lock.unlock() }
-        for sample in batch {
-            applyAppend(sample)
+        var revised = samples
+        var completed: [[PaceHistorySample]] = []
+        for var sample in batch {
+            let meter = Meter(sample)
+            if let existing = revised.last(where: { Meter($0) == meter }), existing.periodStart != sample.periodStart {
+                if abs(existing.periodStart.timeIntervalSince(sample.periodStart)) <= Self.tolerance(for: meter.id) {
+                    sample.periodStart = existing.periodStart
+                } else {
+                    completed.append(revised.filter { Meter($0) == meter })
+                    revised.removeAll { Meter($0) == meter }
+                }
+            }
+            revised.append(sample)
         }
-        try Self.save(samples, to: fileURL)
+        if !completed.isEmpty {
+            var updated = archive
+            for readings in completed {
+                updated.close(readings, keepPreviousFullResolution: keepPreviousFullResolution)
+            }
+            try saveArchive(updated)
+        }
+        try Self.save(revised, to: fileURL)
+        samples = revised
     }
 
-    private func applyAppend(_ sample: PaceHistorySample) {
-        if let existingPeriod = samples.first(where: { $0.meterId == sample.meterId })?.periodStart,
-           existingPeriod != sample.periodStart {
-            samples.removeAll { $0.meterId == sample.meterId }
-        }
-        samples.append(sample)
+    private static func tolerance(for id: PaceHistoryMeterId) -> TimeInterval {
+        if case .codex = id { return CodexWindowObservationClassifier.anchorJitter }
+        return 1
     }
 
-    // MARK: - Persistence
+    private func saveArchive(_ updated: Archive) throws {
+        let data = try JSONEncoder().encode(updated)
+        try FileManager.default.createDirectory(at: archiveURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: archiveURL, options: .atomic)
+        archive = updated
+    }
 
     private struct DiskPayload: Codable {
         var samples: [PaceHistorySample]

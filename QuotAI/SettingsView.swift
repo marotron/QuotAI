@@ -294,9 +294,50 @@ struct SettingsView: View {
         )
     }
 
+    @State private var confirmsQuotaHistoryDeletion = false
+    @State private var quotaHistoryDeletionError: String?
+
+    private var quotaHistorySettings: some View {
+        Section("Quota history") {
+            settingsRow(help: "Save readings for quota charts and tracking. Turning this off pauses Codex window tracking and Cursor discrepancy tracking. Live quotas still refresh.") {
+                Toggle("Record quota history", isOn: $store.recordQuotaHistory)
+            }
+            settingsRow(help: "Applies when a window completes. Completed windows still get a compact 100×100 summary.") {
+                Toggle("Keep previous window at full resolution", isOn: $store.keepPreviousQuotaWindowFullResolution)
+                    .disabled(!store.recordQuotaHistory)
+            }
+            LabeledContent("Storage used", value: ByteCountFormatter.string(
+                fromByteCount: store.paceHistoryStore.storedBytes, countStyle: .file
+            ))
+            settingsRow(help: quotaHistoryDeletionError
+                ?? "Deletes saved quota chart readings for all accounts.") {
+                Button("Delete quota reading history…") { confirmsQuotaHistoryDeletion = true }
+            }
+            .confirmationDialog("Delete quota reading history?", isPresented: $confirmsQuotaHistoryDeletion, titleVisibility: .visible) {
+                Button("Delete history", role: .destructive) {
+                    do {
+                        try store.deleteQuotaReadingHistory()
+                        quotaHistoryDeletionError = nil
+                    } catch {
+                        quotaHistoryDeletionError = "Could not finish deleting saved readings. You can try again."
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This permanently removes current and archived quota chart readings.")
+            }
+        }
+    }
+
     private var accountTab: some View {
         settingsForm {
-            CodexAccountSettings(store: store.codex)
+            quotaHistorySettings
+            CodexAccountSettings(
+                store: store.codex,
+                recordQuotaHistory: store.recordQuotaHistory,
+                canTrimHistory: store.codexCurrentWeek != nil,
+                trimHistory: store.trimCodexHistory
+            )
             Section {
                 if let authError = store.authError {
                     Text(authError)
@@ -322,12 +363,14 @@ struct SettingsView: View {
             Section {
                 settingsRow(help: "Compare local Cursor Agent Host activity with the Models and Other Models quotas. QuotAI keeps deduplicated activity from the current billing period.") {
                     Toggle("Detect Cursor usage discrepancies", isOn: $store.discrepancyDetectionEnabled)
+                        .disabled(!store.recordQuotaHistory)
                 }
                 if store.discrepancyDetectionEnabled {
                     Toggle(
                         "Send macOS notifications",
                         isOn: $store.discrepancyNotificationsEnabled
                     )
+                    .disabled(!store.recordQuotaHistory)
                 }
             } header: {
                 Text("Cursor activity")

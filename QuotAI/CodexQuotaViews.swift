@@ -4,6 +4,12 @@ import QuotAICore
 
 struct CodexAccountSettings: View {
     @ObservedObject var store: CodexQuotaStore
+    var recordQuotaHistory: Bool
+    var canTrimHistory: Bool
+    var trimHistory: () throws -> Void
+
+    @State private var confirmsHistoryTrim = false
+    @State private var historyTrimMessage: String?
     @AppStorage(CodexBillingCycleDates.renewalDateDefaultsKey) private var planRenewalInterval: Double = 0
 
     private static let renewalHelp = "Find your plan’s auto-renewal date in ChatGPT → Settings → Billing. QuotAI uses this date to show the monthly billing cycle."
@@ -32,6 +38,28 @@ struct CodexAccountSettings: View {
 
                 settingsRow(help: "Record closed 5-hour periods for expandable details in Advanced → Codex 5-hour windows. Turning this off or disconnecting stops new records and keeps ratio history.") {
                     Toggle("Track Codex 5h→7d ratio (experimental)", isOn: $store.trackFiveHourWeeklyRatio)
+                        .disabled(!recordQuotaHistory)
+                }
+
+                if !store.requiresSignIn {
+                    settingsRow(help: historyTrimMessage
+                        ?? "Keep the current and previous Codex weeks. New readings continue to be saved when quota history is on.") {
+                        Button("Trim older Codex history…") { confirmsHistoryTrim = true }
+                            .disabled(!canTrimHistory)
+                    }
+                    .confirmationDialog("Trim older Codex history?", isPresented: $confirmsHistoryTrim, titleVisibility: .visible) {
+                        Button("Trim history", role: .destructive) {
+                            do {
+                                try trimHistory()
+                                historyTrimMessage = "Kept the current and previous Codex weeks."
+                            } catch {
+                                historyTrimMessage = "Could not finish trimming Codex history. You can try again."
+                            }
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("This permanently removes older Codex weekly readings, window observations, and ratio records for this account.")
+                    }
                 }
 
                 if planRenewalInterval > 0 {
