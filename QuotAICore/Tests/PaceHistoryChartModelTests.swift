@@ -53,6 +53,50 @@ final class PaceHistoryChartModelTests: XCTestCase {
         XCTAssertEqual(marked.count, 21)
     }
 
+    func testReadingMarkSpacingMatchesFivePlotPoints() {
+        XCTAssertEqual(
+            PaceHistoryChartModel.readingMarkSpacing(domain: 0...100, plotWidth: 414),
+            100 * 5 / 414,
+            accuracy: 1e-9
+        )
+        XCTAssertEqual(
+            PaceHistoryChartModel.readingMarkSpacing(domain: 20...45, plotWidth: 414),
+            25 * 5 / 414,
+            accuracy: 1e-9
+        )
+    }
+
+    func testDenseZoomWindowDoesNotMarkEverySampleAtPlotSpacing() {
+        // Live Cursor history can put hundreds of readings in a ×3 window; marking
+        // each one (×4 PointMarks historically) beach-balled brush select.
+        let samples = Array(stride(from: 15.0, through: 46.0, by: 0.04))
+        let domain = 15.0...46.0
+        let spacing = PaceHistoryChartModel.readingMarkSpacing(domain: domain, plotWidth: 414)
+        let marked = PaceHistoryChartModel.markableElapsedPercents(
+            samples: samples, domain: domain, spacing: spacing
+        )
+        XCTAssertGreaterThan(samples.count, 700)
+        XCTAssertLessThan(marked.count, 100)
+        XCTAssertTrue(marked.contains(15))
+        XCTAssertTrue(marked.contains(46))
+    }
+
+    func testMarkablePointsKeepLocalExtremaEvenWhenSpacingWouldSkipThem() {
+        // Spaced picks would keep 0, 40, 80 — omitting the peak at 20 and valley at 60
+        // that give the polyline its shape (overview discs then floated under the hump).
+        let points: [(elapsed: Double, used: Double)] = [
+            (0, 10), (20, 50), (40, 12), (60, 5), (80, 18)
+        ]
+        let marked = PaceHistoryChartModel.markableElapsedPercents(
+            points: points, domain: 0...80, spacing: 40, includeExtrema: true
+        )
+        XCTAssertEqual(marked, [0, 20, 40, 60, 80])
+        let spacedOnly = PaceHistoryChartModel.markableElapsedPercents(
+            points: points, domain: 0...80, spacing: 40, includeExtrema: false
+        )
+        XCTAssertEqual(spacedOnly, [0, 40, 80])
+    }
+
     func testOverBoundaryUsesPaceAlertBands() {
         let thresholds = PaceAlertThresholds.default
         let points = PaceHistoryChartModel.overBoundary(thresholds: thresholds)
