@@ -45,10 +45,13 @@ final class QuotaStore: ObservableObject {
     @Published private(set) var fiveHourWeeklyRatioRecords: [CodexFiveHourWeeklyRatioRecord] = []
     /// Current billing-period detector events, published for the panel.
     @Published private(set) var cursorDiscrepancyEvents: [CursorDiscrepancyEvent] = []
+    /// Mid-window used-% cliff events (detect → persist → surface only).
+    @Published private(set) var midWindowQuotaResetEvents: [MidWindowQuotaResetEvent] = []
 
     let paceHistoryStore: PaceHistorySampleStore
     let fiveHourWeeklyRatioStore: CodexFiveHourWeeklyRatioStore
     let windowObservationStore: CodexWindowObservationStore
+    let midWindowQuotaResetStore: MidWindowQuotaResetStore
     private let fiveHourWeeklyRatioTracker = CodexFiveHourWeeklyRatioTracker()
     let codex: CodexQuotaStore
     private var codexChanges: AnyCancellable?
@@ -309,8 +312,12 @@ final class QuotaStore: ObservableObject {
         paceHistoryStore = PaceHistorySampleStore()
         fiveHourWeeklyRatioStore = CodexFiveHourWeeklyRatioStore()
         windowObservationStore = CodexWindowObservationStore()
+        midWindowQuotaResetStore = MidWindowQuotaResetStore()
         _ = try? fiveHourWeeklyRatioStore.purgePeakZeroArtifacts()
         fiveHourWeeklyRatioRecords = fiveHourWeeklyRatioStore.records
+        _ = try? midWindowQuotaResetStore.backfillIfNeeded(from: paceHistoryStore)
+        try? midWindowQuotaResetStore.retain(matchingPeriods: paceHistoryStore.retainedFullResolutionPeriods())
+        midWindowQuotaResetEvents = midWindowQuotaResetStore.allEvents()
         cursorActivityStore = CursorActivityStore()
         cursorLogActivityReader = CursorLogActivityReader()
         let stored = UserDefaults.standard.integer(forKey: Self.pollIntervalKey)
@@ -334,6 +341,10 @@ final class QuotaStore: ObservableObject {
             self.fiveHourWeeklyRatioTracker.abandonOpenPeriod()
             try self.paceHistoryStore.removeCodexHistory()
             try self.windowObservationStore.removeAll()
+            try self.midWindowQuotaResetStore.retain(
+                matchingPeriods: self.paceHistoryStore.retainedFullResolutionPeriods()
+            )
+            self.midWindowQuotaResetEvents = self.midWindowQuotaResetStore.allEvents()
             self.paceHistoryEpoch &+= 1
         }
         codex.onHistorySample = { [weak self] windows, accountID, stamp in
@@ -367,8 +378,13 @@ final class QuotaStore: ObservableObject {
                 fileURL: previewHistoryFileURL.deletingLastPathComponent()
                     .appendingPathComponent("codex-window-observations.json")
             )
+            midWindowQuotaResetStore = MidWindowQuotaResetStore(
+                fileURL: previewHistoryFileURL.deletingLastPathComponent()
+                    .appendingPathComponent("mid-window-quota-resets.json")
+            )
             _ = try? fiveHourWeeklyRatioStore.purgePeakZeroArtifacts()
             fiveHourWeeklyRatioRecords = fiveHourWeeklyRatioStore.records
+            midWindowQuotaResetEvents = midWindowQuotaResetStore.allEvents()
             cursorActivityStore = CursorActivityStore(
                 fileURL: previewHistoryFileURL.deletingLastPathComponent().appendingPathComponent("cursor-activity.json")
             )
@@ -843,6 +859,7 @@ final class QuotaStore: ObservableObject {
                 contentsOf: historyBatch, keepPreviousFullResolution: keepPreviousQuotaWindowFullResolution
             )
             paceHistoryEpoch &+= 1
+            recordMidWindowQuotaResets(for: Set(historyBatch.map(\.meterId)))
         }
         if recordQuotaHistory && (scope == .all || scope == .cursor) {
             // Do not await: Agent Host log scan must not stall meters / Keychain return.
@@ -896,6 +913,8 @@ final class QuotaStore: ObservableObject {
 
     func deleteQuotaReadingHistory() throws {
         try paceHistoryStore.deleteHistory()
+        try midWindowQuotaResetStore.removeAll()
+        midWindowQuotaResetEvents = []
         fiveHourWeeklyRatioTracker.abandonOpenPeriod()
         paceHistoryEpoch &+= 1
     }
@@ -926,6 +945,7 @@ final class QuotaStore: ObservableObject {
                 )
                 codexHistoryError = nil
                 paceHistoryEpoch &+= 1
+                recordMidWindowQuotaResets(for: Set(samples.map(\.meterId)))
             } catch {
                 codexHistoryError = "Could not save Codex history."
             }
@@ -987,6 +1007,15 @@ final class QuotaStore: ObservableObject {
 
     private var discrepancyDetectorTask: Task<Void, Never>?
     private var isDetectingCursorActivity = false
+
+    /// Detect mid-window used-% cliffs after a successful pace-history append (recordQuotaHistory only).
+    private func recordMidWindowQuotaResets(for meterIds: Set<PaceHistoryMeterId>) {
+        guard recordQuotaHistory, !meterIds.isEmpty else { return }
+        let found = meterIds.flatMap { MidWindowQuotaResetDetector.events(in: paceHistoryStore.series(for: $0)) }
+        _ = try? midWindowQuotaResetStore.merge(found)
+        try? midWindowQuotaResetStore.retain(matchingPeriods: paceHistoryStore.retainedFullResolutionPeriods())
+        midWindowQuotaResetEvents = midWindowQuotaResetStore.allEvents()
+    }
 
     private func scheduleCursorDiscrepancyDetector(at timestamp: Date, accessToken: String) {
         discrepancyDetectorTask = Task { [weak self] in

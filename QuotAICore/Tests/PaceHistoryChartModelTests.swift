@@ -125,11 +125,12 @@ final class PaceHistoryChartModelTests: XCTestCase {
     func testLayerCasesIncludeBothAdvancedGroups() {
         XCTAssertEqual(
             Set(PaceHistoryChartLayer.allCases),
-            [.over, .under, .even, .names, .icons, .readings, .disc, .codexWindows]
+            [.over, .under, .even, .names, .icons, .readings, .disc, .codexWindows, .quotaResets]
         )
         XCTAssertEqual(PaceHistoryChartLayer.readings.rawValue, "readings")
         XCTAssertEqual(PaceHistoryChartLayer.disc.rawValue, "disc")
         XCTAssertEqual(PaceHistoryChartLayer.codexWindows.rawValue, "codexWindows")
+        XCTAssertEqual(PaceHistoryChartLayer.quotaResets.rawValue, "quotaResets")
     }
 }
 

@@ -9,9 +9,10 @@ public enum PaceHistoryChartLayer: String, CaseIterable, Hashable, Sendable {
     case icons
     /// Saved-reading marks along each quota series (end tips stay separate).
     case readings
-    /// Discrepancy and Codex window bands are independent legend layers.
+    /// Discrepancy, Codex window, and mid-window reset bands are independent legend layers.
     case disc
     case codexWindows
+    case quotaResets
 }
 
 /// One point on the used % × elapsed % plane (both 0…100).
