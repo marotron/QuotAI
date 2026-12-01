@@ -104,6 +104,77 @@
     "verification": "Native seeded SwiftUI render checked one weekly series, four 5-hour windows, the emphasized band, and the inline list. A separate seeded render displayed No discrepancies in Advanced.",
     "limitations": "Dropdown baseline hashes remain tied to the previously verified sources. Live interaction, offline refresh, and dense bottom labels remain open."
   },
+  "codexEarlierWeeklyReset": {
+    "candidate": "0.25.1-rc.1",
+    "path": "baselines/dropdown/index.html",
+    "sourceSHA256": "cc8465dff062d994d3f39d03a14616aa0894be97bbba707af5f57291aa049fdb",
+    "verification": "Seeded native Cards verified the earlier weekly countdown, the due state, and the normal 5-hour countdown after the weekly reset moves to the next cycle. The List reference includes a Weekly resets first sample."
+  },
+  "codexWeeklyHistory": {
+    "candidate": "0.25.1-rc.14",
+    "date": "2026-12-01",
+    "references": [
+      "baselines/dropdown/index.html",
+      "baselines/settings/index.html"
+    ],
+    "previousDropDownSHA256": "d6cd8a0402c4db26615cd2d49096d08dfa34ddf11f12cc7252de7b4f13fd8011",
+    "sources": {
+      "QuotAI/PaceHistoryChart.swift": "28b8c4f36269e8e715beb3dc3c24cfcfd03630f3055638ea7985bb0dfa937159",
+      "QuotAI/CodexQuotaViews.swift": "27eb4491ee4e0c070d741066fa4cc490ae84101f03ed503a4217f13226f8b9f3"
+    },
+    "verification": "Native chart render of one 5-hour record showed both weekly portions, the measured prior-week change, the unavailable new-week change and the prior-week trajectory. All 393 application tests passed.",
+    "limitations": "The browser reference uses seeded series. The confirmation dialog is a reference and performs no deletion."
+  },
+  "grokWeeklyHistory": {
+    "candidate": "0.25.1-rc.15",
+    "date": "2026-12-01",
+    "reference": "baselines/dropdown/index.html",
+    "sourceSHA256": "dff62a114783429b992bdfe6a5a3fcb45f24aacdd0ec14a287a02dac7f7cec11",
+    "verification": "394 tests passed. A refresh in the installed app retained the restored Grok points. A native render of a simulated rollover verified the archived trajectory and its week picker.",
+    "limitations": "The baseline uses a seeded Grok trajectory."
+  },
+  "quotaHistoryPreferences": {
+    "candidate": "0.25.1-rc.17",
+    "date": "2026-12-01",
+    "reference": "baselines/settings/index.html",
+    "sourceSHA256": "f7757029d38044c0acc4a8e33524f163ac6b468767c858e2f2cb14ea8573fc5c",
+    "verification": "396 tests passed. Native preview checked default-on and paused controls, paused Codex writes, resumed recording, and compact-only rollover.",
+    "limitations": "The HTML reference uses a seeded storage size and its delete confirmation performs no deletion."
+  },
+  "quotaHistoryRetention": {
+    "version": "0.25.1-rc.16",
+    "date": "2026-12-01",
+    "references": [
+      "baselines/dropdown/index.html",
+      "baselines/settings/index.html"
+    ],
+    "sources": {
+      "QuotAI/SettingsView.swift": "507ea934d2790e90f8755b5486b322c6b3e45df88fe9d804bc9978f1f399c996",
+      "QuotAI/PaceHistoryChart.swift": "0e3fae6d519bc775497b63eb54cdebde6f5c021f838875984695f88d155e2ea2"
+    },
+    "verification": "395 tests passed. The installed app imported existing readings intact. A native capture confirmed the quota history Settings section.",
+    "limitations": "The chart reference uses a seeded Grok trajectory and sample dates. The browser confirmation performs no deletion."
+  },
+  "paceReadingMarkers": {
+    "candidate": "0.25.1-rc.18",
+    "reference": "baselines/dropdown/index.html",
+    "sourceSHA256": "7270dd52fc88c10d90a44b1531be7d2051271cece675f5e5101a8d7287bfdc56",
+    "verification": "Native renders of the restored Grok series confirmed subtle reading dots, the interpolated-estimate label, and the gap with no quota value. 397 tests passed. The browser baseline uses seeded data."
+  },
+  "paceChartTooltipPolish": {
+    "candidate": "0.25.1-rc.23",
+    "reference": "baselines/dropdown/index.html",
+    "sourceSHA256": "d8c262ec38866049a0453a99ecf21f54cccd53d185e6d86ded30162968b486c5",
+    "verification": "Native preview checked a translucent hover-sized halo ring and small marker. Full test suite passed."
+  },
+  "chartReadingPointsExperiment": {
+    "date": "2026-12-01",
+    "path": "experiments/chart-reading-points/index.html",
+    "baseline": "baselines/dropdown/index.html",
+    "baselineSHA256": "c9dc519db776b583766a0f3f960f1550a2884ede005d20be41f02ec654d40406",
+    "question": "Tune saved-reading halo/core appearance; restore zoom spill+veil instead of empty white side pads?",
+    "status": "open — proposed only; no app change until a look is chosen"
+  },
   "advancedHistory": {
     "candidate": "0.25.0-rc.59",
     "reference": "baselines/dropdown/index.html",

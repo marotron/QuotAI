@@ -45,7 +45,7 @@ flowchart TD
 
 Panel meter pace text is always neutral `N%` (no under/over/on-pace words). Notify / email use the same corridor significance, with a cooldown — separate from live blink.
 
-The menu pace history chart can **X-zoom** elapsed % (brush select, ×10 cap, session-only domain on the panel). Y stays 0…100. Corridor fills that spill past the plot box while zoomed stay as context but are washed semi-transparent; inside the box stays full strength. Settings alert-band charts stay fixed full-plane.
+The menu pace history chart can **X-zoom** elapsed % (brush select, ×10 cap, session-only domain on the panel). Y stays 0…100. The chart clips corridor fills to the plot box while zoomed and leaves the axis gutters clear. Settings alert-band charts stay fixed full-plane.
 
 ## Scenario matrix
 

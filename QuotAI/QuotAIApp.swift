@@ -446,7 +446,13 @@ private struct MenuBarIconLabel: View {
 
     private var needsAnimatedIcon: Bool {
         needsCursorAvatarPulse || needsSignificantBlink || needsPairedUsedBlink
-            || needsElapsedRemainingBlink
+            || needsElapsedRemainingBlink || needsCodexLockoutReveal
+    }
+
+    /// Local-clock 5h lockout pie needs frequent redraws while exhausted.
+    private var needsCodexLockoutReveal: Bool {
+        guard iconLook == .rings, store.codex.enabled, store.codex.showInMenuBar else { return false }
+        return store.codex.windows.contains { CodexFiveHourLockoutReveal.isActive($0, now: Date()) }
     }
 
     /// Nested Cursor dial: Models ↔ Other used % beside (~2.5s each).
@@ -527,6 +533,14 @@ private struct MenuBarIconLabel: View {
         guard store.codex.enabled, store.codex.showInMenuBar else { return base }
         let windows = store.codex.displayWindows
         guard !windows.isEmpty else { return base }
+        // Drop a stale lockout seed when the short window is no longer exhausted.
+        let shortForLockout = CodexFiveHourWeeklyRatioWindows.selectPair(from: store.codex.windows)?.short
+            ?? store.codex.windows.first { CodexFiveHourWeeklyRatioWindows.isApproximateShortWindow($0) }
+        if let shortForLockout, CodexFiveHourLockoutReveal.isActive(shortForLockout, now: Date()) {
+            // Seed sync happens inside `codexLockoutDial`.
+        } else {
+            _ = CodexFiveHourLockoutReveal.sync(window: nil)
+        }
         let dim = codexReadingUnavailable && iconColorMode == .monochrome
         let pair = iconLook.usesCombinedCodexRing(whenEnabled: codexSplitMenuBarRing)
             ? CodexFiveHourWeeklyRatioWindows.menuBarSplitPair(from: store.codex.windows)
@@ -541,12 +555,15 @@ private struct MenuBarIconLabel: View {
             }
             let meter = codexMeter(window)
             let elapsed = meter.periodElapsedPercent(now: clock)
-            let remaining = window.resetsAt.map { $0 > clock ? RemainingTime.format(seconds: $0.timeIntervalSince(clock)) : "↻" }
+            let remaining = codexRemaining(window)
             let color = paceBarColor(meter)
             if iconLook == .bars {
                 return BarIcon.image(rows: [BarIcon.Row(avatar: .codex, fills: [window.usedPercent], remaining: remaining,
                     barColors: [blinkedBarColor(color, meter: meter)], avatarColor: lightAvatarColor(from: [color]), timeline: elapsed)],
                     showAvatars: showAvatars, showPercent: showUsedPercent, showRemaining: showRemaining, foreground: .white)
+            }
+            if let lockout = codexLockoutDial(short: window, weekly: nil) {
+                return lockout
             }
             let dial = RingIcon.Dial(avatar: .codex, showAvatar: true, usedPcts: [window.usedPercent],
                 brandColors: [color], avatarColor: lightAvatarColor(from: [color]), elapsedPct: elapsed, segmentCount: segmentElapsedRing ? ElapsedRingSegmentation.count(duration: window.duration) : nil,
@@ -582,12 +599,15 @@ private struct MenuBarIconLabel: View {
     }
 
     private func codexCombinedRing(short: CodexQuotaWindow, weekly: CodexQuotaWindow) -> NSImage {
+        if let lockout = codexLockoutDial(short: short, weekly: weekly) {
+            return lockout
+        }
         func period(_ window: CodexQuotaWindow) -> RingIcon.SplitPeriod {
             let meter = codexMeter(window)
             return RingIcon.SplitPeriod(
                 usedPct: window.usedPercent,
                 elapsedPct: meter.periodElapsedPercent(now: clock),
-                remaining: window.resetsAt.map { $0 > clock ? RemainingTime.format(seconds: $0.timeIntervalSince(clock)) : "↻" },
+                remaining: codexRemaining(window),
                 quotaColor: paceBarColor(meter),
                 blinkOff: quotaBlinkOff(meter)
             )
@@ -613,6 +633,72 @@ private struct MenuBarIconLabel: View {
             alternateShowsRemaining: alternateElapsedActive ? alternateShowsRemainingPhase : nil,
             ringCenter: ringCenterContent, colorMode: iconColorMode,
             reading: ringReading, foreground: .white)
+    }
+
+    /// Exhausted ≈5h lockout: live weekly elapsed; pie reveals post-timeout quota color + Codex icon + countdown.
+    private func codexLockoutDial(short: CodexQuotaWindow, weekly: CodexQuotaWindow?) -> NSImage? {
+        let now = Date()
+        let hint = CodexFiveHourLockoutReveal.firstExhaustionTimestamp(
+            in: store.paceHistoryStore.series(for: .codex(short.id)),
+            window: short
+        )
+        guard let seed = CodexFiveHourLockoutReveal.sync(
+            window: short, now: now, exhaustedAtHint: hint
+        ) else { return nil }
+        let reveal = CodexFiveHourLockoutReveal.revealFraction(seed: seed, now: now)
+        let timeoutSeconds = max(0, seed.resetsAt.timeIntervalSince(now))
+        let timeoutLabel: String = {
+            if timeoutSeconds < 1 { return "↻" }
+            if timeoutSeconds < 60 { return "\(Int(timeoutSeconds.rounded(.down)))s" }
+            return RemainingTime.format(seconds: timeoutSeconds)
+        }()
+
+        let weeklyWindow = weekly
+            ?? CodexFiveHourWeeklyRatioWindows.menuBarSplitPair(from: store.codex.windows)?.long
+            ?? CodexFiveHourWeeklyRatioWindows.selectPair(from: store.codex.windows)?.long
+        let weeklyMeter = weeklyWindow.map(codexMeter)
+        let weeklyUsed = weeklyWindow?.usedPercent
+        let weeklyElapsed = weeklyMeter?.periodElapsedPercent(now: now)
+        let weeklyPeriod = RingIcon.SplitPeriod(
+            usedPct: weeklyUsed,
+            elapsedPct: weeklyElapsed,
+            remaining: timeoutLabel,
+            quotaColor: nil,
+            blinkOff: false
+        )
+        let dial = RingIcon.Dial(
+            avatar: .codex,
+            showAvatar: true,
+            usedPcts: [nil],
+            brandColors: [nil],
+            avatarColor: .white,
+            elapsedPct: weeklyElapsed,
+            segmentCount: 7,
+            remaining: timeoutLabel,
+            displayedUsedIndex: 0,
+            blinkOff: [false],
+            lockoutRevealPct: reveal,
+            lockoutRevealBright: .liveWeeklyIcon(weeklyPeriod),
+            paleReading: false
+        )
+        return RingIcon.image(
+            dials: [dial],
+            showAvatarsBeside: showAvatars,
+            showUsedPercent: showUsedPercent,
+            showElapsedPercent: false,
+            showRemainingBeside: showRemaining,
+            ringCenter: .remaining,
+            colorMode: iconColorMode,
+            reading: ringReading,
+            foreground: .white
+        )
+    }
+
+    private func codexRemaining(_ window: CodexQuotaWindow) -> String? {
+        if let timing = CodexEarlierWeeklyTiming(window: window, windows: store.codex.windows, now: clock) {
+            return timing.menuBarText
+        }
+        return window.resetsAt.map { $0 > clock ? RemainingTime.format(seconds: $0.timeIntervalSince(clock)) : "↻" }
     }
 
     private func codexMeter(_ window: CodexQuotaWindow) -> QuotaMeter {

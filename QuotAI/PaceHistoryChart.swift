@@ -11,15 +11,16 @@ struct PaceHistoryChart: View {
     /// Precomputed discrepancy clusters for soft grey bands + advanced strip.
     var discrepancyClusters: [CursorDiscrepancyCluster] = []
     var cursorPeriod: ClosedRange<Date>? = nil
+    var quotaHistory: PaceHistorySampleStore? = nil
+    var codexHistoryAccountID: String? = nil
     /// Closed Codex 5h→7d ratio records; sorted by close date in Advanced.
     var fiveHourWeeklyRatioRecords: [CodexFiveHourWeeklyRatioRecord] = []
     /// When off, suppress ratio rows and details even when old records exist.
     var fiveHourWeeklyRatioTrackingEnabled: Bool = false
-    /// Live Codex ≈7d window for mapping a selected 5h slice onto chart X.
-    var fiveHourWeeklyRatioPeriodStart: Date? = nil
-    var fiveHourWeeklyRatioPeriodEnd: Date? = nil
-    var codexWeeklyMeterID: PaceHistoryMeterId? = nil
+    var codexCurrentWeek: CodexWeeklyHistoryPeriod? = nil
+    var codexWeeks: [CodexWeeklyHistoryPeriod] = []
     var codexWeeklyShortWindows: [CodexWeeklyShortWindow] = []
+    var codexWeeklySamples: (CodexWeeklyHistoryPeriod) -> [PaceHistorySample] = { _ in [] }
     var seriesNames: [PaceHistoryMeterId: String] = [:]
     /// Meter-avatar filter from the panel (solo / hide / all).
     var seriesFilter: PaceHistorySeriesFilter = .all
@@ -32,6 +33,10 @@ struct PaceHistoryChart: View {
     /// Family corridor visibility (separate from over/under/even chips). Default: Cursor only.
     @AppStorage("paceHistoryShowCursorCorridor") private var showCursorCorridor = true
     @AppStorage("paceHistoryShowGrokCorridor") private var showGrokCorridor = false
+    @State private var previousCodexSamples: [PaceHistorySample]?
+    @State private var selectedHistoryMeter: PaceHistoryMeterId?
+    @State private var selectedHistoryPeriod: Date?
+    @State private var archivedQuotaSamples: [PaceHistorySample] = []
     @State private var hoverElapsed: Double?
     /// Live brush while dragging (session-only; cleared on release).
     @State private var brush: BrushSelection?
@@ -67,6 +72,30 @@ struct PaceHistoryChart: View {
         var hi: Double { max(a, b) }
         var span: Double { hi - lo }
         var isValid: Bool { PaceHistoryChartZoom.isValidSelection(span: span) }
+    }
+
+    private var previousCodexWeek: CodexWeeklyHistoryPeriod? { codexCurrentWeek?.previous(in: codexWeeks) }
+
+    private var displayedCodexWeek: CodexWeeklyHistoryPeriod? {
+        if let meter = codexCurrentWeek.map({ PaceHistoryMeterId.codex($0.windowID) }), meter == selectedHistoryMeter, let selectedHistoryPeriod,
+           let duration = archivedQuotaSamples.last?.periodEnd?.timeIntervalSince(selectedHistoryPeriod),
+           case .codex(let id) = meter {
+            return CodexWeeklyHistoryPeriod(windowID: id, duration: duration,
+                resetsAt: selectedHistoryPeriod.addingTimeInterval(duration))
+        }
+        return previousCodexSamples == nil ? codexCurrentWeek : previousCodexWeek
+    }
+
+    private var plottedSeries: [PaceHistoryMeterId: [PaceHistorySample]] {
+        var displayed = series
+        if let current = codexCurrentWeek, let previous = previousCodexWeek, let previousCodexSamples {
+            displayed.removeValue(forKey: .codex(current.windowID))
+            displayed[.codex(previous.windowID)] = previousCodexSamples
+        }
+        if let selectedHistoryMeter, selectedHistoryPeriod != nil {
+            displayed[selectedHistoryMeter] = archivedQuotaSamples
+        }
+        return displayed
     }
 
     private var hiddenLayers: Set<PaceHistoryChartLayer> {
@@ -215,10 +244,6 @@ struct PaceHistoryChart: View {
                 ZStack(alignment: .topLeading) {
                     brushOverlay(proxy: proxy, plotRect: plotRect)
 
-                    // When zoomed, corridor fills can paint past the plot hairline.
-                    // Leave that spill (context), but wash it so only the box stays vivid.
-                    zoomSpillMuteVeil(plotRect: plotRect, in: geo.size)
-
                     Rectangle()
                         .fill(Color.clear)
                         .contentShape(Rectangle())
@@ -264,7 +289,7 @@ struct PaceHistoryChart: View {
                         .padding(.leading, plotRect.minX + 8)
                         .padding(.top, plotRect.minY + 8)
 
-                    if let hoverElapsed, brush == nil, !hoverDots.isEmpty {
+                    if let hoverElapsed, brush == nil, !hoverReadings.isEmpty {
                         placedTipView(in: geo.size, plotOrigin: plotOrigin, elapsed: hoverElapsed)
                     }
                 }
@@ -409,31 +434,6 @@ struct PaceHistoryChart: View {
         xDomain = PaceHistoryChartZoom.fullDomain
     }
 
-    /// Wash outside the plot box when zoomed — spill stays visible, just muted.
-    /// Side strips run through the axis gutter so under-burn bottom stubs mute too.
-    /// (Full-width bottom wash would dim the elapsed labels.)
-    @ViewBuilder
-    private func zoomSpillMuteVeil(plotRect: CGRect, in size: CGSize) -> some View {
-        if PaceHistoryChartZoom.isZoomed(xDomain) {
-            let veil = Color(nsColor: .windowBackgroundColor).opacity(0.62)
-            let sideH = max(0, size.height - plotRect.minY)
-            if plotRect.minX > 0 {
-                Rectangle()
-                    .fill(veil)
-                    .frame(width: plotRect.minX, height: sideH)
-                    .offset(x: 0, y: plotRect.minY)
-                    .allowsHitTesting(false)
-            }
-            if plotRect.maxX < size.width {
-                Rectangle()
-                    .fill(veil)
-                    .frame(width: size.width - plotRect.maxX, height: sideH)
-                    .offset(x: plotRect.maxX, y: plotRect.minY)
-                    .allowsHitTesting(false)
-            }
-        }
-    }
-
     private func clampToDomain(_ elapsed: Double) -> Double {
         min(max(elapsed, xDomain.lowerBound), xDomain.upperBound)
     }
@@ -444,14 +444,15 @@ struct PaceHistoryChart: View {
     private var discBandMarks: some ChartContent {
         if showsAdvancedLayer(.disc) {
             ForEach(discrepancyClusters) { cluster in
-                let span = paintedDiscSpan(for: cluster)
-                RectangleMark(
-                    xStart: .value("DiscStart", span.lo),
-                    xEnd: .value("DiscEnd", span.hi),
-                    yStart: .value("Bottom", 0.0),
-                    yEnd: .value("Top", 100.0)
-                )
-                .foregroundStyle(Self.discColor.opacity(0.13))
+                if let span = clippedToDomain(paintedDiscSpan(for: cluster)) {
+                    RectangleMark(
+                        xStart: .value("DiscStart", span.lo),
+                        xEnd: .value("DiscEnd", span.hi),
+                        yStart: .value("Bottom", 0.0),
+                        yEnd: .value("Top", 100.0)
+                    )
+                    .foregroundStyle(Self.discColor.opacity(0.13))
+                }
             }
         }
     }
@@ -459,10 +460,10 @@ struct PaceHistoryChart: View {
     @ChartContentBuilder
     private var codexShortWindowMarks: some ChartContent {
         if showsAdvancedLayer(.codexWindows), weeklySeriesVisible,
-           let start = fiveHourWeeklyRatioPeriodStart, let end = fiveHourWeeklyRatioPeriodEnd {
-            ForEach(codexWeeklyShortWindows) { window in
+           let week = displayedCodexWeek {
+            ForEach(codexWeeklyShortWindows.filter { $0.start < week.end && $0.end > week.start }) { window in
                 if let span = CodexFiveHourWeeklyRatioChartSpan.elapsedPercentSpan(
-                    start: window.start, end: window.end, periodStart: start, periodEnd: end
+                    start: window.start, end: window.end, periodStart: week.start, periodEnd: week.end
                 ), span.lo < xDomain.upperBound, span.hi > xDomain.lowerBound {
                     RectangleMark(
                         xStart: .value("Window start", max(span.lo, xDomain.lowerBound)),
@@ -566,6 +567,7 @@ struct PaceHistoryChart: View {
         fillOpacity: Double,
         dash: [CGFloat]
     ) -> some ChartContent {
+        // Keep full corridor geometry; Charts clips drawing to the plot box.
         ForEach(boundary, id: \.elapsedPct) { pt in
             AreaMark(
                 x: .value("Elapsed", pt.elapsedPct),
@@ -635,8 +637,6 @@ struct PaceHistoryChart: View {
 
     @ChartContentBuilder
     private var seriesMarks: some ChartContent {
-        // Zoomed marks preserve the raw piecewise-linear geometry used by hover.
-        // The overview retains its reduced, smoothed presentation.
         ForEach(plottedMeterIds, id: \.rawValue) { meterId in
             ForEach(downsampledSeriesPoints(for: meterId)) { row in
                 LineMark(
@@ -649,10 +649,23 @@ struct PaceHistoryChart: View {
                 .lineStyle(StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round))
                 .interpolationMethod(PaceHistoryChartZoom.isZoomed(xDomain) ? .linear : .monotone)
             }
+
+            // Reading marks are chosen separately from line geometry: zoomSamples
+            // drops collinear plateau points for the trace, but every in-domain
+            // saved reading still gets a target disc when Readings is on.
+            if visibleLayers.contains(.readings) {
+                ForEach(readingMarkPoints(for: meterId)) { row in
+                    readingPointMarks(
+                        elapsedPct: row.elapsedPct,
+                        usedPct: row.usedPct,
+                        ink: color(for: meterId)
+                    )
+                }
+            }
         }
 
         ForEach(seriesEndPoints) { end in
-            // Current tip: halo + core.
+            // Current tip: original end halo + core (independent of reading-point style).
             PointMark(
                 x: .value("Elapsed", end.elapsedPct),
                 y: .value("Used", end.usedPct)
@@ -689,6 +702,38 @@ struct PaceHistoryChart: View {
         }
     }
 
+    /// Target · liked reading mark (prototype): translucent quota plate, thin ring, solid core.
+    /// End tips stay on the original halo+core look. Native Charts can't do true destination-out
+    /// knock-out; a window-background disc approximates clearing the own line under the plate.
+    @ChartContentBuilder
+    private func readingPointMarks(elapsedPct: Double, usedPct: Double, ink: Color) -> some ChartContent {
+        // Plate r 2.65 → Ø 5.3; ring r 2.5 / stroke 0.25; core r 1.
+        PointMark(x: .value("Elapsed", elapsedPct), y: .value("Used", usedPct))
+            .symbol {
+                Circle()
+                    .fill(Color(nsColor: .windowBackgroundColor))
+                    .frame(width: 5.6, height: 5.6)
+            }
+        PointMark(x: .value("Elapsed", elapsedPct), y: .value("Used", usedPct))
+            .symbol {
+                Circle()
+                    .fill(ink.opacity(0.55))
+                    .frame(width: 5.3, height: 5.3)
+            }
+        PointMark(x: .value("Elapsed", elapsedPct), y: .value("Used", usedPct))
+            .symbol {
+                Circle()
+                    .strokeBorder(ink, lineWidth: 0.25)
+                    .frame(width: 5.0, height: 5.0)
+            }
+        PointMark(x: .value("Elapsed", elapsedPct), y: .value("Used", usedPct))
+            .symbol {
+                Circle()
+                    .fill(ink)
+                    .frame(width: 2.0, height: 2.0)
+            }
+    }
+
     @ChartContentBuilder
     private var hoverMarks: some ChartContent {
         if let hoverElapsed {
@@ -696,13 +741,13 @@ struct PaceHistoryChart: View {
                 .foregroundStyle(Color.primary.opacity(0.28))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
 
-            ForEach(hoverDots) { dot in
+            ForEach(hoverReadings) { row in
                 PointMark(
-                    x: .value("Elapsed", hoverElapsed),
-                    y: .value("Used", dot.used)
+                    x: .value("Elapsed", row.elapsed),
+                    y: .value("Used", row.used)
                 )
                 .symbolSize(50)
-                .foregroundStyle(dot.color.opacity(0.25))
+                .foregroundStyle(color(for: row.id).opacity(0.25))
             }
         }
     }
@@ -801,6 +846,21 @@ struct PaceHistoryChart: View {
                     .font(.system(size: 10, weight: .medium))
                     .frame(width: 12, height: 10)
             }
+            chipDivider
+            legendChip(.readings, title: "Readings", titleVisibility: .never) {
+                ZStack {
+                    Circle()
+                        .fill(Color.secondary.opacity(0.35))
+                        .frame(width: 10, height: 10)
+                    Circle()
+                        .strokeBorder(Color.secondary, lineWidth: 0.85)
+                        .frame(width: 9.2, height: 9.2)
+                    Circle()
+                        .fill(Color.secondary)
+                        .frame(width: 3.6, height: 3.6)
+                }
+                .frame(width: 12, height: 10)
+            }
         }
     }
 
@@ -843,6 +903,9 @@ struct PaceHistoryChart: View {
         let codexRows = codexAdvancedRows
         return VStack(alignment: .leading, spacing: 8) {
             advancedTabBar(codexCount: codexRows.count)
+            if let quotaHistory {
+                quotaHistoryPicker(quotaHistory)
+            }
             Group {
                 switch advancedTab {
                 case .discrepancies:
@@ -855,6 +918,20 @@ struct PaceHistoryChart: View {
                             .onHover { if $0 { hoverElapsed = nil } }
                     }
                 case .codex:
+                    if let previousCodexWeek {
+                        Toggle("Show previous Codex week on chart", isOn: Binding(
+                            get: { previousCodexSamples != nil },
+                            set: { showPrevious in
+                                previousCodexSamples = showPrevious ? codexWeeklySamples(previousCodexWeek) : nil
+                                resetZoom()
+                            }
+                        ))
+                        .toggleStyle(.checkbox)
+                    }
+                    if previousCodexSamples?.isEmpty == true {
+                        Text("No saved readings for the previous Codex week.")
+                            .foregroundStyle(Self.tertiary)
+                    }
                     codexWindowsList(codexRows)
                 case nil:
                     EmptyView()
@@ -865,6 +942,72 @@ struct PaceHistoryChart: View {
         .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 4)
+        .onChange(of: advancedTab) { _, tab in
+            if tab != .codex, previousCodexSamples != nil {
+                previousCodexSamples = nil
+                resetZoom()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func quotaHistoryPicker(_ history: PaceHistorySampleStore) -> some View {
+        let meters = history.archivedMeters(accountID: codexHistoryAccountID)
+        if !meters.isEmpty {
+            HStack {
+                Picker("Quota history", selection: Binding(
+                    get: { selectedHistoryMeter },
+                    set: { meter in
+                        selectedHistoryMeter = meter
+                        selectedHistoryPeriod = nil
+                        archivedQuotaSamples = []
+                        resetZoom()
+                    }
+                )) {
+                    Text("Choose quota").tag(nil as PaceHistoryMeterId?)
+                    ForEach(meters, id: \.rawValue) { meter in
+                        Text(historyQuotaName(meter)).tag(Optional(meter))
+                    }
+                }
+                if let meter = selectedHistoryMeter {
+                    let periods = history.archivedPeriods(for: meter, accountID: codexHistoryAccountID)
+                    Picker("Window", selection: Binding(
+                        get: { selectedHistoryPeriod },
+                        set: { start in
+                            selectedHistoryPeriod = start
+                            archivedQuotaSamples = start.map {
+                                history.archivedSeries(for: meter, startingAt: $0, accountID: codexHistoryAccountID)
+                            } ?? []
+                            resetZoom()
+                        }
+                    )) {
+                        Text("Current").tag(nil as Date?)
+                        ForEach(periods, id: \.start) { period in
+                            let start = period.start.formatted(.dateTime.day().month(.abbreviated).year().hour().minute())
+                            Text(period.fullResolution ? start : "\(start) · 100×100").tag(Optional(period.start))
+                        }
+                    }
+                    .labelsHidden()
+                }
+            }
+            .pickerStyle(.menu)
+            .controlSize(.small)
+        }
+    }
+
+    private func historyQuotaName(_ meter: PaceHistoryMeterId) -> String {
+        if case .codex(let id) = meter, let last = quotaHistory?.archivedPeriods(
+            for: meter, accountID: codexHistoryAccountID
+        ).first {
+            let sample = quotaHistory?.archivedSeries(for: meter, startingAt: last.start, accountID: codexHistoryAccountID).first
+            if let end = sample?.periodEnd {
+                let hours = Int(end.timeIntervalSince(last.start) / 3600 + 0.5)
+                if hours == 5 { return "Codex · 5h" }
+                if hours == 168 { return "Codex · 7d" }
+            }
+            return seriesNames[meter] ?? id
+        }
+        return endLabel(for: meter)
     }
 
     private func advancedTabBar(codexCount: Int) -> some View {
@@ -991,7 +1134,7 @@ struct PaceHistoryChart: View {
                         .fontWeight(expanded ? .semibold : .regular)
                         .lineLimit(1)
                     Spacer(minLength: 4)
-                    if !expanded, let implied = row.ratio?.weeklyEstimate {
+                    if !expanded, split(for: row) == nil, let implied = row.ratio?.weeklyEstimate {
                         Text("≈\(formatRatioPercent(implied))% of 7d")
                             .foregroundStyle(.secondary)
                             .fixedSize()
@@ -1016,9 +1159,13 @@ struct PaceHistoryChart: View {
             .accessibilityHint(expanded ? "Collapse window details" : "Expand window details")
             if expanded {
                 let outsideDisplayedWeek = chartSpan(for: row) == nil
-                if row.ratio != nil || outsideDisplayedWeek {
+                let rollover = split(for: row)
+                if rollover != nil || row.ratio != nil || outsideDisplayedWeek {
                     VStack(alignment: .leading, spacing: 2) {
-                        if let ratio = row.ratio {
+                        if let rollover {
+                            splitPortion("Before weekly reset", rollover.before, startsAtReset: false)
+                            splitPortion("After weekly reset", rollover.after, startsAtReset: true)
+                        } else if let ratio = row.ratio {
                             Text("5h→7d · \(ratioDetailLabel(ratio))")
                         }
                         if outsideDisplayedWeek {
@@ -1040,6 +1187,25 @@ struct PaceHistoryChart: View {
         }
     }
 
+    private func split(for row: CodexAdvancedWindow) -> CodexWeeklyWindowSplit? {
+        row.interval.flatMap { CodexWeeklyWindowSplit.resolve(short: $0, weeks: codexWeeks) }
+    }
+
+    private func splitPortion(
+        _ title: String, _ portion: CodexWeeklyWindowSplit.Portion, startsAtReset: Bool
+    ) -> some View {
+        let duration = Duration.seconds(max(60, portion.interval.duration.rounded()))
+            .formatted(.units(allowed: [.hours, .minutes], width: .abbreviated, maximumUnitCount: 2))
+        let timing = "\(title) · \(portion.interval.duration < 60 ? "<1 min" : duration)"
+        guard fiveHourWeeklyRatioTrackingEnabled else { return Text(timing) }
+        if portion.interval.start >= Date() { return Text(timing) }
+        let samples = portion.week.map(codexWeeklySamples) ?? []
+        let weekly = portion.week == nil ? "Weekly readings unavailable" : "Weekly change unavailable"
+        let detail = portion.weeklyChange(in: samples, asOf: Date(), startsAtReset: startsAtReset)
+            .map { "Observed +\(formatRatioPercent($0)) pp weekly" } ?? weekly
+        return Text("\(timing) · \(detail)")
+    }
+
     private func toggleCodexWindow(_ row: CodexAdvancedWindow) {
         if selectedCodexWindowID == row.id {
             selectedCodexWindowID = nil
@@ -1053,17 +1219,10 @@ struct PaceHistoryChart: View {
     }
 
     private func codexWindowDateLabel(_ row: CodexAdvancedWindow) -> String {
-        if let observed = row.observed {
-            return "\(ratioWhenLabel(observed.start)) – \(ratioWhenLabel(observed.end))"
+        if let interval = row.interval {
+            return "\(ratioWhenLabel(interval.start)) – \(ratioWhenLabel(interval.end))"
         }
         guard let ratio = row.ratio else { return "—" }
-        if let end = ratio.shortResetsAt {
-            let duration = ratio.shortDurationSeconds ?? CodexFiveHourWeeklyRatioChartSpan.defaultShortDuration
-            if duration.isFinite, duration > 0 {
-                let start = end.addingTimeInterval(-duration)
-                return "\(ratioWhenLabel(start)) – \(ratioWhenLabel(end))"
-            }
-        }
         return "Closed \(ratioWhenLabel(ratio.closedAt))"
     }
 
@@ -1385,13 +1544,10 @@ struct PaceHistoryChart: View {
     }
 
     private func chartSpan(for row: CodexAdvancedWindow) -> (lo: Double, hi: Double)? {
-        guard let start = fiveHourWeeklyRatioPeriodStart, let end = fiveHourWeeklyRatioPeriodEnd else { return nil }
-        if let observed = row.observed {
-            return CodexFiveHourWeeklyRatioChartSpan.elapsedPercentSpan(
-                start: observed.start, end: observed.end, periodStart: start, periodEnd: end)
-        }
-        guard let ratio = row.ratio else { return nil }
-        return CodexFiveHourWeeklyRatioChartSpan.elapsedPercentSpan(record: ratio, periodStart: start, periodEnd: end)
+        guard let week = displayedCodexWeek, let interval = row.interval else { return nil }
+        return CodexFiveHourWeeklyRatioChartSpan.elapsedPercentSpan(
+            start: interval.start, end: interval.end, periodStart: week.start, periodEnd: week.end
+        )
     }
 
     private func clippedToDomain(_ span: (lo: Double, hi: Double)) -> (lo: Double, hi: Double)? {
@@ -1401,13 +1557,17 @@ struct PaceHistoryChart: View {
     }
 
     private var weeklySeriesVisible: Bool {
-        codexWeeklyMeterID.map { plottedMeterIds.contains($0) } ?? false
+        displayedCodexWeek.map { plottedMeterIds.contains(.codex($0.windowID)) } ?? false
     }
 
     private func setAdvancedOpen(_ open: Bool) {
         hoverElapsed = nil
         advancedOpen = open
         if !open {
+            previousCodexSamples = nil
+            selectedHistoryMeter = nil
+            selectedHistoryPeriod = nil
+            archivedQuotaSamples = []
             stripBodyOpen = false
             selectedCodexWindowID = nil
             selectedDiscrepancyEventID = nil
@@ -1529,9 +1689,10 @@ struct PaceHistoryChart: View {
 
     private var plottedMeterIds: [PaceHistoryMeterId] {
         var ids: [PaceHistoryMeterId] = [.cursor, .grok]
-        if showOtherModels { ids.insert(.other, at: 1) }
-        ids += series.keys.filter { if case .codex = $0 { return true }; return false }.sorted { $0.rawValue < $1.rawValue }
-        return ids.filter { !(series[$0] ?? []).isEmpty && seriesFilter.isVisible($0) }
+        let selected = selectedHistoryPeriod == nil ? nil : selectedHistoryMeter
+        if showOtherModels || selected == .other { ids.insert(.other, at: 1) }
+        ids += plottedSeries.keys.filter { if case .codex = $0 { return true }; return false }.sorted { $0.rawValue < $1.rawValue }
+        return ids.filter { !(plottedSeries[$0] ?? []).isEmpty && ($0 == selected || seriesFilter.isVisible($0)) }
     }
 
     private var cursorOverBoundary: [PaceHistoryChartPoint] {
@@ -1575,40 +1736,81 @@ struct PaceHistoryChart: View {
         var meterId: PaceHistoryMeterId
         var elapsedPct: Double
         var usedPct: Double
+        var marked = false
+    }
+
+    private func isCompact(_ meter: PaceHistoryMeterId) -> Bool {
+        guard meter == selectedHistoryMeter, let start = selectedHistoryPeriod else { return false }
+        return quotaHistory?.archivedPeriods(for: meter, accountID: codexHistoryAccountID)
+            .first { $0.start == start }?.fullResolution == false
     }
 
     private func downsampledSeriesPoints(for meterId: PaceHistoryMeterId) -> [SeriesPoint] {
-        let samples = series[meterId] ?? []
-        let plotted = PaceHistoryChartZoom.isZoomed(xDomain)
+        let samples = plottedSeries[meterId] ?? []
+        let zoomed = PaceHistoryChartZoom.isZoomed(xDomain)
+        // Zoom keeps one outside-domain context sample on each side for edge
+        // slope; Charts still clips drawing to the plot box.
+        let plotted = zoomed
             ? PaceHistoryChartDownsample.zoomSamples(samples: samples, domain: xDomain)
-            : PaceHistoryChartDownsample.downsample(samples: samples, domain: xDomain)
-        return plotted
-            .enumerated()
-            .map { idx, sample in
-                SeriesPoint(
-                    index: idx,
+            : PaceHistoryChartDownsample.downsample(samples: samples, domain: xDomain, yResolution: 0)
+        return plotted.enumerated().map { index, sample in
+            SeriesPoint(
+                index: index,
+                meterId: meterId,
+                elapsedPct: sample.elapsedPct,
+                usedPct: sample.usedPct
+            )
+        }
+    }
+
+    /// Target discs for saved readings. Overview spaces marks ~5pt apart from the
+    /// downsampled trace; zoom marks every stored sample inside `xDomain`, including
+    /// plateau points that `zoomSamples` drops from the line.
+    private func readingMarkPoints(for meterId: PaceHistoryMeterId) -> [SeriesPoint] {
+        let samples = plottedSeries[meterId] ?? []
+        let zoomed = PaceHistoryChartZoom.isZoomed(xDomain)
+        if zoomed {
+            return samples.enumerated().compactMap { index, sample in
+                guard xDomain.contains(sample.elapsedPct) else { return nil }
+                return SeriesPoint(
+                    index: index,
                     meterId: meterId,
                     elapsedPct: sample.elapsedPct,
-                    usedPct: sample.usedPct
+                    usedPct: sample.usedPct,
+                    marked: true
                 )
             }
+        }
+        let plotted = PaceHistoryChartDownsample.downsample(
+            samples: samples, domain: xDomain, yResolution: 0
+        )
+        let markerSpacing = (xDomain.upperBound - xDomain.lowerBound) * 5 / Double(plotW)
+        let markableXs = PaceHistoryChartModel.markableElapsedPercents(
+            samples: plotted.map(\.elapsedPct),
+            domain: xDomain,
+            spacing: markerSpacing
+        )
+        return plotted.enumerated().compactMap { index, sample in
+            guard markableXs.contains(sample.elapsedPct) else { return nil }
+            return SeriesPoint(
+                index: index,
+                meterId: meterId,
+                elapsedPct: sample.elapsedPct,
+                usedPct: sample.usedPct,
+                marked: true
+            )
+        }
     }
 
     private var seriesEndPoints: [SeriesPoint] {
         plottedMeterIds.compactMap { meterId in
-            guard let last = series[meterId]?.last else { return nil }
+            guard let last = plottedSeries[meterId]?.last, xDomain.contains(last.elapsedPct) else { return nil }
             return SeriesPoint(
                 index: 0,
                 meterId: meterId,
                 elapsedPct: last.elapsedPct,
                 usedPct: last.usedPct
             )
-        }
-    }
-
-    private func chartPoints(for meterId: PaceHistoryMeterId) -> [PaceHistoryChartPoint] {
-        (series[meterId] ?? []).map {
-            PaceHistoryChartPoint(elapsedPct: $0.elapsedPct, usedPct: $0.usedPct)
         }
     }
 
@@ -1621,20 +1823,41 @@ struct PaceHistoryChart: View {
         }
     }
 
-    private struct HoverDot: Identifiable {
-        var id: PaceHistoryMeterId
-        var used: Double
-        var color: Color
+    private struct HoverReading: Identifiable {
+        let id: PaceHistoryMeterId
+        let reading: PaceHistoryReadingPresentation.Reading
+        let pointerElapsed: Double
+        let compact: Bool
+
+        var elapsed: Double {
+            if case .saved(let sample) = reading { return sample.elapsedPct }
+            return pointerElapsed
+        }
+
+        var used: Double {
+            switch reading {
+            case .saved(let sample): return sample.usedPct
+            case .estimated(let used): return used
+            }
+        }
+
+        var approximate: Bool {
+            if case .estimated = reading { return true }
+            return compact
+        }
+
     }
 
-    private var hoverDots: [HoverDot] {
+    private var hoverReadings: [HoverReading] {
         guard let hoverElapsed else { return [] }
+        let snap = (xDomain.upperBound - xDomain.lowerBound) * 1.5 / Double(plotW)
+        let series = plottedSeries
         return plottedMeterIds.compactMap { id in
-            guard let used = PaceHistoryInterpolation.usedPct(
-                samples: chartPoints(for: id),
-                atElapsed: hoverElapsed
+            let compact = isCompact(id)
+            guard let reading = PaceHistoryReadingPresentation.reading(
+                series[id] ?? [], at: hoverElapsed, snap: snap
             ) else { return nil }
-            return HoverDot(id: id, used: used, color: color(for: id))
+            return HoverReading(id: id, reading: reading, pointerElapsed: hoverElapsed, compact: compact)
         }
     }
 
@@ -1709,7 +1932,8 @@ struct PaceHistoryChart: View {
     /// Proto tip: Elapsed line → when readings → per-series rows → disc (if any) → over / under.
     private func tipView(elapsed: Double) -> some View {
         let t = elapsed / 100
-        let readings = tipWhenReadings(atElapsed: elapsed)
+        let values = hoverReadings
+        let readings = tipWhenReadings(atElapsed: elapsed, meterIDs: values.map(\.id))
         let discCluster = hoverDiscCluster(at: elapsed)
         let families = visibleCorridorFamilies
         let showBands = visibleLayers.contains(.over) || visibleLayers.contains(.under)
@@ -1728,21 +1952,19 @@ struct PaceHistoryChart: View {
             .foregroundStyle(.secondary)
             .padding(.bottom, 4)
 
-            ForEach(hoverDots) { dot in
+            ForEach(values) { row in
+                let usage = String(format: row.approximate ? "%.1f%%" : "%.2f%%", row.used)
                 HStack(spacing: 6) {
-                    if visibleLayers.contains(.icons) {
-                        tipAvatar(dot.id)
-                    }
-                    Text(shortName(dot.id))
-                        .foregroundStyle(.secondary)
+                    if visibleLayers.contains(.icons) { tipAvatar(row.id) }
+                    Text(shortName(row.id))
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(String(format: "%.2f%% used", dot.used))
-                        .foregroundStyle(.secondary)
+                    Text(row.approximate ? "\(usage)* used" : "\(usage) used")
                         .monospacedDigit()
-                        .lineLimit(1)
                         .fixedSize()
+                        .accessibilityLabel(row.approximate ? "\(usage) used, estimated" : "\(usage) used")
                 }
+                .foregroundStyle(.secondary)
                 .padding(.top, 2)
             }
 
@@ -1759,6 +1981,14 @@ struct PaceHistoryChart: View {
                     .padding(.bottom, 4)
 
                 tipCorridorBandRows(elapsedFraction: t, families: families)
+            }
+
+            if values.contains(where: \.approximate) {
+                Text("* Estimated")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+                    .accessibilityHidden(true)
             }
         }
         .font(.system(size: 10))
@@ -1970,19 +2200,19 @@ struct PaceHistoryChart: View {
         return Dictionary(uniqueKeysWithValues: raw.map { ($0.key, CGFloat($0.value)) })
     }
 
-    private func tipWhenReadings(atElapsed elapsed: Double) -> [PaceHistoryTipPresentation.WhenReading] {
+    private func tipWhenReadings(atElapsed elapsed: Double, meterIDs: [PaceHistoryMeterId]? = nil) -> [PaceHistoryTipPresentation.WhenReading] {
         var anchors: [PaceHistoryTipPresentation.BillingFamily: PaceHistoryTipPresentation.PeriodAnchor] = [:]
         for id in plottedMeterIds {
             let family = PaceHistoryTipPresentation.billingFamily(for: id)
             guard anchors[family] == nil,
-                  let anchor = PaceHistoryTipPresentation.periodAnchor(from: series[id] ?? []) else {
+                  let anchor = PaceHistoryTipPresentation.periodAnchor(from: plottedSeries[id] ?? []) else {
                 continue
             }
             anchors[family] = anchor
         }
         return PaceHistoryTipPresentation.whenReadings(
             elapsedPct: elapsed,
-            visibleMeterIds: hoverDots.map(\.id),
+            visibleMeterIds: meterIDs ?? hoverReadings.map(\.id),
             anchorsByFamily: anchors
         )
     }
