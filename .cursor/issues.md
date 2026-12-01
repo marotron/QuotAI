@@ -1,5 +1,20 @@
 # QuotAI issues
 
+## ISSUE-20261201-002
+
+- status: open
+- title: Pace chart reading discs float off the quota curve
+- reported: 2026-12-01
+- related_to: [ISSUE-20261201-001]
+- summary: >
+  Overview Readings discs did not sit on the drawn Grok/Cursor stroke. Monotone
+  interpolation overshot between vertices, and spacing could skip peaks the line
+  still visited, so the curve humped above the discs.
+- fix_summary: >
+  Quota LineMarks always use linear interpolation; overview marks share downsampled
+  line vertices; spaced selection keeps local extrema. Candidate 0.25.2-rc.2.
+- resolved_confirmation: >
+
 ## ISSUE-20261201-001
 
 - status: fixed

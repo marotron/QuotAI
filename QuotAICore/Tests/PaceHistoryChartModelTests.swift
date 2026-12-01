@@ -81,6 +81,22 @@ final class PaceHistoryChartModelTests: XCTestCase {
         XCTAssertTrue(marked.contains(46))
     }
 
+    func testMarkablePointsKeepLocalExtremaEvenWhenSpacingWouldSkipThem() {
+        // Spaced picks would keep 0, 40, 80 — omitting the peak at 20 and valley at 60
+        // that give the polyline its shape (overview discs then floated under the hump).
+        let points: [(elapsed: Double, used: Double)] = [
+            (0, 10), (20, 50), (40, 12), (60, 5), (80, 18)
+        ]
+        let marked = PaceHistoryChartModel.markableElapsedPercents(
+            points: points, domain: 0...80, spacing: 40, includeExtrema: true
+        )
+        XCTAssertEqual(marked, [0, 20, 40, 60, 80])
+        let spacedOnly = PaceHistoryChartModel.markableElapsedPercents(
+            points: points, domain: 0...80, spacing: 40, includeExtrema: false
+        )
+        XCTAssertEqual(spacedOnly, [0, 40, 80])
+    }
+
     func testOverBoundaryUsesPaceAlertBands() {
         let thresholds = PaceAlertThresholds.default
         let points = PaceHistoryChartModel.overBoundary(thresholds: thresholds)

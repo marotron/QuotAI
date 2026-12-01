@@ -654,12 +654,13 @@ struct PaceHistoryChart: View {
                 .foregroundStyle(color(for: meterId))
                 .opacity(0.75)
                 .lineStyle(StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round))
-                .interpolationMethod(PaceHistoryChartZoom.isZoomed(xDomain) ? .linear : .monotone)
+                // Linear matches hover interpolation and keeps reading discs on the stroke.
+                // Overview `.monotone` overshot between vertices so discs floated off the curve.
+                .interpolationMethod(.linear)
             }
 
-            // Reading marks are chosen separately from line geometry: zoomSamples
-            // drops collinear plateau points for the trace; zoomed Readings still
-            // candidates the full series (with ~5pt spacing) when the layer is on.
+            // Reading marks share line vertices (plus zoom plateau candidates). Spacing
+            // keeps Charts cheap; extrema stay marked so peaks the line visits keep a disc.
             if visibleLayers.contains(.readings) {
                 ForEach(readingMarkPoints(for: meterId)) { row in
                     readingPointMarks(
@@ -1746,15 +1747,21 @@ struct PaceHistoryChart: View {
             .first { $0.start == start }?.fullResolution == false
     }
 
-    private func downsampledSeriesPoints(for meterId: PaceHistoryMeterId) -> [SeriesPoint] {
+    /// Overview LTTB / zoom collinear-thin samples that the quota `LineMark` draws.
+    private func seriesLineSamples(for meterId: PaceHistoryMeterId) -> [PaceHistorySample] {
         let samples = plottedSeries[meterId] ?? []
-        let zoomed = PaceHistoryChartZoom.isZoomed(xDomain)
         // Zoom keeps one outside-domain context sample on each side for edge
         // slope; Charts still clips drawing to the plot box.
-        let plotted = zoomed
-            ? PaceHistoryChartDownsample.zoomSamples(samples: samples, domain: xDomain)
-            : PaceHistoryChartDownsample.downsample(samples: samples, domain: xDomain, yResolution: 0)
-        return plotted.enumerated().map { index, sample in
+        if PaceHistoryChartZoom.isZoomed(xDomain) {
+            return PaceHistoryChartDownsample.zoomSamples(samples: samples, domain: xDomain)
+        }
+        return PaceHistoryChartDownsample.downsample(
+            samples: samples, domain: xDomain, yResolution: 0
+        )
+    }
+
+    private func downsampledSeriesPoints(for meterId: PaceHistoryMeterId) -> [SeriesPoint] {
+        seriesLineSamples(for: meterId).enumerated().map { index, sample in
             SeriesPoint(
                 index: index,
                 meterId: meterId,
@@ -1764,26 +1771,23 @@ struct PaceHistoryChart: View {
         }
     }
 
-    /// Target discs for saved readings. Overview spaces marks ~5pt apart from the
-    /// downsampled trace. Zoom still picks from the full series (so plateau points
-    /// the zoomed line thins remain candidates) but keeps the same ~5pt spacing —
-    /// marking every stored sample hung Charts when a brush selected a dense window.
+    /// Target discs for saved readings. Overview marks the drawn (downsampled) line
+    /// vertices so discs sit on the stroke. Zoom still candidates the full series
+    /// (plateau points the zoomed line thins) with ~5pt spacing — marking every
+    /// stored sample hung Charts on dense brush-select. Local extrema stay marked.
     private func readingMarkPoints(for meterId: PaceHistoryMeterId) -> [SeriesPoint] {
         let samples = plottedSeries[meterId] ?? []
         let zoomed = PaceHistoryChartZoom.isZoomed(xDomain)
-        let source = zoomed
-            ? samples
-            : PaceHistoryChartDownsample.downsample(
-                samples: samples, domain: xDomain, yResolution: 0
-            )
+        let source = zoomed ? samples : seriesLineSamples(for: meterId)
         let markerSpacing = PaceHistoryChartModel.readingMarkSpacing(
             domain: xDomain,
             plotWidth: Double(plotW)
         )
         let markableXs = PaceHistoryChartModel.markableElapsedPercents(
-            samples: source.map(\.elapsedPct),
+            points: source.map { (elapsed: $0.elapsedPct, used: $0.usedPct) },
             domain: xDomain,
-            spacing: markerSpacing
+            spacing: markerSpacing,
+            includeExtrema: true
         )
         return source.enumerated().compactMap { index, sample in
             guard markableXs.contains(sample.elapsedPct) else { return nil }

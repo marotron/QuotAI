@@ -130,21 +130,56 @@ public enum PaceHistoryChartModel {
         domain: ClosedRange<Double>,
         spacing: Double
     ) -> Set<Double> {
-        let inDomain = samples.filter { domain.contains($0) }
+        markableElapsedPercents(
+            points: samples.map { (elapsed: $0, used: 0) },
+            domain: domain,
+            spacing: spacing,
+            includeExtrema: false
+        )
+    }
+
+    /// Reading-mark X values from trajectory points.
+    ///
+    /// Same spacing rules as `markableElapsedPercents(samples:domain:spacing:)`. When
+    /// `includeExtrema` is true, every strict local peak/valley stays marked so a spaced
+    /// subset cannot hide the vertices that give the polyline its shape (those unmarked
+    /// peaks made overview `.monotone` traces look like they floated above the discs).
+    public static func markableElapsedPercents(
+        points: [(elapsed: Double, used: Double)],
+        domain: ClosedRange<Double>,
+        spacing: Double,
+        includeExtrema: Bool = true
+    ) -> Set<Double> {
+        let inDomain = points.filter { domain.contains($0.elapsed) }
         guard let first = inDomain.first, let last = inDomain.last else { return [] }
-        guard spacing > 0 else { return Set(inDomain) }
-        var kept: [Double] = [first]
-        var lastKept = first
-        for elapsed in inDomain.dropFirst() {
-            if elapsed - lastKept >= spacing || elapsed == last {
-                kept.append(elapsed)
-                lastKept = elapsed
+        var kept: Set<Double>
+        if spacing <= 0 {
+            kept = Set(inDomain.map(\.elapsed))
+        } else {
+            var spaced: [Double] = [first.elapsed]
+            var lastKept = first.elapsed
+            for point in inDomain.dropFirst() {
+                if point.elapsed - lastKept >= spacing || point.elapsed == last.elapsed {
+                    spaced.append(point.elapsed)
+                    lastKept = point.elapsed
+                }
+            }
+            if spaced.last != last.elapsed {
+                spaced.append(last.elapsed)
+            }
+            kept = Set(spaced)
+        }
+        if includeExtrema, inDomain.count >= 3 {
+            for index in 1..<(inDomain.count - 1) {
+                let prev = inDomain[index - 1].used
+                let used = inDomain[index].used
+                let next = inDomain[index + 1].used
+                if (used > prev && used > next) || (used < prev && used < next) {
+                    kept.insert(inDomain[index].elapsed)
+                }
             }
         }
-        if kept.last != last {
-            kept.append(last)
-        }
-        return Set(kept)
+        return kept
     }
 
     /// Layers that should paint given the legend filter set (empty → none).

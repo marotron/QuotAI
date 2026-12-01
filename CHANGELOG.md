@@ -1,9 +1,10 @@
 # Changelog
 
-## [Unreleased]
+## 0.25.2 — 2026-12-01
 
 ### Fixed
 
+- Pace chart reading discs stay on the quota stroke: series lines use linear interpolation (matching hover), and spaced marks always keep local peaks/valleys so overview smoothing cannot float the curve above the discs.
 - Pace chart zoom brush no longer beach-balls on dense history: zoomed reading marks keep ~5 pt spacing from the full series (instead of one disc per stored sample), each disc is a single `PointMark`, and brush previews skip sub-pixel domain updates.
 
 ## 0.25.1 — 2026-12-01
