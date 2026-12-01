@@ -25,7 +25,7 @@ public struct CodexQuotaWindow: Equatable, Identifiable, Sendable {
         let start = resetsAt.addingTimeInterval(-duration)
         let elapsed = min(max(stamp.timeIntervalSince(start) / duration, 0), 1) * 100
         return PaceHistorySample(meterId: .codex(id), usedPct: usedPercent,
-            elapsedPct: elapsed, timestamp: stamp, periodStart: start)
+            elapsedPct: elapsed, timestamp: stamp, periodStart: start, periodEnd: resetsAt)
     }
 }
 
@@ -126,5 +126,191 @@ public struct CodexRefreshState: Codable, Equatable, Sendable {
             guard entry.value > now, let rule = rules[entry.key]?.normalized, rule.enabled else { return interval }
             return min(interval, TimeInterval(rule.minutes * 60))
         }
+    }
+}
+
+/// Pull Codex forward shortly after a started ≈5-hour window's scheduled reset.
+public enum CodexFiveHourResetRefresh {
+    public static let graceAfterReset: TimeInterval = 30
+
+    /// Soonest wall time to read again for an elapsed (or imminent) short window, or `nil` if none pending.
+    /// Skips idle unstarted windows and windows already refreshed at or after their `resetsAt`.
+    public static func anticipatedFire(
+        windows: [CodexQuotaWindow],
+        lastSuccessfulRefresh: Date?,
+        now: Date,
+        grace: TimeInterval = graceAfterReset
+    ) -> Date? {
+        var soonest: Date?
+        for window in windows {
+            guard CodexFiveHourWeeklyRatioWindows.isApproximateShortWindow(window),
+                  !CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(window),
+                  let reset = window.resetsAt,
+                  reset.timeIntervalSinceReferenceDate.isFinite
+            else { continue }
+            if let lastSuccessfulRefresh, lastSuccessfulRefresh >= reset { continue }
+            let due = reset.addingTimeInterval(max(0, grace))
+            let fire = due > now ? due : now
+            soonest = soonest.map { min($0, fire) } ?? fire
+        }
+        return soonest
+    }
+}
+
+/// Local-clock recovery arc while an ordinary ≈5-hour Codex window is exhausted (used ≥ 100).
+/// Full circle = remaining time observed at exhaustion; no network ticks drive the reveal.
+public enum CodexFiveHourLockoutReveal {
+    public static let seedDefaultsKey = "codexFiveHourLockoutSeed"
+
+    /// Persisted span so relaunch keeps the same full-arc duration.
+    public struct Seed: Codable, Equatable, Sendable {
+        public var windowID: String
+        public var resetsAt: Date
+        public var exhaustedAt: Date
+        public var lockoutDuration: TimeInterval
+
+        public init(windowID: String, resetsAt: Date, exhaustedAt: Date, lockoutDuration: TimeInterval) {
+            self.windowID = windowID
+            self.resetsAt = resetsAt
+            self.exhaustedAt = exhaustedAt
+            self.lockoutDuration = lockoutDuration
+        }
+    }
+
+    /// True when this window should show lockout recovery instead of ordinary quota fill.
+    public static func isActive(_ window: CodexQuotaWindow, now: Date = Date()) -> Bool {
+        guard CodexFiveHourWeeklyRatioWindows.isApproximateShortWindow(window),
+              !CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(window),
+              let used = window.usedPercent, used >= 100,
+              let reset = window.resetsAt, reset > now,
+              reset.timeIntervalSinceReferenceDate.isFinite
+        else { return false }
+        return true
+    }
+
+    /// 0…1 clockwise reveal from 12 o’clock. `exhaustedAt` + `lockoutDuration` span the full arc.
+    public static func revealFraction(
+        exhaustedAt: Date,
+        lockoutDuration: TimeInterval,
+        now: Date,
+        speed: Double = 1
+    ) -> Double {
+        guard lockoutDuration > 0, lockoutDuration.isFinite else { return 1 }
+        let rate = max(speed, 0)
+        let elapsed = now.timeIntervalSince(exhaustedAt) * rate
+        guard elapsed.isFinite else { return 0 }
+        return min(max(elapsed / lockoutDuration, 0), 1)
+    }
+
+    public static func revealFraction(seed: Seed, now: Date, speed: Double = 1) -> Double {
+        revealFraction(
+            exhaustedAt: seed.exhaustedAt,
+            lockoutDuration: seed.lockoutDuration,
+            now: now,
+            speed: speed
+        )
+    }
+
+    /// Lockout span when exhaustion is first observed with a future reset.
+    public static func durationRemaining(until reset: Date, at now: Date) -> TimeInterval? {
+        let span = reset.timeIntervalSince(now)
+        guard span > 0, span.isFinite else { return nil }
+        return span
+    }
+
+    public static func loadSeed(defaults: UserDefaults = .standard) -> Seed? {
+        guard let data = defaults.data(forKey: seedDefaultsKey) else { return nil }
+        return try? JSONDecoder().decode(Seed.self, from: data)
+    }
+
+    public static func saveSeed(_ seed: Seed?, defaults: UserDefaults = .standard) {
+        if let seed, let data = try? JSONEncoder().encode(seed) {
+            defaults.set(data, forKey: seedDefaultsKey)
+        } else {
+            defaults.removeObject(forKey: seedDefaultsKey)
+        }
+    }
+
+    /// Earliest pace-history timestamp where this short window already reported used ≥ 100.
+    public static func firstExhaustionTimestamp(
+        in samples: [PaceHistorySample],
+        window: CodexQuotaWindow
+    ) -> Date? {
+        guard let reset = window.resetsAt else { return nil }
+        let meter = PaceHistoryMeterId.codex(window.id)
+        let periodStart = window.duration.map { reset.addingTimeInterval(-$0) }
+        let hits = samples
+            .filter { sample in
+                guard sample.meterId == meter,
+                      sample.usedPct.isFinite,
+                      sample.usedPct >= 100,
+                      sample.timestamp <= reset
+                else { return false }
+                if let periodStart {
+                    // Codex pace series tolerate small provider anchor jitter (~60s).
+                    if abs(sample.periodStart.timeIntervalSince(periodStart)) > 60 { return false }
+                }
+                if let end = sample.periodEnd,
+                   abs(end.timeIntervalSince(reset)) > 60 { return false }
+                return true
+            }
+            .sorted { $0.timestamp < $1.timestamp }
+        return hits.first?.timestamp
+    }
+
+    /// Keep or open a seed while `window` is lockout-active; clear when not.
+    /// `exhaustedAtHint` should be when used first hit 100% (pace history), not “first noticed.”
+    public static func sync(
+        window: CodexQuotaWindow?,
+        now: Date = Date(),
+        exhaustedAtHint: Date? = nil,
+        defaults: UserDefaults = .standard
+    ) -> Seed? {
+        guard let window, isActive(window, now: now), let reset = window.resetsAt
+        else {
+            if loadSeed(defaults: defaults) != nil { saveSeed(nil, defaults: defaults) }
+            return nil
+        }
+        let exhaustedAt = resolvedExhaustedAt(hint: exhaustedAtHint, reset: reset, now: now)
+        guard let duration = durationRemaining(until: reset, at: exhaustedAt) else { return nil }
+
+        if let stored = loadSeed(defaults: defaults),
+           stored.windowID == window.id,
+           abs(stored.resetsAt.timeIntervalSince(reset)) < 2,
+           stored.lockoutDuration > 0,
+           stored.lockoutDuration.isFinite
+        {
+            // Upgrade a late seed when history shows exhaustion began earlier.
+            if exhaustedAt < stored.exhaustedAt - 5,
+               duration > stored.lockoutDuration + 5
+            {
+                let improved = Seed(
+                    windowID: window.id,
+                    resetsAt: reset,
+                    exhaustedAt: exhaustedAt,
+                    lockoutDuration: duration
+                )
+                saveSeed(improved, defaults: defaults)
+                return improved
+            }
+            return stored
+        }
+        let seed = Seed(
+            windowID: window.id,
+            resetsAt: reset,
+            exhaustedAt: exhaustedAt,
+            lockoutDuration: duration
+        )
+        saveSeed(seed, defaults: defaults)
+        return seed
+    }
+
+    private static func resolvedExhaustedAt(hint: Date?, reset: Date, now: Date) -> Date {
+        guard let hint,
+              hint.timeIntervalSinceReferenceDate.isFinite,
+              hint < reset,
+              hint <= now
+        else { return now }
+        return hint
     }
 }

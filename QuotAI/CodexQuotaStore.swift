@@ -65,7 +65,7 @@ final class CodexQuotaStore: ObservableObject {
     @Published var showInMenuBar: Bool {
         didSet { if !preview { defaults.set(showInMenuBar, forKey: "codexShowInMenuBar") } }
     }
-    /// Experimental: record closed 5h periods for a 7d ratio estimate. Off by default; history is never pruned.
+    /// Experimental: record closed 5h periods for a 7d ratio estimate. Off by default. Historical records can be trimmed in Account settings.
     @Published var trackFiveHourWeeklyRatio: Bool {
         didSet {
             guard !preview else { return }
@@ -137,6 +137,7 @@ final class CodexQuotaStore: ObservableObject {
     #if PANEL_PREVIEW
     func seedPanelPreview(now: Date) {
         enabled = true
+        showInMenuBar = true
         requiresSignIn = false
         lastRefreshed = now.addingTimeInterval(-60)
         let data = """
@@ -145,10 +146,18 @@ final class CodexQuotaStore: ObservableObject {
         windows = (try? CodexQuotaSnapshot.parse(data, expectedAccount: "preview").windows) ?? []
     }
 
-    func setPanelPreviewBlock(_ state: String) {
+    /// Seeds Normal / Blocked / Exhausted panel states. Exhausted pins the ≈5h window at 100%
+    /// with `lockoutRemaining` until reset so the preview dial can run a local lockout reveal.
+    func setPanelPreviewBlock(_ state: String, lockoutRemaining: TimeInterval = 3600, now: Date = Date()) {
         ordinaryUsageAllowed = state == "Normal" ? nil : false
         guard !windows.isEmpty else { return }
-        windows[0].usedPercent = state == "Exhausted" ? 100 : 23
+        if state == "Exhausted" {
+            windows[0].usedPercent = 100
+            windows[0].resetsAt = now.addingTimeInterval(max(60, lockoutRemaining))
+        } else {
+            windows[0].usedPercent = 23
+            windows[0].resetsAt = now.addingTimeInterval(13560)
+        }
     }
     #endif
 
@@ -306,7 +315,12 @@ final class CodexQuotaStore: ObservableObject {
         if isRefreshing { return now.addingTimeInterval(30) }
         let last = [lastAttempt, lastRefreshed].compactMap { $0 }.max()
         let due = last.map { $0.addingTimeInterval(interval(normal: normal, now: now)) } ?? now
-        return max(now, due, retryAfter ?? now)
+        let cadence = max(now, due, retryAfter ?? now)
+        guard let anticipated = CodexFiveHourResetRefresh.anticipatedFire(
+            windows: windows, lastSuccessfulRefresh: lastRefreshed, now: now
+        ) else { return cadence }
+        // Keep failed-request backoff; still beat a slower fixed/Dynamic due time.
+        return min(cadence, max(anticipated, retryAfter ?? anticipated))
     }
 
     func isStale(normal: TimeInterval, now: Date) -> Bool {

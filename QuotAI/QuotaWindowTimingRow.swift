@@ -89,3 +89,45 @@ enum QuotaWindowTimingCopy {
         return "\(dayMonth), \(time)"
     }
 }
+
+/// Presents an earlier weekly reset while preserving the separate 5-hour reset.
+struct CodexEarlierWeeklyTiming {
+    let weeklyReset: Date
+    let shortReset: Date
+    let now: Date
+
+    init?(window: CodexQuotaWindow, windows: [CodexQuotaWindow], now: Date) {
+        guard let weeklyReset = CodexFiveHourWeeklyRatioWindows.earlierWeeklyReset(
+            for: window.id, in: windows, at: now
+        ), let shortReset = window.resetsAt else { return nil }
+        self.weeklyReset = weeklyReset
+        self.shortReset = shortReset
+        self.now = now
+    }
+
+    private var countdown: String? {
+        let seconds = weeklyReset.timeIntervalSince(now)
+        guard seconds > 0 else { return nil }
+        return seconds < RemainingTime.minute ? "<1m" : RemainingTime.formatDetailed(seconds: seconds)
+    }
+
+    var cardText: String {
+        let weekly = countdown.map { "Weekly resets in \($0)" } ?? "Weekly reset due"
+        return "\(weekly) · 5h resets \(shortReset.formatted(.dateTime.hour().minute()))"
+    }
+
+    var listText: String {
+        countdown.map { "7d in \($0)" } ?? "7d reset due"
+    }
+
+    var menuBarText: String {
+        guard let countdown else { return "W↻" }
+        let compact = countdown == "<1m" ? countdown : RemainingTime.format(seconds: weeklyReset.timeIntervalSince(now))
+        return "W\(compact)"
+    }
+
+    var help: String {
+        let weekly = countdown == nil ? "Weekly reset due, awaiting refresh" : "Weekly resets first"
+        return "\(weekly) · \(QuotaWindowTimingCopy.resetStamp(weeklyReset))\n5-hour resets \(QuotaWindowTimingCopy.resetStamp(shortReset))"
+    }
+}

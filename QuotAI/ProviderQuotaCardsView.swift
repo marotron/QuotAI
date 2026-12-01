@@ -296,7 +296,8 @@ struct ProviderQuotaCardsView: View {
     @ViewBuilder
     private func sharedElapsedAndTiming(
         for meter: QuotaMeter,
-        thresholds: PaceAlertThresholds
+        thresholds: PaceAlertThresholds,
+        earlierWeeklyTiming: CodexEarlierWeeklyTiming? = nil
     ) -> some View {
         let hasTiming = meter.periodStart != nil && meter.periodEnd != nil
         let resetPending = meter.periodEnd.map { $0 <= now } ?? false
@@ -340,7 +341,7 @@ struct ProviderQuotaCardsView: View {
             hasTiming: hasTiming,
             zeroIdle: zeroIdle
         )
-        let trailing = QuotaWindowTimingCopy.trailing(
+        let trailing = earlierWeeklyTiming?.cardText ?? QuotaWindowTimingCopy.trailing(
             secondsRemaining: meter.secondsRemaining(at: now),
             resetsAt: meter.periodEnd,
             resetPending: resetPending,
@@ -350,6 +351,7 @@ struct ProviderQuotaCardsView: View {
         )
         if !leading.isEmpty || !trailing.isEmpty {
             QuotaWindowTimingRow(leading: leading, trailing: trailing)
+                .help(earlierWeeklyTiming?.help ?? trailing)
         }
     }
 
@@ -406,7 +408,8 @@ struct ProviderQuotaCardsView: View {
             )
             sharedElapsedAndTiming(
                 for: resetPending ? pendingMeter : meter,
-                thresholds: cursorThresholds
+                thresholds: cursorThresholds,
+                earlierWeeklyTiming: CodexEarlierWeeklyTiming(window: window, windows: store.codex.windows, now: now)
             )
         }
     }

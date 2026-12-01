@@ -1915,6 +1915,7 @@
         }
         series += `<g class="layer" data-layer="${key}">
           <path class="series ${key}" d="${pathFor(pts)}" />
+          ${pts.map(([elapsed, used]) => `<circle fill="none" stroke="#f3eaff" stroke-opacity="0.4" stroke-width="0.65" cx="${x(elapsed)}" cy="${y(used)}" r="3.5" /><circle fill="black" fill-opacity="0.28" cx="${x(elapsed)}" cy="${y(used)}" r="0.45" />`).join("")}
           <circle class="dot ${key}" cx="${x(last[0])}" cy="${y(last[1])}" r="3.5" />
         </g>`;
         hoverDots += `<circle class="hover-dot ${key}" data-key="${key}" r="4" cx="0" cy="0" />`;
@@ -1989,7 +1990,8 @@
 
         const rows = [];
         for (const key of SERIES_KEYS) {
-          const used = interpolateUsed(SERIES[key], elapsed);
+          const saved = SERIES[key].find(([sample]) => Math.abs(sample - elapsed) <= 150 / plotW);
+          const used = saved ? saved[1] : interpolateUsed(SERIES[key], elapsed);
           const dot = host.querySelector(`.hover-dot.${key}`);
           // Honor D avatar filter when this host lives under #variant-D.
           if (host.closest("#variant-D") && !seriesVisible(key)) {
@@ -2007,7 +2009,7 @@
             dot.setAttribute("cy", cy.toFixed(1));
             dot.style.display = "block";
           }
-          rows.push({ key, used });
+          rows.push({ key, used, saved: Boolean(saved) });
         }
 
         if (!rows.length) {
@@ -2056,12 +2058,13 @@
               return (
                 `<div class="tip-row">${icon}` +
                 `<span class="lbl">${LABELS[r.key]}</span>` +
-                `<span class="val">${r.used.toFixed(0)}% used</span></div>`
+                `<span class="val">${r.used.toFixed(r.saved ? 2 : 1)}%${r.saved ? "" : "*"} used</span></div>`
               );
             })
             .join("") +
           `<div class="tip-elapsed" style="margin-top:6px;padding-top:4px;border-top:1px solid color-mix(in srgb, var(--divider) 80%, transparent)">${showOnPace ? "Bands" : "Corridors"}</div>` +
-          bandBits;
+          bandBits +
+          (rows.some((row) => !row.saved) ? '<div class="tip-elapsed" style="margin-top:4px">* Estimated</div>' : "");
         tip.hidden = false;
         tip.style.display = "block";
 
@@ -2355,7 +2358,7 @@ refreshLine.addEventListener('click',e=>{
  },1900);
 });
 panel.querySelector('.app-ver').textContent='v0.22.0';
-let controls=document.createElement('div');controls.className='proto-controls';controls.innerHTML='<label>Codex sample <select id="codex-state"><option value="normal">Current · 5h and 7d</option><option value="over">Over</option><option value="exhausted">Exhausted</option><option value="missing">Missing duration / reset</option><option value="stale">Stale read</option></select></label><label><input type="checkbox" id="blocked-state"> Included usage blocked</label><label>Appearance <select id="appearance"><option value="light">Light</option><option value="dark">Dark</option></select></label><span>← / → compare layouts</span>';document.querySelector('h1').after(controls);let feedback=document.createElement('p');feedback.id='refresh-feedback';feedback.className='proto-feedback';feedback.setAttribute('role','status');feedback.textContent='Use the separated refresh button to refresh all, or an age badge for one provider. Refreshes are simulated; spin includes a one-second finish.';controls.after(feedback);
+let controls=document.createElement('div');controls.className='proto-controls';controls.innerHTML='<label>Codex sample <select id="codex-state"><option value="normal">Current · 5h and 7d</option><option value="weekly-first">Weekly resets first</option><option value="over">Over</option><option value="exhausted">Exhausted</option><option value="missing">Missing duration / reset</option><option value="stale">Stale read</option></select></label><label><input type="checkbox" id="blocked-state"> Included usage blocked</label><label>Appearance <select id="appearance"><option value="light">Light</option><option value="dark">Dark</option></select></label><span>← / → compare layouts</span>';document.querySelector('h1').after(controls);let feedback=document.createElement('p');feedback.id='refresh-feedback';feedback.className='proto-feedback';feedback.setAttribute('role','status');feedback.textContent='Use the separated refresh button to refresh all, or an age badge for one provider. Refreshes are simulated; spin includes a one-second finish.';controls.after(feedback);
 let current=document.createElement('div');current.className='codex-current';current.innerHTML='<div class="codex-head"><span style="display:flex;align-items:center;gap:7px"><img class="codex-mark" src="avatars/codex.svg" alt="">Codex</span><small>Updated 12:46 ↻</small></div><div class="codex-simple"><span>Codex · 5h</span><span>23% used　↻ 3h 46m</span></div><div class="codex-simple"><span>Codex · 7d</span><span>37% used　↻ 5d 22h</span></div>';grid.after(current);
 const facts=[['cursor','Cursor Models',91,86,105,'over','4d 6h left'],['other','Other Models',100,86,116,'over','4d 6h left'],['grok','Grok Bot',39,45,86,'quiet','3d 20h left']];
 const icon=key=>key==='codex'?'<img class="codex-mark" src="avatars/codex.svg" alt="">':`<span class="m-avatar-tone series-${key}"></span>`;
@@ -2364,6 +2367,7 @@ const note=document.createElement('p');note.className='proto-note';document.quer
 const blockedNotice=document.createElement('div'); blockedNotice.textContent='Included usage is currently blocked by Codex.'; blockedNotice.style.cssText='padding:0 5px 6px;color:var(--secondary);font-size:11px'; panel.querySelector('.disc-warning').after(blockedNotice);
 function render(){let state=document.querySelector('#codex-state').value; blockedNotice.hidden=!document.querySelector('#blocked-state').checked || state==='exhausted';
  let codex=[['codex','Codex · 5h',23,24.67,Math.round(23/24.67*100),'quiet','3h 46m left'],['codex','Codex · 7d',37,15.48,Math.round(37/15.48*100),'quiet','5d 22h left']];
+ if(state==='weekly-first')codex=[['codex','Codex · 5h',68,30,227,'over','7d in 3m'],['codex','Codex · 7d',70,99.97,70,'under','3m left']];
  if(state==='over')codex=codex.map(r=>[r[0],r[1],91,60,152,'over',r[6]]);
  if(state==='exhausted')codex=codex.map(r=>[r[0],r[1],100,r[3],null,'exhausted',r[6]]);
  if(state==='missing')codex=codex.map(r=>[r[0],r[1],r[2],null,null,'missing','—']);
@@ -2391,6 +2395,14 @@ SERIES_KEYS.push('codex5','codex7'); SERIES.codex5=[[0,0],[8,8],[16,15],[24.67,2
 #variant-D .region-toggle[aria-pressed="true"] .region-count { background: color-mix(in srgb, var(--region-color) 28%, transparent); }
 #variant-D .region-samples { font-size: 11px; padding: 8px 4px 2px; }
 #variant-D .region-samples li { list-style: none; margin: 0 0 6px; }
+#variant-D .previous-codex-week { display: flex; align-items: center; gap: 5px; font-size: 11px; margin: 8px 4px 0; }
+#variant-D .previous-codex-week[hidden] { display: none; }
+#variant-D .grok-history-week { display: flex; justify-content: space-between; align-items: center; font-size: 11px; margin: 8px 4px 0; }
+#variant-D .grok-history-week select { font: inherit; }
+
+#variant-D .region-samples details summary { cursor: pointer; }
+#variant-D .region-samples details p { margin: 3px 0 0 12px; }
+
 </style>
 <script>
 (() => {
@@ -2398,27 +2410,77 @@ SERIES_KEYS.push('codex5','codex7'); SERIES.codex5=[[0,0],[8,8],[16,15],[24.67,2
   const disclosure = chart.querySelector('.extra-toggle');
   const advanced = document.createElement('div');
   advanced.hidden = true;
-  advanced.innerHTML = '<div class="region-tabs" role="group" aria-label="Advanced"></div><ul class="region-samples"></ul>';
+  advanced.innerHTML = '<div class="region-tabs" role="group" aria-label="Advanced"></div><label class="grok-history-week">Quota history <select aria-label="Quota"><option>Grok</option></select><select aria-label="Allowance window"><option value="">Current</option><option value="previous">26 Nov 2026, 09:02</option><option value="older">19 Nov 2026, 09:02 · 100×100</option></select></label><label class="previous-codex-week" hidden><input type="checkbox">Show previous Codex week on chart</label><ul class="region-samples"></ul>';
   chart.append(advanced);
   const tabs = advanced.querySelector('.region-tabs');
   const list = advanced.querySelector('.region-samples');
   const groups = [
     { name: 'Discrepancies', key: 'disc', color: '#7c3aed', rows: ['Unattributed · Cursor Models · 28 Nov 16:30', 'Unattributed · Cursor Models · 28 Nov 23:26'], spans: [[28, 31]] },
-    { name: 'Codex 5-hour windows', key: 'codexWindows', color: '#14b8a6', rows: ['28 Nov 16:28 – 21:28 · 58% used', '29 Nov 21:03 – 30 Nov 02:03 · 65% used'], spans: [[22, 25], [68, 71]] },
+    { name: 'Codex 5-hour windows', key: 'codexWindows', color: '#14b8a6', rows: ['28 Nov 16:28 – 21:28 · 58% used', '29 Nov 21:03 – 30 Nov 02:03 · 65% used', '30 Nov 08:58 – 13:58 · 100% used'], spans: [[0, 2.1]] },
   ];
   const svg = chart.querySelector('.chart-host svg');
   const axis = svg.querySelector('.axis');
   const [x, y, width, height] = ['x', 'y', 'width', 'height'].map(key => Number(axis.getAttribute(key)));
   const labels = [];
   const updateRegions = [];
+  const grokWeek = advanced.querySelector('.grok-history-week select[aria-label="Allowance window"]');
+  function showGrokWeek() {
+    const svg = chart.querySelector('.chart-host svg');
+    const plot = svg.querySelector('.axis');
+    const trace = svg.querySelector('.series.grok');
+    if (!plot || !trace) return;
+    const [x, y, w, h] = ['x', 'y', 'width', 'height'].map(key => Number(plot.getAttribute(key)));
+    trace.dataset.currentPath ??= trace.getAttribute('d');
+    const points = [[0,0],[20,13],[28,20],[39,31],[55,48],[69,0],[72,0.17]];
+    const path = points.map(([elapsed, used], i) => `${i ? 'L' : 'M'}${x+w*elapsed/100} ${y+h*(100-used)/100}`).join(' ');
+    trace.setAttribute('d', grokWeek.value ? path : trace.dataset.currentPath);
+  }
+  grokWeek.onchange = showGrokWeek;
+  const weekPicker = advanced.querySelector('.previous-codex-week');
+  const previousWeek = weekPicker.querySelector('input');
   let active = null;
+  function showPreviousWeek() {
+    const axis = chart.querySelector('.chart-host svg .axis');
+    const band = chart.querySelector('[data-history-region="codexWindows"] rect');
+    const trace = chart.querySelector('.chart-host svg .series.codex7');
+    if (!axis || !band || !trace) return;
+    const x = Number(axis.getAttribute('x'));
+    const y = Number(axis.getAttribute('y'));
+    const w = Number(axis.getAttribute('width'));
+    const h = Number(axis.getAttribute('height'));
+    trace.dataset.currentPath ??= trace.getAttribute('d');
+    trace.setAttribute('d', previousWeek.checked
+      ? `M${x + 0.58*w} ${y + 0.54*h} L${x + 0.8*w} ${y + 0.43*h} L${x + 0.98*w} ${y + 0.30*h}`
+      : trace.dataset.currentPath);
+    band.setAttribute('x', previousWeek.checked ? x + 0.99*w : x);
+    band.setAttribute('width', w * (previousWeek.checked ? 0.01 : 0.021));
+  }
+  previousWeek.onchange = showPreviousWeek;
   function select(index) {
     active = index;
     labels.forEach((label, i) => label.setAttribute('aria-expanded', String(i === index)));
     list.hidden = index === null;
-    list.replaceChildren(...(groups[index]?.rows ?? []).map(text => {
+    weekPicker.hidden = groups[index]?.key !== 'codexWindows';
+    if (weekPicker.hidden && previousWeek.checked) {
+      previousWeek.checked = false;
+      showPreviousWeek();
+    }
+    list.replaceChildren(...(groups[index]?.rows ?? []).map((text, row) => {
       const item = document.createElement('li');
-      item.textContent = text;
+      if (groups[index].key === 'codexWindows' && row === 2) {
+        const details = document.createElement('details');
+        const title = document.createElement('summary');
+        title.textContent = text;
+        details.append(title);
+        for (const copy of ['Before weekly reset · 1 hr, 33 min · Observed +10 pp weekly', 'After weekly reset · 3 hr, 27 min · Weekly change unavailable']) {
+          const line = document.createElement('p');
+          line.textContent = copy;
+          details.append(line);
+        }
+        item.append(details);
+      } else {
+        item.textContent = text;
+      }
       return item;
     }));
   }
@@ -2459,6 +2521,14 @@ SERIES_KEYS.push('codex5','codex7'); SERIES.codex5=[[0,0],[8,8],[16,15],[24.67,2
   disclosure.onclick = () => {
     advanced.hidden = !advanced.hidden;
     disclosure.setAttribute('aria-expanded', String(!advanced.hidden));
+    if (advanced.hidden) {
+      grokWeek.value = '';
+      showGrokWeek();
+    }
+    if (advanced.hidden && previousWeek.checked) {
+      previousWeek.checked = false;
+      showPreviousWeek();
+    }
     updateRegions.forEach(update => update());
   };
   select(0);

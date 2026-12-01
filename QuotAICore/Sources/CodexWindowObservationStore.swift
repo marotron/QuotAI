@@ -13,22 +13,41 @@ public struct CodexWeeklyShortWindow: Identifiable, Equatable, Sendable {
         liveAccountID: String? = nil
     ) -> [Self] {
         guard weeklyEnd > weeklyStart else { return [] }
+        return history(records: records, live: live, liveAccountID: liveAccountID).filter {
+            $0.start < weeklyEnd && $0.end > weeklyStart
+        }
+    }
+
+    public static func history(
+        records: [CodexWindowObservationRecord], live: CodexQuotaWindow?, liveAccountID: String? = nil
+    ) -> [Self] {
         var windows: [Self] = []
+        var anchors: [Int: [Int]] = [:]
 
         func append(id: String, duration: TimeInterval?, end: Date?, used: Double?, accountID: String?) {
             guard CodexFiveHourWeeklyRatioWindows.isOrdinaryWindowID(id),
                   let duration, duration.isFinite,
                   abs(duration - CodexFiveHourWeeklyRatioWindows.shortTarget) / CodexFiveHourWeeklyRatioWindows.shortTarget
                     <= CodexFiveHourWeeklyRatioWindows.durationTolerance,
-                  let end, let used, used.isFinite, used > 0 else { return }
+                  let end, let bucket = CodexWindowObservationClassifier.anchorBucket(end),
+                  let used, used.isFinite, used > 0 else { return }
             let start = end.addingTimeInterval(-duration)
-            guard start < weeklyEnd, end > weeklyStart else { return }
-            if let prior = windows.firstIndex(where: {
-                CodexWindowObservationClassifier.anchorsMatch($0.end, end)
+            let nearby = (bucket - 1...bucket + 1).flatMap { anchors[$0] ?? [] }
+            if let prior = nearby.first(where: {
+                let priorAccount = windows[$0].accountID
+                return (priorAccount == accountID || priorAccount == nil || accountID == nil)
+                    && CodexWindowObservationClassifier.anchorsMatch(windows[$0].end, end)
             }) {
-                let knownAccountID = accountID ?? windows[prior].accountID
-                windows[prior] = Self(start: start, end: end, usedPercent: used, accountID: knownAccountID)
+                let existing = windows[prior]
+                if let previousBucket = CodexWindowObservationClassifier.anchorBucket(existing.end),
+                   previousBucket != bucket {
+                    anchors[previousBucket]?.removeAll { $0 == prior }
+                    anchors[bucket, default: []].append(prior)
+                }
+                windows[prior] = Self(start: start, end: end,
+                    usedPercent: max(existing.usedPercent, used), accountID: accountID ?? existing.accountID)
             } else {
+                anchors[bucket, default: []].append(windows.count)
                 windows.append(Self(start: start, end: end, usedPercent: used, accountID: accountID))
             }
         }
@@ -41,6 +60,89 @@ public struct CodexWeeklyShortWindow: Identifiable, Equatable, Sendable {
             append(id: live.id, duration: live.duration, end: live.resetsAt, used: live.usedPercent, accountID: liveAccountID)
         }
         return windows.sorted { $0.start < $1.start }
+    }
+}
+
+/// A reported ordinary Codex weekly cycle. Uses the provider's duration and reset.
+public struct CodexWeeklyHistoryPeriod: Equatable, Sendable {
+    public let windowID: String
+    public let interval: DateInterval
+    public var start: Date { interval.start }
+    public var end: Date { interval.end }
+
+    public init?(windowID: String, duration: TimeInterval?, resetsAt: Date?) {
+        guard CodexFiveHourWeeklyRatioWindows.isOrdinaryWindowID(windowID),
+              let duration, let resetsAt, resetsAt.timeIntervalSinceReferenceDate.isFinite,
+              abs(duration - CodexFiveHourWeeklyRatioWindows.longTarget)
+                <= CodexFiveHourWeeklyRatioWindows.longTarget * CodexFiveHourWeeklyRatioWindows.durationTolerance
+        else { return nil }
+        self.windowID = windowID
+        interval = DateInterval(start: resetsAt.addingTimeInterval(-duration), end: resetsAt)
+    }
+
+    public static func history(records: [CodexWindowObservationRecord], live: CodexQuotaWindow?) -> [Self] {
+        var weeks = records.compactMap { record -> Self? in
+            guard record.coverage == .dated else { return nil }
+            return Self(windowID: record.windowID, duration: record.durationSeconds, resetsAt: record.resetsAt)
+        }
+        if let live, let current = Self(windowID: live.id, duration: live.duration, resetsAt: live.resetsAt) {
+            weeks.removeAll { CodexWindowObservationClassifier.anchorsMatch($0.end, current.end) }
+            weeks.append(current)
+        }
+        return weeks.sorted { $0.start < $1.start }
+    }
+
+    public func previous(in weeks: [Self]) -> Self? {
+        weeks.last { $0.start < start && CodexWindowObservationClassifier.anchorsMatch($0.end, start) }
+    }
+}
+
+/// Two time portions of one short window. Usage is independently observed in each cycle.
+public struct CodexWeeklyWindowSplit: Equatable, Sendable {
+    public struct Portion: Equatable, Sendable {
+        public let interval: DateInterval
+        public let week: CodexWeeklyHistoryPeriod?
+
+        /// Report only a positive, measured movement. The new cycle's used quota is directly
+        /// observed in that cycle. A short-window duration never substitutes for quota evidence.
+        public func weeklyChange(
+            in samples: [PaceHistorySample], asOf now: Date, startsAtReset: Bool
+        ) -> Double? {
+            guard let week else { return nil }
+            let through = min(now, interval.end)
+            let readings = samples.filter {
+                $0.meterId == .codex(week.windowID)
+                    && CodexWindowObservationClassifier.anchorsMatch($0.periodStart, week.start)
+                    && $0.timestamp >= week.start && $0.timestamp < week.end
+                    && (0...100).contains($0.usedPct)
+            }
+            guard let latest = readings.filter({
+                $0.timestamp >= interval.start && $0.timestamp <= through
+                    && through.timeIntervalSince($0.timestamp) <= CodexRatioWeeklyBaseline.maximumAge
+            }).max(by: { $0.timestamp < $1.timestamp }) else { return nil }
+            if startsAtReset { return latest.usedPct > 0 ? latest.usedPct : nil }
+            guard let baseline = CodexRatioWeeklyBaseline.usedPercent(
+                before: interval.start, meterID: .codex(week.windowID), weeklyStart: week.start, in: readings
+            ), latest.usedPct > baseline else { return nil }
+            return latest.usedPct - baseline
+        }
+    }
+
+    public let before: Portion
+    public let after: Portion
+
+    public static func resolve(short: DateInterval, weeks: [CodexWeeklyHistoryPeriod]) -> Self? {
+        // Prefer the previous cycle's reported reset when the next cycle starts within polling jitter.
+        let ending = weeks.last { short.start < $0.end && $0.end < short.end && $0.start <= short.start }
+        let starting = weeks.first { short.start < $0.start && $0.start < short.end && short.end <= $0.end }
+        guard let reset = ending?.end ?? starting?.start else { return nil }
+        let next = starting.flatMap {
+            CodexWindowObservationClassifier.anchorsMatch($0.start, reset) ? $0 : nil
+        }
+        return Self(
+            before: Portion(interval: DateInterval(start: short.start, end: reset), week: ending),
+            after: Portion(interval: DateInterval(start: reset, end: short.end), week: next)
+        )
     }
 }
 
@@ -72,23 +174,66 @@ public struct CodexAdvancedWindow: Identifiable {
         self.date = ratio.shortResetsAt ?? ratio.closedAt
     }
 
+    public var interval: DateInterval? {
+        if let observed { return DateInterval(start: observed.start, end: observed.end) }
+        guard let ratio, let end = ratio.shortResetsAt else { return nil }
+        let duration = ratio.shortDurationSeconds ?? CodexFiveHourWeeklyRatioWindows.shortTarget
+        guard duration.isFinite, duration > 0 else { return nil }
+        return DateInterval(start: end.addingTimeInterval(-duration), end: end)
+    }
+
     public static func rows(
         windows: [CodexWeeklyShortWindow],
         ratios: [CodexFiveHourWeeklyRatioRecord]
     ) -> [Self] {
-        var unmatched = ratios
-        var rows = windows.map { window in
-            let match = unmatched.enumerated().compactMap { index, ratio -> (index: Int, distance: TimeInterval)? in
-                guard ratio.accountID == window.accountID, let end = ratio.shortResetsAt,
-                      CodexWindowObservationClassifier.anchorsMatch(end, window.end) else { return nil }
-                return (index, abs(end.timeIntervalSince(window.end)))
-            }.min { a, b in
-                if a.distance != b.distance { return a.distance < b.distance }
-                return unmatched[a.index].closedAt > unmatched[b.index].closedAt
-            }
-            return Self(observed: window, ratio: match.map { unmatched.remove(at: $0.index) })
+        let withAnchors = ratios.compactMap { ratio -> (Int, CodexFiveHourWeeklyRatioRecord)? in
+            guard let end = ratio.shortResetsAt,
+                  let bucket = CodexWindowObservationClassifier.anchorBucket(end) else { return nil }
+            return (bucket, ratio)
         }
-        rows.append(contentsOf: unmatched.map(Self.init(ratio:)))
+        let buckets = Dictionary(grouping: withAnchors, by: { $0.0 })
+        var used = Set<UUID>()
+
+        func matches(accountID: String?, end: Date) -> [CodexFiveHourWeeklyRatioRecord] {
+            guard let bucket = CodexWindowObservationClassifier.anchorBucket(end) else { return [] }
+            return (bucket - 1...bucket + 1).flatMap { buckets[$0] ?? [] }.map(\.1).filter {
+                !used.contains($0.id) && $0.accountID == accountID
+                    && CodexWindowObservationClassifier.anchorsMatch($0.shortResetsAt, end)
+            }
+        }
+
+        func preferred(_ matches: [CodexFiveHourWeeklyRatioRecord], near end: Date) -> CodexFiveHourWeeklyRatioRecord? {
+            matches.min { a, b in
+                let validA = a.closedAt >= end || CodexWindowObservationClassifier.anchorsMatch(a.closedAt, end)
+                let validB = b.closedAt >= end || CodexWindowObservationClassifier.anchorsMatch(b.closedAt, end)
+                if validA != validB { return validA }
+                if (a.weeklyEstimate != nil) != (b.weeklyEstimate != nil) { return a.weeklyEstimate != nil }
+                if a.peak5h != b.peak5h { return a.peak5h > b.peak5h }
+                let distanceA = abs(a.shortResetsAt?.timeIntervalSince(end) ?? 0)
+                let distanceB = abs(b.shortResetsAt?.timeIntervalSince(end) ?? 0)
+                return distanceA == distanceB ? a.closedAt > b.closedAt : distanceA < distanceB
+            }.flatMap { record in
+                guard record.closedAt >= end || CodexWindowObservationClassifier.anchorsMatch(record.closedAt, end)
+                else { return nil }
+                return record
+            }
+        }
+
+        var rows = windows.map { window in
+            let nearby = matches(accountID: window.accountID, end: window.end)
+            used.formUnion(nearby.map(\.id))
+            return Self(observed: window, ratio: preferred(nearby, near: window.end))
+        }
+        let byEnd = ratios.sorted { ($0.shortResetsAt ?? $0.closedAt) < ($1.shortResetsAt ?? $1.closedAt) }
+        for ratio in byEnd where !used.contains(ratio.id) {
+            guard let end = ratio.shortResetsAt else {
+                rows.append(Self(ratio: ratio))
+                continue
+            }
+            let nearby = matches(accountID: ratio.accountID, end: end)
+            used.formUnion(nearby.map(\.id))
+            if let record = preferred(nearby, near: end) { rows.append(Self(ratio: record)) }
+        }
         return rows.sorted { $0.date < $1.date }
     }
 }
@@ -159,6 +304,11 @@ public enum CodexWindowObservationClassifier {
     public static func anchorsMatch(_ a: Date?, _ b: Date?, tolerance: TimeInterval = anchorJitter) -> Bool {
         guard let a, let b else { return a == nil && b == nil }
         return abs(a.timeIntervalSince(b)) <= tolerance
+    }
+
+    static func anchorBucket(_ date: Date) -> Int? {
+        let bucket = floor(date.timeIntervalSinceReferenceDate / anchorJitter)
+        return Int(exactly: bucket)
     }
 
     public static func transition(
@@ -276,10 +426,9 @@ public enum CodexBillingCycleDates: Equatable, Sendable {
     }
 }
 
-/// File-backed Codex window observations. Account-scoped; 90-day retention; purge on disconnect.
+/// File-backed Codex window observations, retained until a manual trim or credential reset.
 public final class CodexWindowObservationStore: @unchecked Sendable {
     public static let defaultFileName = "codex-window-observations.json"
-    public static let retention: TimeInterval = 90 * 24 * 60 * 60
 
     public static var defaultFileURL: URL {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -297,8 +446,8 @@ public final class CodexWindowObservationStore: @unchecked Sendable {
         self.fileURL = fileURL
         self.records = Self.load(from: fileURL)
         let before = records.count
-        _ = try? pruneLocked(now: Date())
-        // Persist idle-short purge so week-strip history matches disk after relaunch.
+        records.removeAll { Self.isIdleUnstartedShortRecord($0) }
+        collapseNearDuplicateAnchorsLocked()
         if records.count != before {
             try? Self.save(records, to: fileURL)
         }
@@ -359,7 +508,12 @@ public final class CodexWindowObservationStore: @unchecked Sendable {
             if transition == .stableUpdate, let previous,
                CodexWindowObservationClassifier.anchorsMatch(previous.resetsAt, window.resetsAt),
                let index = records.firstIndex(where: { $0.id == previous.id }) {
-                records[index].usedPercent = window.usedPercent
+                if CodexFiveHourWeeklyRatioWindows.isApproximateShortWindow(window),
+                   let prior = previous.usedPercent, let used = window.usedPercent {
+                    records[index].usedPercent = max(prior, used)
+                } else {
+                    records[index].usedPercent = window.usedPercent
+                }
                 records[index].durationSeconds = window.duration
                 records[index].resetsAt = window.resetsAt ?? previous.resetsAt
                 records[index].observedAt = stamp
@@ -382,23 +536,19 @@ public final class CodexWindowObservationStore: @unchecked Sendable {
             records.append(record)
             applied.append(record)
         }
-        try pruneLocked(now: stamp)
         try Self.save(records, to: fileURL)
         return applied
     }
 
-    public func prune(now: Date = Date()) throws {
+    public func trim(before cutoff: Date, accountID: String?) throws {
         lock.lock()
         defer { lock.unlock() }
-        try pruneLocked(now: now)
-        try Self.save(records, to: fileURL)
-    }
-
-    private func pruneLocked(now: Date) throws {
-        let cutoff = now.addingTimeInterval(-Self.retention)
-        records.removeAll { $0.observedAt < cutoff }
-        records.removeAll { Self.isIdleUnstartedShortRecord($0) }
-        collapseNearDuplicateAnchorsLocked()
+        let kept = records.filter { record in
+            guard record.accountID == accountID || record.accountID == nil else { return true }
+            return (record.resetsAt ?? record.observedAt) > cutoff
+        }
+        try Self.save(kept, to: fileURL)
+        records = kept
     }
 
     /// Idle ≈5h observations (used % ≤ 0 / missing) from floating pre-start polls.

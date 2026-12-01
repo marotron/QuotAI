@@ -1,6 +1,25 @@
 # Changelog
 
-## [Unreleased]
+## 0.25.1 — 2026-12-01
+
+### Added
+
+- Quota history settings can pause recording and choose whether to keep the previous window at full resolution. Existing charts stay available when recording is paused.
+- Keep completed windows for all quotas in a compact 100×100 chart archive. The latest completed window for each quota keeps its original readings. Advanced can browse saved windows. Account settings show quota history storage and offer a confirmed delete action.
+- Codex saves completed weekly readings locally. Advanced can show the previous Codex week on the chart, and Account settings can trim older Codex history while keeping the current and previous weeks.
+- When the ordinary Codex ≈5-hour window is exhausted, the Rings menu-bar dial runs a local-clock lockout reveal: weekly elapsed stays normal; a clockwise pie reveals white used fill and a dark Codex mark, with a compact critical-red countdown in the center. The arc starts when used first hit 100% (from pace history when available), not merely when QuotAI first noticed, and is persisted across relaunch. Panel Preview can still exercise the same dial offline.
+
+### Changed
+
+- Pace chart saved-reading marks use a quota-colored target disc (translucent plate, thin ring, solid core). End tips keep the original halo+core look. A legend Readings chip toggles the mid-line marks.
+
+### Fixed
+
+- Pace charts show continuous traces through saved readings. Tooltips mark estimated values with an asterisk and explain it once. Zoom marks every saved reading in the window — including plateau points the zoomed line thins — and drops the empty-pad side veil that washed white over the quota line and Y labels.
+- Grok Bot keeps its chart readings through small timestamp corrections and quota resets. Switch between saved Grok weeks in the chart’s Advanced controls after a weekly rollover.
+- Codex keeps one 5-hour history row across a weekly reset. The expanded row shows the two time portions and shows weekly changes only where retained readings support them. Small shifts to a reset timestamp no longer close the 5-hour window early or erase the current weekly series.
+- The active Codex 5-hour display calls out the earlier weekly reset when it falls within the short window. The 5-hour quota and its own reset stay visible in Cards.
+- After a started Codex ≈5-hour window’s scheduled reset, QuotAI automatically refreshes about 30 seconds later instead of waiting for the next Fixed/Dynamic cadence or a manual refresh.
 
 ## 0.25.0 — 2026-11-30
 

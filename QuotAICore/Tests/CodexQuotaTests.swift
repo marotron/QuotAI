@@ -97,6 +97,132 @@ final class CodexQuotaTests: XCTestCase {
         }
     }
 
+    func testFiveHourResetAnticipatesRefreshThirtySecondsAfterBoundary() {
+        let reset = now.addingTimeInterval(120)
+        let started = window("primary", used: 40, reset: 120)
+        let weekly = CodexQuotaWindow(
+            id: "codex.secondary", bucketName: "Codex", slot: "secondary", usedPercent: 28,
+            duration: 604_800, resetsAt: now.addingTimeInterval(3 * 86_400)
+        )
+        let fire = CodexFiveHourResetRefresh.anticipatedFire(
+            windows: [started, weekly], lastSuccessfulRefresh: now.addingTimeInterval(-60), now: now
+        )
+        XCTAssertEqual(fire, reset.addingTimeInterval(30))
+    }
+
+    func testFiveHourResetPastGraceFiresImmediatelyUntilSuccessfulRefresh() {
+        let started = window("primary", used: 100, reset: -180)
+        XCTAssertEqual(
+            CodexFiveHourResetRefresh.anticipatedFire(
+                windows: [started], lastSuccessfulRefresh: now.addingTimeInterval(-240), now: now
+            ),
+            now
+        )
+        XCTAssertNil(
+            CodexFiveHourResetRefresh.anticipatedFire(
+                windows: [started], lastSuccessfulRefresh: now.addingTimeInterval(-10), now: now
+            ),
+            "a successful read after the scheduled reset clears the pull-forward"
+        )
+    }
+
+    func testIdleFiveHourWindowDoesNotAnticipateResetRefresh() {
+        let idle = window("primary", used: 0, reset: 60)
+        XCTAssertNil(
+            CodexFiveHourResetRefresh.anticipatedFire(
+                windows: [idle], lastSuccessfulRefresh: now.addingTimeInterval(-30), now: now
+            )
+        )
+    }
+
+    func testFiveHourLockoutRevealActiveOnlyWhenExhaustedWithFutureReset() {
+        XCTAssertTrue(CodexFiveHourLockoutReveal.isActive(window("primary", used: 100, reset: 3600), now: now))
+        XCTAssertFalse(CodexFiveHourLockoutReveal.isActive(window("primary", used: 80, reset: 3600), now: now))
+        XCTAssertFalse(CodexFiveHourLockoutReveal.isActive(window("primary", used: 100, reset: -60), now: now))
+        XCTAssertFalse(CodexFiveHourLockoutReveal.isActive(window("primary", used: 0, reset: 3600), now: now))
+    }
+
+    func testFiveHourLockoutRevealFractionUsesLocalClockAndFullArcDuration() {
+        let exhaustedAt = now.addingTimeInterval(-900)
+        let fraction = CodexFiveHourLockoutReveal.revealFraction(
+            exhaustedAt: exhaustedAt, lockoutDuration: 3600, now: now
+        )
+        XCTAssertEqual(fraction, 0.25, accuracy: 0.0001)
+        XCTAssertEqual(
+            CodexFiveHourLockoutReveal.revealFraction(
+                exhaustedAt: exhaustedAt, lockoutDuration: 3600, now: now, speed: 2
+            ),
+            0.5,
+            accuracy: 0.0001
+        )
+        XCTAssertEqual(
+            CodexFiveHourLockoutReveal.durationRemaining(until: now.addingTimeInterval(3600), at: now) ?? -1,
+            3600,
+            accuracy: 0.001
+        )
+    }
+
+    func testFiveHourLockoutSeedPersistsArcAcrossRelaunch() {
+        let suite = "CodexQuotaTests.lockout.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let short = window("primary", used: 100, reset: 3600)
+        let first = CodexFiveHourLockoutReveal.sync(window: short, now: now, defaults: defaults)
+        XCTAssertEqual(first?.lockoutDuration ?? -1, 3600, accuracy: 0.001)
+        let later = now.addingTimeInterval(900)
+        let again = CodexFiveHourLockoutReveal.sync(window: short, now: later, defaults: defaults)
+        XCTAssertEqual(again?.exhaustedAt, first?.exhaustedAt)
+        XCTAssertEqual(again?.lockoutDuration, first?.lockoutDuration)
+        XCTAssertEqual(
+            CodexFiveHourLockoutReveal.revealFraction(seed: again!, now: later),
+            0.25,
+            accuracy: 0.0001
+        )
+        XCTAssertNil(CodexFiveHourLockoutReveal.sync(window: window("primary", used: 10, reset: 3600), now: later, defaults: defaults))
+        XCTAssertNil(CodexFiveHourLockoutReveal.loadSeed(defaults: defaults))
+    }
+
+    func testFiveHourLockoutSeedUsesHistoryExhaustionNotFirstNotice() {
+        let suite = "CodexQuotaTests.lockout.hint.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let short = window("primary", used: 100, reset: 1800) // 30m left now
+        let periodStart = now.addingTimeInterval(-4.5 * 3600)
+        let exhaustedHourAgo = now.addingTimeInterval(-3600)
+        let samples = [
+            PaceHistorySample(
+                meterId: .codex(short.id), usedPct: 80, elapsedPct: 70,
+                timestamp: exhaustedHourAgo.addingTimeInterval(-600),
+                periodStart: periodStart, periodEnd: short.resetsAt
+            ),
+            PaceHistorySample(
+                meterId: .codex(short.id), usedPct: 100, elapsedPct: 72,
+                timestamp: exhaustedHourAgo,
+                periodStart: periodStart, periodEnd: short.resetsAt
+            ),
+            PaceHistorySample(
+                meterId: .codex(short.id), usedPct: 100, elapsedPct: 90,
+                timestamp: now,
+                periodStart: periodStart, periodEnd: short.resetsAt
+            ),
+        ]
+        let hint = CodexFiveHourLockoutReveal.firstExhaustionTimestamp(in: samples, window: short)
+        XCTAssertEqual(hint, exhaustedHourAgo)
+        // Late notice first (wrong), then upgrade from history.
+        let late = CodexFiveHourLockoutReveal.sync(window: short, now: now, defaults: defaults)
+        XCTAssertEqual(late?.lockoutDuration ?? -1, 1800, accuracy: 1)
+        let fixed = CodexFiveHourLockoutReveal.sync(
+            window: short, now: now, exhaustedAtHint: hint, defaults: defaults
+        )
+        XCTAssertEqual(fixed?.exhaustedAt, exhaustedHourAgo)
+        XCTAssertEqual(fixed?.lockoutDuration ?? -1, 5400, accuracy: 1) // 1h ago + 30m left
+        XCTAssertEqual(
+            CodexFiveHourLockoutReveal.revealFraction(seed: fixed!, now: now),
+            3600 / 5400,
+            accuracy: 0.001
+        )
+    }
+
     private func window(_ slot: String, used: Double?, reset: Double?) -> CodexQuotaWindow {
         CodexQuotaWindow(id: "codex.\(slot)", bucketName: "Codex", slot: slot, usedPercent: used,
             duration: 18000, resetsAt: reset.map { now.addingTimeInterval($0) })

@@ -350,7 +350,8 @@ struct MenuBarWindowPanel: View {
         avatar: BarIcon.Avatar,
         series: PaceHistorySeriesColor? = nil,
         meterId: PaceHistoryMeterId? = nil,
-        expired: Bool = false
+        expired: Bool = false,
+        earlierWeeklyTiming: CodexEarlierWeeklyTiming? = nil
     ) -> some View {
         HStack(alignment: .center, spacing: 6) {
             if let series, let meterId {
@@ -396,9 +397,9 @@ struct MenuBarWindowPanel: View {
                         alertSlot(for: meter)
                     }
                     op("→")
-                    fact(icon: "timer", value: expired ? "Reset passed" : resetText(meter))
+                    fact(icon: "timer", value: earlierWeeklyTiming?.listText ?? (expired ? "Reset passed" : resetText(meter)))
                         .frame(width: Self.resetColumnWidth, alignment: .trailing)
-                        .help(expired ? "Reset passed · awaiting refresh" : resetHelp(meter))
+                        .help(earlierWeeklyTiming?.help ?? (expired ? "Reset passed · awaiting refresh" : resetHelp(meter)))
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
@@ -414,7 +415,8 @@ struct MenuBarWindowPanel: View {
         return meterRow(title: window.title, meter: meter, avatar: .codex,
                         series: window.slot == "primary" ? .codex : .codexSecondary,
                         meterId: CodexFiveHourWeeklyRatioWindows.isApproximateShortWindow(window) ? nil : .codex(window.id),
-                        expired: window.resetsAt.map { $0 <= now } ?? false)
+                        expired: window.resetsAt.map { $0 <= now } ?? false,
+                        earlierWeeklyTiming: CodexEarlierWeeklyTiming(window: window, windows: store.codex.windows, now: now))
             .opacity(store.codex.error == nil && !store.codex.requiresSignIn ? 1 : 0.48)
     }
 
@@ -539,7 +541,10 @@ struct MenuBarWindowPanel: View {
     // MARK: - Chart well
 
     private var chartWell: some View {
-        let weekly = weeklyCodexChartPeriod
+        let weekly = CodexFiveHourWeeklyRatioWindows.weeklyWindow(from: chartCodexWindows)
+        let observations = store.codexHistoryObservations
+        let weeks = CodexWeeklyHistoryPeriod.history(records: observations, live: weekly)
+        let currentWeek = store.codexCurrentWeek
         let cursorPeriod = cursorChartPeriod
         let accountID = store.codex.activeAccountID
         return VStack(alignment: .leading, spacing: 0) {
@@ -550,19 +555,20 @@ struct MenuBarWindowPanel: View {
                 showOtherModels: showOtherModels,
                 discrepancyClusters: discrepancyClustersForChart(in: cursorPeriod),
                 cursorPeriod: cursorPeriod,
-                fiveHourWeeklyRatioRecords: store.fiveHourWeeklyRatioRecords.filter {
-                    accountID == nil || $0.accountID == nil || $0.accountID == accountID
-                },
+                quotaHistory: store.paceHistoryStore,
+                codexHistoryAccountID: accountID,
+                fiveHourWeeklyRatioRecords: store.codex.enabled && !store.codex.requiresSignIn
+                    ? store.fiveHourWeeklyRatioRecords.filter { $0.accountID == nil || $0.accountID == accountID }
+                    : [],
                 fiveHourWeeklyRatioTrackingEnabled: store.codex.trackFiveHourWeeklyRatio,
-                fiveHourWeeklyRatioPeriodStart: weekly?.start,
-                fiveHourWeeklyRatioPeriodEnd: weekly?.end,
-                codexWeeklyMeterID: weekly.map { .codex($0.id) },
-                codexWeeklyShortWindows: weekly.map {
-                    CodexWeeklyShortWindow.overlapping(weeklyStart: $0.start, weeklyEnd: $0.end,
-                        records: store.windowObservationStore.allRecords().filter { accountID == nil || $0.accountID == nil || $0.accountID == accountID },
-                        live: CodexFiveHourWeeklyRatioWindows.selectPair(from: store.codex.windows)?.short,
-                        liveAccountID: accountID)
-                } ?? [],
+                codexCurrentWeek: currentWeek,
+                codexWeeks: weeks,
+                codexWeeklyShortWindows: CodexWeeklyShortWindow.history(
+                    records: observations,
+                    live: CodexFiveHourWeeklyRatioWindows.selectPair(from: store.codex.windows)?.short,
+                    liveAccountID: accountID
+                ),
+                codexWeeklySamples: { store.paceHistoryStore.weeklySeries(for: $0, accountID: accountID) },
                 seriesNames: Dictionary(uniqueKeysWithValues: chartCodexWindows.map { (.codex($0.id), $0.title) }),
                 seriesFilter: seriesFilter,
                 xDomain: $paceChartXDomain
@@ -578,13 +584,9 @@ struct MenuBarWindowPanel: View {
                         .strokeBorder(divider.opacity(0.8), lineWidth: 0.5)
                 )
         )
-        // Zoomed corridor AreaMarks spill into this well’s padding — keep the
-        // spill as context, but wash it out so only the plot box stays vivid.
-        .overlay {
-            if PaceHistoryChartZoom.isZoomed(paceChartXDomain) {
-                zoomSpillMuteVeil
-            }
-        }
+        // No zoom side-veil: Swift Charts clips marks to the plot box, so the
+        // well pad never receives spilled ink. Washing empty pads read as white
+        // strips that covered the quota line and inset Y labels.
         .clipShape(RoundedRectangle(cornerRadius: 8))
         #if DEBUG
         // A GeometryReader is laid out with the chart well, so this records the
@@ -606,30 +608,6 @@ struct MenuBarWindowPanel: View {
             }
         }
         #endif
-    }
-
-    /// Semi-transparent wash over the well padding (outside the plot box).
-    /// Plot stays clear; spilled over/under fills read as muted context.
-    /// Height includes the x-axis gutter — under-burn often stubs into the
-    /// bottom-right pad below the plot floor.
-    private var zoomSpillMuteVeil: some View {
-        // Match PaceHistoryChart: plotW 414, plotH 207, axisPadBottom 22, well pad 14.
-        let pad: CGFloat = 14
-        let plotH: CGFloat = 414 / 2
-        let axisPadBottom: CGFloat = 22
-        let veilH = plotH + axisPadBottom
-        return GeometryReader { geo in
-            let veil = Color(nsColor: .windowBackgroundColor).opacity(0.62)
-            ZStack(alignment: .topLeading) {
-                veil
-                    .frame(width: pad, height: veilH)
-                    .offset(x: 0, y: pad)
-                veil
-                    .frame(width: pad, height: veilH)
-                    .offset(x: geo.size.width - pad, y: pad)
-            }
-        }
-        .allowsHitTesting(false)
     }
 
     private var historySeries: [PaceHistoryMeterId: [PaceHistorySample]] {
@@ -664,14 +642,6 @@ struct MenuBarWindowPanel: View {
             periodStart: period.lowerBound,
             periodEnd: period.upperBound
         )
-    }
-
-    private var weeklyCodexChartPeriod: (id: String, start: Date, end: Date)? {
-        guard let weekly = CodexFiveHourWeeklyRatioWindows.weeklyWindow(from: chartCodexWindows),
-              let end = weekly.resetsAt, end > now,
-              let duration = weekly.duration
-        else { return nil }
-        return (weekly.id, end.addingTimeInterval(-duration), end)
     }
 
     private var showsBlockedNotice: Bool {
