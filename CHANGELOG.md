@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Pace chart zoom brush no longer beach-balls on dense history: zoomed reading marks keep ~5 pt spacing from the full series (instead of one disc per stored sample), each disc is a single `PointMark`, and brush previews skip sub-pixel domain updates.
+
 ## 0.25.1 — 2026-12-01
 
 ### Added

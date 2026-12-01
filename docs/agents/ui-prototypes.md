@@ -35,7 +35,7 @@ A baseline is an implementation reference, not a frozen promise that old behavio
 
 ## Current experiment
 
-`experiments/chart-reading-points/index.html` — Target · liked reading marks (quota plate/ring/core + knock-out); end tips stay original; legend Readings toggle; zoom marks every in-domain reading and drops the empty-pad side veil (0.25.1-rc.26).
+`experiments/chart-reading-points/index.html` — Target · liked reading marks (quota plate/ring/core + knock-out); end tips stay original; legend Readings toggle; zoom picks in-domain readings from the full series at ~5 pt spacing (hang fix) and drops the empty-pad side veil (0.25.1-rc.26; spacing clarified 0.25.2-rc.1).
 
 `experiments/chart-end-label-collision/index.html?stagger=1` — end Icons/Labels 2D stagger when tips collide; approved 2026-11-17 and shipped in 0.24.0 (native dogfood pending).
 

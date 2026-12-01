@@ -344,7 +344,14 @@ struct PaceHistoryChart: View {
                 guard let a: Double = proxy.value(atX: startLocal),
                       let b: Double = proxy.value(atX: curLocal) else { return }
                 hoverElapsed = nil
-                brush = BrushSelection(a: clampToDomain(a), b: clampToDomain(b))
+                let next = BrushSelection(a: clampToDomain(a), b: clampToDomain(b))
+                // Skip sub-pixel domain chatter so Charts is not rebuilt every mouse move.
+                if let brush,
+                   abs(brush.a - next.a) < 0.05,
+                   abs(brush.b - next.b) < 0.05 {
+                    return
+                }
+                brush = next
             }
             .onEnded { _ in
                 defer { brush = nil }
@@ -651,8 +658,8 @@ struct PaceHistoryChart: View {
             }
 
             // Reading marks are chosen separately from line geometry: zoomSamples
-            // drops collinear plateau points for the trace, but every in-domain
-            // saved reading still gets a target disc when Readings is on.
+            // drops collinear plateau points for the trace; zoomed Readings still
+            // candidates the full series (with ~5pt spacing) when the layer is on.
             if visibleLayers.contains(.readings) {
                 ForEach(readingMarkPoints(for: meterId)) { row in
                     readingPointMarks(
@@ -705,32 +712,26 @@ struct PaceHistoryChart: View {
     /// Target · liked reading mark (prototype): translucent quota plate, thin ring, solid core.
     /// End tips stay on the original halo+core look. Native Charts can't do true destination-out
     /// knock-out; a window-background disc approximates clearing the own line under the plate.
+    /// One `PointMark` (not four) so zoomed dense history stays cheap for Charts / Metal.
     @ChartContentBuilder
     private func readingPointMarks(elapsedPct: Double, usedPct: Double, ink: Color) -> some ChartContent {
         // Plate r 2.65 → Ø 5.3; ring r 2.5 / stroke 0.25; core r 1.
         PointMark(x: .value("Elapsed", elapsedPct), y: .value("Used", usedPct))
             .symbol {
-                Circle()
-                    .fill(Color(nsColor: .windowBackgroundColor))
-                    .frame(width: 5.6, height: 5.6)
-            }
-        PointMark(x: .value("Elapsed", elapsedPct), y: .value("Used", usedPct))
-            .symbol {
-                Circle()
-                    .fill(ink.opacity(0.55))
-                    .frame(width: 5.3, height: 5.3)
-            }
-        PointMark(x: .value("Elapsed", elapsedPct), y: .value("Used", usedPct))
-            .symbol {
-                Circle()
-                    .strokeBorder(ink, lineWidth: 0.25)
-                    .frame(width: 5.0, height: 5.0)
-            }
-        PointMark(x: .value("Elapsed", elapsedPct), y: .value("Used", usedPct))
-            .symbol {
-                Circle()
-                    .fill(ink)
-                    .frame(width: 2.0, height: 2.0)
+                ZStack {
+                    Circle()
+                        .fill(Color(nsColor: .windowBackgroundColor))
+                        .frame(width: 5.6, height: 5.6)
+                    Circle()
+                        .fill(ink.opacity(0.55))
+                        .frame(width: 5.3, height: 5.3)
+                    Circle()
+                        .strokeBorder(ink, lineWidth: 0.25)
+                        .frame(width: 5.0, height: 5.0)
+                    Circle()
+                        .fill(ink)
+                        .frame(width: 2.0, height: 2.0)
+                }
             }
     }
 
@@ -1764,33 +1765,27 @@ struct PaceHistoryChart: View {
     }
 
     /// Target discs for saved readings. Overview spaces marks ~5pt apart from the
-    /// downsampled trace; zoom marks every stored sample inside `xDomain`, including
-    /// plateau points that `zoomSamples` drops from the line.
+    /// downsampled trace. Zoom still picks from the full series (so plateau points
+    /// the zoomed line thins remain candidates) but keeps the same ~5pt spacing —
+    /// marking every stored sample hung Charts when a brush selected a dense window.
     private func readingMarkPoints(for meterId: PaceHistoryMeterId) -> [SeriesPoint] {
         let samples = plottedSeries[meterId] ?? []
         let zoomed = PaceHistoryChartZoom.isZoomed(xDomain)
-        if zoomed {
-            return samples.enumerated().compactMap { index, sample in
-                guard xDomain.contains(sample.elapsedPct) else { return nil }
-                return SeriesPoint(
-                    index: index,
-                    meterId: meterId,
-                    elapsedPct: sample.elapsedPct,
-                    usedPct: sample.usedPct,
-                    marked: true
-                )
-            }
-        }
-        let plotted = PaceHistoryChartDownsample.downsample(
-            samples: samples, domain: xDomain, yResolution: 0
+        let source = zoomed
+            ? samples
+            : PaceHistoryChartDownsample.downsample(
+                samples: samples, domain: xDomain, yResolution: 0
+            )
+        let markerSpacing = PaceHistoryChartModel.readingMarkSpacing(
+            domain: xDomain,
+            plotWidth: Double(plotW)
         )
-        let markerSpacing = (xDomain.upperBound - xDomain.lowerBound) * 5 / Double(plotW)
         let markableXs = PaceHistoryChartModel.markableElapsedPercents(
-            samples: plotted.map(\.elapsedPct),
+            samples: source.map(\.elapsedPct),
             domain: xDomain,
             spacing: markerSpacing
         )
-        return plotted.enumerated().compactMap { index, sample in
+        return source.enumerated().compactMap { index, sample in
             guard markableXs.contains(sample.elapsedPct) else { return nil }
             return SeriesPoint(
                 index: index,
