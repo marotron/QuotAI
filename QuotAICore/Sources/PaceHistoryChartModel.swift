@@ -106,10 +106,23 @@ public enum PaceHistoryChartModel {
         return visible
     }
 
+    /// Elapsed-% spacing that keeps reading marks about `pointsPerMark` apart in plot space.
+    ///
+    /// Used for both overview and zoom so dense history cannot fan out thousands of
+    /// `PointMark`s (that hung Charts / the panel during brush select).
+    public static func readingMarkSpacing(
+        domain: ClosedRange<Double>,
+        plotWidth: Double,
+        pointsPerMark: Double = 5
+    ) -> Double {
+        guard plotWidth > 0, pointsPerMark > 0 else { return 0 }
+        return (domain.upperBound - domain.lowerBound) * pointsPerMark / plotWidth
+    }
+
     /// Elapsed % values that should receive a reading mark.
     ///
     /// - Always restricted to `domain` (context samples outside the zoom window stay unmarked).
-    /// - `spacing == 0` keeps every in-domain sample (zoomed charts).
+    /// - `spacing == 0` keeps every in-domain sample.
     /// - `spacing > 0` keeps the first in-domain sample, then samples at least `spacing` apart,
     ///   and always the last in-domain sample.
     public static func markableElapsedPercents(
