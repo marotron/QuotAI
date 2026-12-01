@@ -126,3 +126,4 @@ make dmg
 
 - Contributor summary: [README.md](../../README.md) Build / Release
 - Versioning / signed tags: [AGENTS.md](../../AGENTS.md), `.cursor/rules/versioning.mdc`
+- **2026-12-01:** `main` and ship tags were force-updated to rewrite Bytesnap author identity → `marotron <marotron@gmail.com>`. Old SHAs are obsolete; `git fetch && git reset --hard origin/main`.
