@@ -45,16 +45,20 @@ enum RingIcon {
         /// Nil keeps the elapsed ring continuous.
         var segmentCount: Int? = nil
         var remaining: String?
+        /// Stacked lockout countdown beside the dial (`hh`/`:mm` or `mm`/`:ss`).
+        /// When set, replaces ordinary beside readings for this dial; never drawn in the dial center.
+        var lockoutBesideStack: [String]? = nil
         /// Which `usedPcts` index drives the beside used % (Models ↔ Other blink).
         var displayedUsedIndex: Int
         /// Parallel to `usedPcts`. Off beat of the bar-style significant-pace blink.
         var blinkOff: [Bool] = []
         var codexSplit: CodexSplit? = nil
         /// When set (0…1), draw exhausted lockout recovery: dim dial under a clockwise pie reveal.
-        /// Nil keeps ordinary quota fill. Preview / proposed menu-bar path until product approval.
+        /// Nil keeps ordinary quota fill.
         var lockoutRevealPct: Double? = nil
         /// Bright layer under the pie clip. Dim base always uses this dial’s body (exhausted combo).
-        /// Nil → reuse the same body (legacy same-dial reveal).
+        /// Nil → reuse the same body (legacy same-dial reveal). `.waitMotif` replaces the body with the
+        /// wait face + coffee-cup cutout on the unrevealed cover (no weekly used payload).
         var lockoutRevealBright: LockoutRevealBright? = nil
         /// Static pale last-read paint (same alphas as lockout dim). Used for Blocked preview.
         var paleReading: Bool = false
@@ -66,9 +70,49 @@ enum RingIcon {
         case fullWeekly(SplitPeriod)
         /// Combo split with recovered 5h (green + full) and the current weekly lobe.
         case recoveredCombo(short: SplitPeriod, weekly: SplitPeriod)
-        /// Live weekly elapsed at normal strength; pie reveals white used fill + dark center mark.
-        /// Countdown ink is drawn red on top (not pie-clipped).
-        case liveWeeklyIcon(SplitPeriod)
+        /// Stopwatch wait face + dual-lotus motif. Palette from `IconColorMode`
+        /// (`byLevel` → washed green; `monochrome` → gray → clear).
+        case waitMotif
+    }
+
+    /// Wait-motif lockout colors (proto greenWashed / grayClear).
+    private struct WaitMotifPalette {
+        var faceDim: NSColor
+        var face: NSColor?
+        var motifDim: NSColor
+        var motifFace: NSColor
+        var timeoutDim: NSColor
+        var timeoutFace: NSColor
+        /// Punch face out on reveal (gray → clear); dim layer clips to unrevealed.
+        var revealClear: Bool
+
+        static func resolve(colorMode: IconColorMode) -> WaitMotifPalette {
+            // Absolute menu-bar inks (ignore window appearance — Panel Preview is often light).
+            // By pace: dial critical red cover. Monochrome: light gray cover (distinct from
+            // beside/Codex `#9aa3b5`). Revealed pie paints Codex in Metrics.lockoutBesideInk.
+            switch colorMode {
+            case .byLevel:
+                return WaitMotifPalette(
+                    faceDim: NSColor(srgbRed: 0xfc / 255, green: 0x87 / 255, blue: 0x80 / 255, alpha: 1),
+                    face: nil,
+                    motifDim: .white,
+                    motifFace: .white,
+                    timeoutDim: NSColor(srgbRed: 0x0e / 255, green: 0x10 / 255, blue: 0x14 / 255, alpha: 1),
+                    timeoutFace: NSColor(srgbRed: 0x0e / 255, green: 0x10 / 255, blue: 0x14 / 255, alpha: 1),
+                    revealClear: false
+                )
+            case .monochrome:
+                return WaitMotifPalette(
+                    faceDim: NSColor(srgbRed: 0xc5 / 255, green: 0xca / 255, blue: 0xd3 / 255, alpha: 1),
+                    face: nil,
+                    motifDim: NSColor(srgbRed: 0x6b / 255, green: 0x72 / 255, blue: 0x80 / 255, alpha: 1),
+                    motifFace: NSColor(srgbRed: 0x9a / 255, green: 0xa3 / 255, blue: 0xb5 / 255, alpha: 1),
+                    timeoutDim: .white,
+                    timeoutFace: .white,
+                    revealClear: true
+                )
+            }
+        }
     }
 
     private struct Metrics {
@@ -95,10 +139,31 @@ enum RingIcon {
         let singleFont: NSFont = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
         let besideRemainingFont: NSFont = .monospacedDigitSystemFont(ofSize: 9, weight: .regular)
         let centerFont: NSFont = .systemFont(ofSize: 8.5, weight: .regular)
+        /// Legacy lockout center countdown (non–wait-motif paths).
+        let lockoutCenterFont: NSFont = .systemFont(ofSize: 9.4, weight: .medium)
+        /// Stacked wait-motif beside countdown (`hh` / `:mm` or `mm` / `:ss`).
+        let lockoutBesideFont: NSFont = .monospacedDigitSystemFont(ofSize: 9, weight: .light)
+        /// Vertical step between lockout stack lines (3-line and 2-line).
+        let lockoutBesideStep: CGFloat = 7.0
+        /// Soft grey for the beside stack (not full white).
+        let lockoutBesideInk = NSColor(srgbRed: 0x9a / 255, green: 0xa3 / 255, blue: 0xb5 / 255, alpha: 1)
         /// Tighten remaining-time glyphs inside the ring.
         let centerKern: CGFloat = -0.9
         /// Beside text at 8pt. Scaled with font size in `tracking(for:font:)`.
         let besideKern: CGFloat = -0.8
+
+        // Wait-motif lockout geometry (proto APP / waitR).
+        var waitStroke: CGFloat { ringGapStroke } // 0.8
+        /// usedR + usedStroke/2 + ringGapStroke (= 9.0) with single used stroke under timeline.
+        var waitR: CGFloat {
+            let usedR = outerR - timelineStroke / 2 - ringGapStroke - singleStroke / 2
+            return usedR + singleStroke / 2 + ringGapStroke
+        }
+        var waitExtent: CGFloat { waitR + waitStroke / 2 } // 9.4
+        var clearanceAbove: CGFloat { midY - waitExtent } // 1.6
+        var crownH: CGFloat { clearanceAbove }
+        /// Clip that covers the face plus crown/pushers (unrevealed layer only).
+        var waitPieClipR: CGFloat { waitExtent + crownH }
     }
 
     static func image(
@@ -151,6 +216,9 @@ enum RingIcon {
         }
 
         let besideColumns = dials.map { dial -> [BesideColumn] in
+            if let stack = dial.lockoutBesideStack, !stack.isEmpty {
+                return [(stack.map { (text: $0, faded: false) }, [])]
+            }
             if let split = dial.codexSplit {
                 let shortColumns = split.short.map {
                     besideReadings(used: $0.usedPct, elapsed: $0.elapsedPct, remaining: $0.remaining, window: "5h")
@@ -165,10 +233,14 @@ enum RingIcon {
         }
         let columnCount = besideColumns.map(\.count).max() ?? 0
         let columnWidths = (0..<columnCount).map { col in
-            besideColumns.compactMap { columns -> CGFloat? in
+            besideColumns.enumerated().compactMap { dialIdx, columns -> CGFloat? in
                 guard columns.indices.contains(col) else { return nil }
                 let column = columns[col]
-                let font = column.lines.count > 1 ? m.dualFont : (columns.count == 1 ? m.singleFont : m.besideRemainingFont)
+                let font: NSFont = {
+                    if dials[dialIdx].lockoutBesideStack != nil { return m.lockoutBesideFont }
+                    if column.lines.count > 1 { return m.dualFont }
+                    return columns.count == 1 ? m.singleFont : m.besideRemainingFont
+                }()
                 return textWidth(column.lines.map(\.text) + column.alternatives, font: font, besideKern: m.besideKern)
             }.max() ?? 0
         }
@@ -216,11 +288,31 @@ enum RingIcon {
                 )
                 x += m.ringD
                 let columns = besideColumns[i]
+                let lockoutStack = dial.lockoutBesideStack != nil
                 for (col, column) in columns.enumerated() {
                     let lines = column.lines
                     let labelX = x + m.metricGap
                     let colWidth = columnWidths[col]
-                    if lines.count == 2 {
+                    if lockoutStack, lines.count >= 2 {
+                        let n = lines.count
+                        let step = m.lockoutBesideStep
+                        let origin = m.midY - step * CGFloat(n - 1) / 2
+                        for (idx, line) in lines.enumerated() {
+                            let lineW = textWidth(
+                                [line.text],
+                                font: m.lockoutBesideFont,
+                                besideKern: m.besideKern
+                            )
+                            drawText(
+                                line.text,
+                                x: labelX + colWidth - lineW,
+                                midY: origin + step * CGFloat(idx),
+                                font: m.lockoutBesideFont,
+                                ink: m.lockoutBesideInk,
+                                besideKern: m.besideKern
+                            )
+                        }
+                    } else if lines.count == 2 {
                         drawText(lines[0].text, x: labelX, midY: m.midY - m.dualLineOffset, font: m.dualFont, ink: ink, besideKern: m.besideKern)
                         drawText(
                             lines[1].text,
@@ -232,13 +324,23 @@ enum RingIcon {
                         )
                     } else if let only = lines.first {
                         let loneColumn = columns.count == 1
-                        let font = loneColumn ? m.singleFont : m.besideRemainingFont
+                        let font = lockoutStack
+                            ? m.lockoutBesideFont
+                            : (loneColumn ? m.singleFont : m.besideRemainingFont)
+                        let lineInk = lockoutStack
+                            ? m.lockoutBesideInk
+                            : (only.faded ? ink.withAlphaComponent(0.85) : ink)
+                        let drawX: CGFloat = {
+                            guard lockoutStack else { return labelX }
+                            let lineW = textWidth([only.text], font: font, besideKern: m.besideKern)
+                            return labelX + colWidth - lineW
+                        }()
                         drawText(
                             only.text,
-                            x: labelX,
+                            x: drawX,
                             midY: m.midY,
                             font: font,
-                            ink: only.faded ? ink.withAlphaComponent(0.85) : ink,
+                            ink: lineInk,
                             besideKern: m.besideKern
                         )
                     }
@@ -263,43 +365,25 @@ enum RingIcon {
         ink: NSColor,
         metrics m: Metrics
     ) {
-        // Lockout timeout label sits on top in near-white — not dimmed / not pie-clipped.
+        let isWaitMotif: Bool = {
+            if case .waitMotif = dial.lockoutRevealBright { return true }
+            return false
+        }()
+        // Legacy lockout paths (fullWeekly / recoveredCombo) keep a red countdown on top.
         let lockoutTimeoutOnTop = dial.lockoutRevealPct != nil
+            && !isWaitMotif
             && ringCenter == .remaining
             && !(dial.remaining?.isEmpty ?? true)
         let bodyCenter: RingCenterContent = lockoutTimeoutOnTop ? .none : ringCenter
 
         if let reveal = dial.lockoutRevealPct {
             let pct = min(max(reveal, 0), 1)
-            if case .liveWeeklyIcon(let weekly) = dial.lockoutRevealBright {
-                // F: outer elapsed stays normal; empty used track only.
-                // Pie reveals white quota fill + dark center mark (neutral, not pace green).
-                let revealFill = NSColor.white
-                let revealMark = NSColor.black.withAlphaComponent(0.78)
-                var base = dial
-                base.codexSplit = nil
-                base.usedPcts = [nil]
-                base.brandColors = [nil]
-                base.avatarColor = revealFill
-                base.elapsedPct = weekly.elapsedPct
-                base.segmentCount = 7
-                base.remaining = dial.remaining ?? weekly.remaining
-                base.displayedUsedIndex = 0
-                base.blinkOff = [false]
-                drawDialBody(base, at: center, colorMode: colorMode, ringCenter: .none,
-                             avatarColor: revealFill, reading: reading, ink: ink, metrics: m, lockoutDim: false)
-                if pct > 0.001 {
-                    NSGraphicsContext.saveGraphicsState()
-                    addPieRevealClip(at: center, fraction: pct, radius: m.outerR + m.timelineStroke)
-                    var revealed = base
-                    revealed.usedPcts = [weekly.usedPct]
-                    revealed.brandColors = [revealFill]
-                    revealed.blinkOff = [weekly.blinkOff]
-                    drawDialBody(revealed, at: center, colorMode: colorMode, ringCenter: .none,
-                                 avatarColor: revealFill, reading: reading, ink: ink, metrics: m, lockoutDim: false)
-                    drawCenterAvatar(dial.avatar, at: center, avatarColor: revealMark, opacity: 1, metrics: m)
-                    NSGraphicsContext.restoreGraphicsState()
-                }
+            if isWaitMotif {
+                // Countdown lives in `lockoutBesideStack` beside the dial — never in the face.
+                drawWaitMotifLockout(
+                    at: center, fraction: pct,
+                    colorMode: colorMode, metrics: m
+                )
             } else {
                 drawDialBody(dial, at: center, colorMode: colorMode, ringCenter: bodyCenter,
                              avatarColor: avatarColor, reading: reading, ink: ink, metrics: m, lockoutDim: true)
@@ -314,9 +398,8 @@ enum RingIcon {
                 }
             }
             if lockoutTimeoutOnTop, let rem = dial.remaining {
-                // Lockout countdown stays red on top of the white pie / dark field.
                 let countdownRed = NSColor(srgbRed: 0xfc / 255, green: 0x87 / 255, blue: 0x80 / 255, alpha: 1)
-                drawCenterRemaining(rem, at: center, font: m.centerFont, kern: m.centerKern,
+                drawCenterRemaining(rem, at: center, font: m.lockoutCenterFont, kern: m.centerKern,
                                     ink: countdownRed)
             }
         } else {
@@ -382,8 +465,8 @@ enum RingIcon {
                 ringCenter: ringCenter, centerRemaining: dial.remaining,
                 ink: ink, metrics: m, lockoutDim: false
             )
-        case .liveWeeklyIcon:
-            // Drawn in `drawDial` (rings unclipped + icon pie). Nothing here.
+        case .waitMotif:
+            // Drawn in `drawDial` via `drawWaitMotifLockout`.
             break
         case nil:
             drawDialBody(dial, at: center, colorMode: colorMode, ringCenter: ringCenter,
@@ -485,8 +568,28 @@ enum RingIcon {
             NSBezierPath(rect: .zero).addClip()
             return
         }
+        pieWedgePath(at: c, fraction: pct, radius: radius).addClip()
+    }
+
+    /// Disc minus pie (evenodd) — gray-clear dim layer shows only the unrevealed remainder.
+    private static func addUnrevealedEvenOddClip(at c: CGPoint, fraction: Double, radius: CGFloat) {
+        let pct = min(max(fraction, 0), 1)
+        if pct <= 0.001 { return }
+        if pct >= 0.999 {
+            NSBezierPath(rect: .zero).addClip()
+            return
+        }
+        let path = NSBezierPath(ovalIn: NSRect(
+            x: c.x - radius, y: c.y - radius, width: radius * 2, height: radius * 2
+        ))
+        path.append(pieWedgePath(at: c, fraction: pct, radius: radius))
+        path.windingRule = .evenOdd
+        path.addClip()
+    }
+
+    private static func pieWedgePath(at c: CGPoint, fraction: Double, radius: CGFloat) -> NSBezierPath {
         let startAngle = -90.0
-        let endAngle = -90.0 + pct * 360
+        let endAngle = -90.0 + fraction * 360
         let path = NSBezierPath()
         path.move(to: c)
         path.line(to: NSPoint(
@@ -495,7 +598,127 @@ enum RingIcon {
         ))
         path.appendArc(withCenter: c, radius: radius, startAngle: startAngle, endAngle: endAngle, clockwise: false)
         path.close()
-        path.addClip()
+        return path
+    }
+
+    /// Wait face. Painter order (back→front): side-ink Codex in pie →
+    /// red/gray unrevealed cover (coffee punch + crown/pushers; all vanish with the cover).
+    private static func drawWaitMotifLockout(
+        at center: CGPoint,
+        fraction: Double,
+        colorMode: IconColorMode,
+        metrics m: Metrics
+    ) {
+        let palette = WaitMotifPalette.resolve(colorMode: colorMode)
+        let pct = min(max(fraction, 0), 1)
+        let faceClipR = m.waitExtent
+        let coverClipR = m.waitPieClipR
+        let r = m.waitR
+        let sw = m.waitStroke
+        let disk = NSBezierPath(ovalIn: NSRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2))
+        let codexInk = m.lockoutBesideInk
+
+        // 1. Revealed pie: Codex only (same ink as the beside countdown) — no face fill.
+        if pct > 0.001 {
+            NSGraphicsContext.saveGraphicsState()
+            addPieRevealClip(at: center, fraction: pct, radius: faceClipR)
+            drawWaitMotifCodexBackdrop(at: center, ink: codexInk, metrics: m, opacity: 0.9)
+            NSGraphicsContext.restoreGraphicsState()
+        }
+
+        // 2. Unrevealed cover: disk + crown/pushers + coffee punch (clipped away as pie grows).
+        if pct < 0.999 {
+            NSGraphicsContext.saveGraphicsState()
+            addUnrevealedEvenOddClip(at: center, fraction: pct, radius: coverClipR)
+            palette.faceDim.setFill()
+            disk.fill()
+            palette.faceDim.setStroke()
+            disk.lineWidth = sw
+            disk.stroke()
+            drawStopwatchCrown(at: center, color: palette.faceDim, metrics: m)
+            punchWaitMotifSilhouette(at: center, metrics: m)
+            NSGraphicsContext.restoreGraphicsState()
+        }
+    }
+
+    /// Oversized Codex mark centered in the wait face (clipped by caller when needed).
+    private static func drawWaitMotifCodexBackdrop(
+        at center: CGPoint,
+        ink: NSColor,
+        metrics m: Metrics,
+        opacity: CGFloat = 0.55
+    ) {
+        let size = m.waitR * 2 * 0.92
+        guard size > 1 else { return }
+        let box = NSRect(x: center.x - size / 2, y: center.y - size / 2, width: size, height: size)
+        BarIcon.drawAvatar(.codex, in: box, ink: ink, opacity: opacity)
+    }
+
+    private static func drawStopwatchCrown(at center: CGPoint, color: NSColor, metrics m: Metrics) {
+        let clear = m.clearanceAbove
+        guard clear > 0.05 else { return }
+        let rim = m.waitR + m.waitStroke / 2
+        let tipY = center.y - rim
+        let stemH = clear * 0.42
+        let stemW = clear * 0.48
+        let knobH = clear * 0.58
+        let knobW = clear * 1.85
+        color.setFill()
+        NSBezierPath(roundedRect: NSRect(
+            x: center.x - stemW / 2,
+            y: tipY - stemH,
+            width: stemW,
+            height: stemH + clear * 0.12
+        ), xRadius: clear * 0.1, yRadius: clear * 0.1).fill()
+        NSBezierPath(roundedRect: NSRect(
+            x: center.x - knobW / 2,
+            y: tipY - stemH - knobH,
+            width: knobW,
+            height: knobH
+        ), xRadius: clear * 0.12, yRadius: clear * 0.12).fill()
+        let ang: CGFloat = 28
+        let protrude = clear * 0.22
+        let btnW = clear * 0.55
+        let btnH = clear * 0.72
+        let rxr = clear * 0.14
+        for signed in [CGFloat(-1), 1] {
+            let deg = signed * ang
+            let rad = (deg - 90) * .pi / 180
+            let lx = center.x + (rim + protrude) * Foundation.cos(rad)
+            let ly = center.y + (rim + protrude) * Foundation.sin(rad)
+            NSGraphicsContext.saveGraphicsState()
+            let xform = NSAffineTransform()
+            xform.translateX(by: lx, yBy: ly)
+            xform.rotate(byDegrees: Double(deg))
+            xform.concat()
+            NSBezierPath(roundedRect: NSRect(x: -btnW / 2, y: -btnH / 2, width: btnW, height: btnH),
+                         xRadius: rxr, yRadius: rxr).fill()
+            NSGraphicsContext.restoreGraphicsState()
+        }
+    }
+
+    /// Coffee-cup alpha punches through the face (clear cutout). Proto: Coffee · v3, X 1.00 / Y −0.55 pt.
+    private static func punchWaitMotifSilhouette(at center: CGPoint, metrics m: Metrics) {
+        let motifScale: CGFloat = 1.0
+        let diameter = max(0, (m.waitR - m.waitStroke) * 2 * 1.18 * motifScale)
+        let nudgeX: CGFloat = 1.0
+        let nudgeY: CGFloat = -0.55
+        guard diameter > 0.5, let mask = NSImage(named: "WaitMotifCoffeeV3") else { return }
+        let box = NSRect(
+            x: center.x - diameter / 2 + nudgeX,
+            y: center.y - diameter / 2 + nudgeY,
+            width: diameter,
+            height: diameter
+        )
+        guard let cg = NSGraphicsContext.current?.cgContext else { return }
+        cg.saveGState()
+        cg.setBlendMode(.destinationOut)
+        // Menu-bar canvas is flipped; flip the mask so the cup sits upright.
+        cg.translateBy(x: box.midX, y: box.midY)
+        cg.scaleBy(x: 1, y: -1)
+        cg.translateBy(x: -box.midX, y: -box.midY)
+        mask.draw(in: box, from: .zero, operation: .sourceOver, fraction: 1)
+        cg.restoreGState()
     }
 
     private static func drawCodexSplit(

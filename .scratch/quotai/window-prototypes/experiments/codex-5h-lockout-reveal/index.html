@@ -10,10 +10,10 @@
     --line: #2e3440;
     --muted: #a5abb9;
     --chip: #c5ceff;
-    --red: #c43b3b;
+    --red: #fc8780;
     --red-dim: #5a2a2a;
-    --green: #2f9e6e;
-    --green-dim: #1e4a38;
+    --green: #79d08e;
+    --green-dim: #3d8a52;
     --ring: #9aa3b5;
     --ring-dim: #3d4452;
     --ink: #edeef2;
@@ -216,6 +216,303 @@
     margin: 8px 0 0;
     max-width: 720px;
   }
+  .icon-theme {
+    margin-top: 14px;
+  }
+  .icon-theme:first-of-type { margin-top: 0; }
+  .icon-theme h3 {
+    font-size: 12px;
+    font-weight: 600;
+    color: #c5ceff;
+    margin: 0 0 8px;
+    letter-spacing: 0.2px;
+  }
+  .icon-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+    gap: 10px;
+  }
+  .icon-card {
+    background: #12151c;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .icon-card.pick {
+    border-color: #6b7fb0;
+    box-shadow: 0 0 0 1px #6b7fb066;
+  }
+  .icon-swatch {
+    display: grid;
+    place-items: center;
+    min-height: 128px;
+    padding: 14px;
+  }
+  .icon-swatch.light { background: #f4f5f7; }
+  .icon-swatch.dark { background: #1c1c1e; }
+  .icon-swatch.dual {
+    background: linear-gradient(90deg, #f4f5f7 50%, #1c1c1e 50%);
+    padding: 10px 6px;
+  }
+  .icon-swatch img {
+    width: 100%;
+    max-width: 112px;
+    height: auto;
+    display: block;
+  }
+  .icon-swatch.dual img { max-width: 100%; }
+  .icon-card .cap {
+    padding: 8px 10px 10px;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.35;
+  }
+  .icon-card .cap strong {
+    display: block;
+    color: #e8ebf3;
+    font-weight: 560;
+    margin-bottom: 2px;
+  }
+  .icon-sizes {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: #12151c;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .icon-sizes .label {
+    font-size: 11px;
+    color: var(--muted);
+    min-width: 72px;
+  }
+  .icon-sizes .chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #2c2c2e;
+    border-radius: 6px;
+    padding: 6px 10px;
+  }
+  .icon-sizes .chip.light {
+    background: #f4f5f7;
+  }
+  .icon-sizes img {
+    display: block;
+    object-fit: contain;
+  }
+  .icon-sizes .s22 { width: 22px; height: 22px; }
+  .icon-sizes .s32 { width: 32px; height: 32px; }
+  .icon-sizes .s48 { width: 48px; height: 48px; }
+  .icon-sizes .cap {
+    font-size: 10px;
+    color: #a5abb9;
+    font-variant-numeric: tabular-nums;
+  }
+  .icon-sizes .chip.light .cap { color: #5c6370; }
+  .motif-seg {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .motif-seg button {
+    flex: none;
+    text-align: left;
+    line-height: 1.3;
+    padding: 8px 10px;
+  }
+  .motif-seg button small {
+    display: block;
+    color: var(--muted);
+    font-size: 10px;
+    margin-top: 2px;
+  }
+  .motif-seg button.active small { color: #aebce0; }
+  .composite-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 10px;
+  }
+  .composite-card {
+    background: #12151c;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .composite-card.active {
+    border-color: #6b7fb0;
+    box-shadow: 0 0 0 1px #6b7fb066;
+  }
+  .composite-card .plate {
+    background: #3a3a3a;
+    min-height: 148px;
+    display: grid;
+    place-items: center;
+    padding: 12px;
+  }
+  .composite-card .plate.light { background: #f4f5f7; }
+  .composite-card .plate svg,
+  .composite-card .plate img {
+    width: 120px;
+    height: 120px;
+    display: block;
+  }
+  .composite-card .cap {
+    padding: 8px 10px 10px;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.35;
+  }
+  .composite-card .cap strong {
+    display: block;
+    color: #e8ebf3;
+    font-weight: 560;
+    margin-bottom: 2px;
+  }
+  .neighbor-strip {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .neighbor-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    background: #12151c;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .neighbor-row .label {
+    font-size: 11px;
+    color: var(--muted);
+    min-width: 88px;
+  }
+  .neighbor-bar {
+    display: flex;
+    align-items: center;
+    /* gap/padding set from RingIcon dialSpacing + imageEdgePadding via inline style */
+    background: #000;
+    border-radius: 2px;
+    box-shadow: inset 0 0 0 1px #0006;
+    overflow: hidden;
+  }
+  .neighbor-bar svg {
+    display: block;
+    flex: none;
+  }
+  .clearance-box {
+    margin-top: 12px;
+    padding: 12px;
+    background: #12151c;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .clearance-box h3 {
+    margin: 0 0 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #c5ceff;
+  }
+  .clearance-grid {
+    display: grid;
+    grid-template-columns: minmax(200px, 240px) 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+  @media (max-width: 720px) {
+    .clearance-grid { grid-template-columns: 1fr; }
+  }
+  .clearance-stage {
+    background: #1e1e20;
+    border-radius: 8px;
+    padding: 16px;
+    display: grid;
+    place-items: center;
+    overflow: auto;
+  }
+  .dim-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 2px;
+  }
+  .dim-list li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    align-items: baseline;
+    padding: 6px 8px;
+    border-radius: 6px;
+    cursor: default;
+    color: var(--muted);
+    font-size: 12px;
+    border: 1px solid transparent;
+  }
+  .dim-list li .dim-name { color: #c9ced9; font-variant-numeric: tabular-nums; }
+  .dim-list li .dim-val {
+    color: #9aa3b5;
+    font-variant-numeric: tabular-nums;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+  }
+  .dim-list li:hover,
+  .dim-list li.is-active {
+    background: #1a2030;
+    border-color: #3a4560;
+    color: #e8ebf3;
+  }
+  .dim-list li.is-active .dim-name { color: var(--dim-accent, #c5ceff); }
+  .dim-list li.is-active .dim-val { color: var(--dim-accent, #c5ceff); }
+  .dim-list .dim-group {
+    margin: 8px 0 2px;
+    padding: 0 8px;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #6b7fb0;
+    pointer-events: none;
+  }
+  .clearance-hint {
+    margin: 0 0 8px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .clearance-facts {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.55;
+    margin: 10px 0 0;
+  }
+  .clearance-facts strong { color: #e8ebf3; font-weight: 560; }
+  .clearance-facts code {
+    font-size: 11px;
+    color: #c5ceff;
+  }
+  .verdict {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 560;
+  }
+  .verdict.no {
+    background: #5a2a2a66;
+    color: #fc8780;
+    border: 1px solid #c43b3b66;
+  }
+  .verdict.maybe {
+    background: #3b4a6a66;
+    color: #c5ceff;
+    border: 1px solid #6b7fb066;
+  }
 </style>
 
 <main>
@@ -223,15 +520,16 @@
   <h1>5h exhausted → lockout reveal</h1>
   <p class="lede">
     When the Codex ≈5-hour quota hits 100% used, you are blocked until that window’s
-    <code>resetsAt</code>. Latest idea (<strong>F</strong>): keep the <em>outer elapsed</em> and
-    <em>inner weekly used</em> rings at normal strength the whole time, and use the lockout
-    pie to reveal <em>only the center icon</em>. A–E remain for comparison.
+    <code>resetsAt</code>. Latest idea (<strong>G</strong>): stopwatch face + crown; pie reveals
+    red → green dial inks with a <em>lotus punch-out</em> (transparent cutout, bar shows through).
+    F and A–E stay for comparison.
   </p>
 
   <div class="model">
     <strong>Model under test · reveal inks</strong>
     <ol>
-      <li><strong>F · Live rings + icon</strong> (current idea) → outer elapsed stays normal; pie reveals white used fill + dark Codex mark; countdown in red.</li>
+      <li><strong>G · Wait motif</strong> (current) → opaque red/green faces; coffee punch-out; big shaded Codex; stacked timeout beside the dial (<code>hh</code>/<code>:mm</code> or <code>mm</code>/<code>:ss</code>).</li>
+      <li><strong>F · Live rings + icon</strong> → same rings; pie reveals Codex mark instead.</li>
       <li><strong>A–E</strong> → earlier experiments (dim exhausted base + pie over various bright inks).</li>
       <li>Weekly elapsed advances while locked; weekly used stays frozen.</li>
     </ol>
@@ -258,12 +556,47 @@
         <label class="ctrl">
           <strong>Reveal ink</strong>
           <div class="seg" role="group" aria-label="Reveal ink" id="mode-seg">
-            <button type="button" data-mode="iconReveal" class="active">F · Live rings + icon</button>
+            <button type="button" data-mode="waitMotif" class="active">G · Wait motif</button>
+            <button type="button" data-mode="iconReveal">F · Live rings + icon</button>
             <button type="button" data-mode="logo">A · Big logo</button>
             <button type="button" data-mode="washed">B · Washed-off</button>
             <button type="button" data-mode="weekly">C · Weekly truth</button>
             <button type="button" data-mode="spine">D · Elapsed spine</button>
             <button type="button" data-mode="quotaCenter">E · Quota center</button>
+          </div>
+        </label>
+        <label class="ctrl" id="motif-wrap">
+          <strong>Wait motif · big center</strong>
+          <div class="motif-seg" role="group" aria-label="Wait motif" id="motif-seg"></div>
+        </label>
+        <label class="ctrl" id="motif-pos-wrap" hidden>
+          <strong>Coffee motif position in face</strong>
+          <span style="display:block;color:var(--muted);font-size:11px;margin:2px 0 6px">
+            Nudge the mug inside the timer circle (pt at 22). Live + composites update together.
+          </span>
+          <div style="display:grid;gap:8px">
+            <label style="display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center">
+              <span>X</span>
+              <input id="motif-nudge-x" type="range" min="-4" max="4" step="0.05" value="0">
+              <span id="motif-nudge-x-val" style="min-width:3.5em;font-variant-numeric:tabular-nums;text-align:right">0.00</span>
+            </label>
+            <label style="display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center">
+              <span>Y</span>
+              <input id="motif-nudge-y" type="range" min="-4" max="4" step="0.05" value="-0.55">
+              <span id="motif-nudge-y-val" style="min-width:3.5em;font-variant-numeric:tabular-nums;text-align:right">−0.55</span>
+            </label>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button type="button" id="motif-nudge-reset">Reset position</button>
+          </div>
+        </label>
+        <label class="ctrl" id="palette-wrap">
+          <strong>Wait color palette</strong>
+          <div class="seg" role="group" aria-label="Wait color palette" id="palette-seg">
+            <button type="button" data-palette="greenWashed" class="active">Red → green · cutout motif</button>
+            <button type="button" data-palette="contrast">Red → gray · contrast motif</button>
+            <button type="button" data-palette="greenGray">Red → green · grey motif</button>
+            <button type="button" data-palette="grayClear">Gray → clear · no color</button>
           </div>
         </label>
         <label class="check" id="expand-idle-wrap">
@@ -283,8 +616,8 @@
         <label class="check">
           <input id="show-timeout" type="checkbox" checked>
           <span>
-            <strong>Show timeout timer</strong><br>
-            Compact lockout countdown in the dial center (overrides E’s weekly used %)
+            <strong>Show beside timeout stack</strong><br>
+            Wait motif: <code>hh</code> / <code>:mm</code> (≥1h) or <code>mm</code> / <code>:ss</code> beside the dial (never inside)
           </span>
         </label>
         <label class="ctrl">
@@ -339,6 +672,169 @@
     </div>
   </section>
 
+  <section class="panel" style="margin-top:16px" id="wait-timer-composites">
+    <h2>Wait timer · 6 big-motif composites</h2>
+    <p class="note" style="margin-top:0;margin-bottom:12px">
+      Timer <code>waitR = usedR + usedStroke/2 + ringGapStroke</code> (= 9.0);
+      border = <code>ringGapStroke</code>; crown fitted to clearance above (<code>1.6</code>).
+      Palettes: <strong>cutout green</strong> (shipped — red→green, lotus punches through face),
+      <strong>contrast</strong> (red→gray silhouette),
+      <strong>grey motif</strong> (red→green, grey silhouette — lineage),
+      <strong>gray clear</strong> (gray→transparent reveal). Click a card for live mode <strong>G</strong>.
+    </p>
+    <div class="seg" style="margin-bottom:10px" id="palette-seg-composites" role="group" aria-label="Composite palette">
+      <button type="button" data-palette="greenWashed" class="active">Cutout · green reveal</button>
+      <button type="button" data-palette="contrast">Contrast · gray reveal</button>
+      <button type="button" data-palette="greenGray">Grey motif · green reveal</button>
+      <button type="button" data-palette="grayClear">Gray → clear · no color</button>
+    </div>
+    <div class="composite-grid" id="composite-grid"></div>
+
+    <div class="neighbor-strip" aria-label="Original dials at 4× with wait motif">
+      <div class="neighbor-row">
+        <span class="label">Original · 4×</span>
+        <div class="neighbor-bar" id="neighbor-bar-4x" title="Original dials + wait at 4× (88 CSS px)"></div>
+        <span class="menubar-cap">Auto · Codex · wait · 22 pt × 4</span>
+      </div>
+      <div class="neighbor-row">
+        <span class="label">True · 1×</span>
+        <div class="neighbor-bar" id="neighbor-bar-22" title="Same row at true 22 pt"></div>
+        <span class="menubar-cap">menu-bar scale</span>
+      </div>
+    </div>
+
+    <div class="icon-sizes" style="margin-top:12px" aria-label="Composite scale previews">
+      <span class="label">Live rings @ scale</span>
+      <div class="chip" id="composite-scale-dark"></div>
+      <div class="chip light" id="composite-scale-light"></div>
+    </div>
+
+    <div class="clearance-box" id="crown-clearance">
+      <h3>Original dial vs wait timer · RingIcon.Metrics @ 8×</h3>
+      <p class="clearance-hint">Hover a name in the list or a ring on the diagram — one annotation at a time.</p>
+      <div class="clearance-grid">
+        <ul class="dim-list" id="dim-list" aria-label="Metric list"></ul>
+        <div>
+          <div class="clearance-stage" id="clearance-stage"></div>
+          <p class="clearance-facts" id="clearance-facts"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-top:16px" id="wait-icons">
+    <h2>Wait marks · coffee / zen / cool-down</h2>
+    <p class="note" style="margin-top:0;margin-bottom:12px">
+      Earlier candidate glyphs (motif in pie gap). Prefer the composites above for dial wiring.
+    </p>
+
+    <div class="icon-theme">
+      <h3>Coffee break</h3>
+      <div class="icon-gallery">
+        <article class="icon-card pick">
+          <div class="icon-swatch light"><img src="icons/wait-coffee-break-v1.jpg" alt="Coffee break v1"></div>
+          <div class="cap"><strong>v1 · cup in pie gap</strong>Closest to reference · pick</div>
+        </article>
+        <article class="icon-card">
+          <div class="icon-swatch light"><img src="icons/wait-coffee-break-v2.jpg" alt="Coffee break v2"></div>
+          <div class="cap"><strong>v2 · takeaway + straw</strong>Ring gap cup</div>
+        </article>
+        <article class="icon-card">
+          <div class="icon-swatch light"><img src="icons/wait-coffee-break-v3.jpg" alt="Coffee break v3"></div>
+          <div class="cap"><strong>v3 · alternate nest</strong>Alternate cup nesting</div>
+        </article>
+        <article class="icon-card">
+          <div class="icon-swatch dual"><img src="icons/wait-coffee-break-dual.jpg" alt="Coffee break light and dark"></div>
+          <div class="cap"><strong>dual · light / dark</strong>Same mark both themes</div>
+        </article>
+        <article class="icon-card">
+          <div class="icon-swatch light"><img src="icons/wait-coffee-pie-fill-v1.jpg" alt="Coffee pie fill"></div>
+          <div class="cap"><strong>pie-fill</strong>Face wedge + cup reveal</div>
+        </article>
+      </div>
+    </div>
+
+    <div class="icon-theme">
+      <h3>Zen / yoga</h3>
+      <div class="icon-gallery">
+        <article class="icon-card pick">
+          <div class="icon-swatch light"><img src="icons/wait-zen-yoga-v1.jpg" alt="Zen yoga v1"></div>
+          <div class="cap"><strong>v1 · lotus in pie gap</strong>Pick · calm wait</div>
+        </article>
+        <article class="icon-card">
+          <div class="icon-swatch light"><img src="icons/wait-zen-yoga-v2.jpg" alt="Zen yoga v2"></div>
+          <div class="cap"><strong>v2 · arms raised</strong>V pie notch in ring</div>
+        </article>
+        <article class="icon-card">
+          <div class="icon-swatch light"><img src="icons/wait-zen-yoga-v3.jpg" alt="Zen yoga v3"></div>
+          <div class="cap"><strong>v3 · zen arcs</strong>Lotus + breath halo</div>
+        </article>
+        <article class="icon-card">
+          <div class="icon-swatch dual"><img src="icons/wait-zen-yoga-dual.jpg" alt="Zen yoga light and dark"></div>
+          <div class="cap"><strong>dual · light / dark</strong>Same mark both themes</div>
+        </article>
+        <article class="icon-card">
+          <div class="icon-swatch light"><img src="icons/wait-zen-pie-fill-v1.jpg" alt="Zen pie fill"></div>
+          <div class="cap"><strong>pie-fill</strong>Face wedge + lotus</div>
+        </article>
+      </div>
+    </div>
+
+    <div class="icon-theme">
+      <h3>Waiting / cooling down</h3>
+      <div class="icon-gallery">
+        <article class="icon-card pick">
+          <div class="icon-swatch light"><img src="icons/wait-cooldown-v1.jpg" alt="Cooldown v1"></div>
+          <div class="cap"><strong>v1 · stretch + breath</strong>Forward cool-down · pick</div>
+        </article>
+        <article class="icon-card pick">
+          <div class="icon-swatch light"><img src="icons/wait-cooldown-v2.jpg" alt="Cooldown v2"></div>
+          <div class="cap"><strong>v2 · wait ellipsis</strong>Seated wait + pie sector · pick</div>
+        </article>
+        <article class="icon-card">
+          <div class="icon-swatch light"><img src="icons/wait-cooldown-v3.jpg" alt="Cooldown v3"></div>
+          <div class="cap"><strong>v3 · rest + breeze</strong>Cool motif</div>
+        </article>
+        <article class="icon-card">
+          <div class="icon-swatch dual"><img src="icons/wait-cooldown-dual.jpg" alt="Cooldown light and dark"></div>
+          <div class="cap"><strong>dual · light / dark</strong>Same mark both themes</div>
+        </article>
+        <article class="icon-card">
+          <div class="icon-swatch light"><img src="icons/wait-cooldown-pie-fill-v1.jpg" alt="Cooldown pie fill"></div>
+          <div class="cap"><strong>pie-fill</strong>Face wedge + wait/hourglass</div>
+        </article>
+      </div>
+    </div>
+
+    <div class="icon-sizes" aria-label="Menu-bar scale previews of pick marks">
+      <span class="label">Picks @ scale</span>
+      <div class="chip">
+        <img class="s22" src="icons/wait-coffee-break-v1.jpg" alt="">
+        <img class="s32" src="icons/wait-coffee-break-v1.jpg" alt="">
+        <img class="s48" src="icons/wait-coffee-break-v1.jpg" alt="">
+        <span class="cap">coffee · 22 / 32 / 48</span>
+      </div>
+      <div class="chip">
+        <img class="s22" src="icons/wait-zen-yoga-v1.jpg" alt="">
+        <img class="s32" src="icons/wait-zen-yoga-v1.jpg" alt="">
+        <img class="s48" src="icons/wait-zen-yoga-v1.jpg" alt="">
+        <span class="cap">zen · 22 / 32 / 48</span>
+      </div>
+      <div class="chip">
+        <img class="s22" src="icons/wait-cooldown-v1.jpg" alt="">
+        <img class="s32" src="icons/wait-cooldown-v1.jpg" alt="">
+        <img class="s48" src="icons/wait-cooldown-v1.jpg" alt="">
+        <span class="cap">cool · 22 / 32 / 48</span>
+      </div>
+      <div class="chip light">
+        <img class="s22" src="icons/wait-coffee-break-v1.jpg" alt="">
+        <img class="s32" src="icons/wait-zen-yoga-v1.jpg" alt="">
+        <img class="s48" src="icons/wait-cooldown-v2.jpg" alt="">
+        <span class="cap">light plate</span>
+      </div>
+    </div>
+  </section>
+
   <section class="panel" style="margin-top:16px">
     <h2>Blocked · current direction</h2>
     <p class="note" style="margin-top:0;margin-bottom:10px">
@@ -374,23 +870,173 @@
 </main>
 
 <script>
-/** Production RingIcon.Metrics (pt) — QuotAI/RingIcon.swift */
+/**
+ * Production RingIcon.Metrics (pt) — QuotAI/RingIcon.swift
+ * height/midY/ringD/dialSpacing/imageEdgePadding are layout; outerR + strokes are ink.
+ */
 const APP = {
-  size: 22,
+  height: 22,
+  midY: 11,
+  size: 22, // dial draw canvas = Metrics.height
+  avatar: 10,
+  ringD: 21,
+  ringR: 10.5,
+  dialSpacing: 3, // RingIcon.dialSpacing / Metrics.ringGap
+  imageEdgePadding: 2,
+  avatarGap: 2,
+  metricGap: 2,
   outerR: 9.8,
   timelineStroke: 1.6,
+  quotaStroke: 1.6,
   usedStroke: 3.2, // singleStroke = quotaStroke * 2
   ringGapStroke: 0.8,
   centerInset: 0.8,
-  centerFont: 8.5,
+  // Shared timeout type for every wait palette (contrast / green / gray clear).
+  centerFont: 9.4,
+  centerWeight: 500,
   centerKern: -0.9,
 };
+Object.defineProperty(APP, "outerExtent", {
+  get() { return this.outerR + this.timelineStroke / 2; }, // 10.6
+});
+Object.defineProperty(APP, "usedR", {
+  get() {
+    return this.outerR - this.timelineStroke / 2 - this.ringGapStroke - this.usedStroke / 2;
+  }, // 6.6
+});
+Object.defineProperty(APP, "clearanceAboveOuter", {
+  get() { return this.midY - this.outerExtent; }, // 0.4
+});
+/**
+ * Wait timer path radius = usedR + usedStroke/2 + ringGapStroke (= 9.0).
+ * (= outer edge of used ring + gap = inner edge of timeline).
+ * Border thickness = ringGapStroke.
+ * Crown height fits clearance above waitExtent (= timelineStroke 1.6).
+ */
+Object.defineProperty(APP, "waitStroke", {
+  get() { return this.ringGapStroke; }, // 0.8
+});
+Object.defineProperty(APP, "waitR", {
+  get() { return this.usedR + this.usedStroke / 2 + this.ringGapStroke; }, // 9.0
+});
+Object.defineProperty(APP, "waitExtent", {
+  get() { return this.waitR + this.waitStroke / 2; }, // 9.4
+});
+Object.defineProperty(APP, "usedExtent", {
+  get() { return this.usedR + this.usedStroke / 2; }, // 8.2
+});
+Object.defineProperty(APP, "clearanceAbove", {
+  get() { return this.midY - this.waitExtent; }, // 1.6
+});
+/** Top crown height (stem + knob) — capped to fit above the timer in 22 pt. */
+Object.defineProperty(APP, "crownH", {
+  get() { return this.clearanceAbove; }, // 1.6 — flush with canvas top
+});
+Object.defineProperty(APP, "crownShortfall", {
+  get() { return Math.max(0, this.crownH - this.clearanceAbove); },
+});
+Object.defineProperty(APP, "tallHeightForCrown", {
+  get() { return Math.ceil(2 * (this.waitExtent + this.crownH)); },
+});
+
+/**
+ * Wait color palettes.
+ * - greenWashed (shipped): red → green; lotus punches through opaque faces; black timeout
+ * - contrast: red → gray; light motif on red, dark on gray; blue timeout
+ * - greenGray: red → green; grey silhouette overlay (lineage)
+ * - grayClear: gray → transparent reveal; lotus punch on dim face
+ */
+const WAIT_PALETTES = {
+  contrast: {
+    id: "contrast",
+    label: "Red → gray · contrast",
+    motifStyle: "contrast", // light / dark silhouette overlay
+    face: "#c9ced9",
+    faceDim: "#fc8780",
+    crown: "#c9ced9",
+    faceLight: "#2a2e38",
+    faceDimLight: "#c25a56",
+    crownLight: "#2a2e38",
+    timeoutDim: "#3b6fd4",
+    timeoutFace: "#3b6fd4",
+    timeoutDimLight: "#6b9cff",
+    timeoutFaceLight: "#6b9cff",
+  },
+  greenWashed: {
+    id: "greenWashed",
+    label: "Red → green · cutout",
+    motifStyle: "punch", // destinationOut-style lotus hole through the face
+    face: "#79d08e",       // dial on-pace green
+    faceDim: "#fc8780",    // dial critical / exhausted red
+    crown: "#79d08e",
+    faceLight: "#3d8a52",
+    faceDimLight: "#c25a56",
+    crownLight: "#3d8a52",
+    timeoutDim: "#0e1014",     // black on red
+    timeoutFace: "#0e1014",    // dark on green
+    timeoutDimLight: "#0e1014",
+    timeoutFaceLight: "#e8f7ef",
+  },
+  greenGray: {
+    id: "greenGray",
+    label: "Red → green · grey motif",
+    motifStyle: "washed", // silhouette overlay (lineage)
+    face: "#79d08e",
+    faceDim: "#fc8780",
+    crown: "#79d08e",
+    faceLight: "#3d8a52",
+    faceDimLight: "#c25a56",
+    crownLight: "#3d8a52",
+    motifDim: "#9aa3b5",
+    motifFace: "#6b7280",
+    motifDimLight: "#4b5563",
+    motifFaceLight: "#c5cad3",
+    timeoutDim: "#0e1014",
+    timeoutFace: "#0e1014",
+    timeoutDimLight: "#0e1014",
+    timeoutFaceLight: "#e8f7ef",
+  },
+  grayClear: {
+    id: "grayClear",
+    label: "Gray · transparent reveal",
+    motifStyle: "punch",
+    revealClear: true,         // punch face out; no opaque reveal face
+    face: "transparent",
+    faceDim: "#c5cad3",        // absolute mono cover (matches app)
+    crown: "transparent",
+    faceLight: "transparent",
+    faceDimLight: "#c5cad3",
+    crownLight: "transparent",
+    timeoutDim: "#ffffff",
+    timeoutFace: "#ffffff",
+    timeoutDimLight: "#ffffff",
+    timeoutFaceLight: "#ffffff",
+  },
+};
+let activeWaitPaletteId = "greenWashed";
+function waitInk(light = false) {
+  const p = WAIT_PALETTES[activeWaitPaletteId] || WAIT_PALETTES.contrast;
+  return {
+    palette: p,
+    face: light ? p.faceLight : p.face,
+    faceDim: light ? p.faceDimLight : p.faceDim,
+    crown: light ? p.crownLight : p.crown,
+    timeoutDim: light ? p.timeoutDimLight : p.timeoutDim,
+    timeoutFace: light ? p.timeoutFaceLight : p.timeoutFace,
+    motifDim: light ? (p.motifDimLight || p.motifDim) : p.motifDim,
+    motifFace: light ? (p.motifFaceLight || p.motifFace) : p.motifFace,
+    motifStyle: p.motifStyle,
+  };
+}
+/** @deprecated alias — prefer waitInk() */
+const WAIT_INK = WAIT_PALETTES.contrast;
 const HERO_SCALE = 12; // 22pt → 264 CSS px
 const FRAME_SCALE = 6; // strip / compare frames
 const WEEKLY_USED = 0.37; // frozen while 5h-locked (no Codex use)
 const WEEKLY_ELAPSED_AT_EXHAUST = 0.40;
 const WEEK_SECONDS = 7 * 24 * 3600;
 const MODE_LABELS = {
+  waitMotif: "G · Wait motif",
   iconReveal: "F · Live rings + icon",
   logo: "A · Big logo",
   washed: "B · Washed-off",
@@ -399,20 +1045,93 @@ const MODE_LABELS = {
   quotaCenter: "E · Quota center",
 };
 
+/** Six big-motif wait timers — cooldown-v3 shell shape + APP ring strokes. */
+const WAIT_MOTIFS = [
+  {
+    id: "coffee-v1",
+    label: "Coffee · v1 mug",
+    detail: "From coffee-break-v1",
+    motif: "icons/motif-coffee-v1.png",
+    composite: "icons/timer-coffee-v1.jpg",
+    scale: 1,
+    nudgeX: 0,
+    nudgeY: -0.55,
+    adjustable: true, // show X/Y sliders in the seed panel
+  },
+  {
+    id: "coffee-v3",
+    label: "Coffee · v3 cup",
+    detail: "From coffee-break-v3",
+    motif: "icons/motif-coffee-v3.png",
+    composite: "icons/timer-coffee-v3.jpg",
+    scale: 1,
+    nudgeX: 1.0, // locked from proto sliders (Coffee · v3 @ cutout)
+    nudgeY: -0.55,
+    adjustable: true,
+  },
+  {
+    id: "yoga-dual",
+    label: "Yoga · dual lotus",
+    detail: "From zen-yoga-dual",
+    motif: "icons/motif-yoga-dual.png",
+    composite: "icons/timer-yoga-dual.jpg",
+    scale: 1, // fill waitR − waitStroke circle
+    nudgeX: 0,
+    nudgeY: -0.55,
+  },
+  {
+    id: "yoga-cooldown-v2",
+    label: "Yoga · wait ellipsis",
+    detail: "From cooldown-v2",
+    motif: "icons/motif-yoga-cooldown-v2.png",
+    composite: "icons/timer-yoga-cooldown-v2.jpg",
+    scale: 1,
+    nudgeX: 0,
+    nudgeY: -0.55,
+  },
+  {
+    id: "yoga-pie-fill",
+    label: "Yoga · lotus flower",
+    detail: "From zen-pie-fill",
+    motif: "icons/motif-yoga-pie-fill.png",
+    composite: "icons/timer-yoga-pie-fill.jpg",
+    scale: 1,
+    nudgeX: 0,
+    nudgeY: -0.55,
+  },
+  {
+    id: "yoga-breath",
+    label: "Yoga · breath halo",
+    detail: "From zen-yoga-v3 arcs",
+    motif: "icons/motif-yoga-breath.png",
+    composite: "icons/timer-yoga-breath.jpg",
+    scale: 1,
+    nudgeX: 0,
+    nudgeY: -0.55,
+  },
+];
+
+/** Live X/Y overrides (pt @ 22) keyed by motif id — coffee sliders write here. */
+const motifNudgeLive = Object.create(null);
+
 function geometryAt(scale) {
   const outerR = APP.outerR * scale;
   const timelineStroke = APP.timelineStroke * scale;
   const usedStroke = APP.usedStroke * scale;
   const ringGap = APP.ringGapStroke * scale;
   const usedR = outerR - timelineStroke / 2 - ringGap - usedStroke / 2;
+  const waitStroke = APP.waitStroke * scale; // = ringGapStroke
+  const waitR = APP.waitR * scale; // waitExtent − waitStroke/2
   const size = APP.size * scale;
   const logo = Math.max(0, (usedR - usedStroke / 2 - APP.centerInset * scale) * 2);
   // Elapsed-ring outer diameter — big reveal mark sits at that visual scale.
   const logoBig = Math.max(0, (outerR + timelineStroke / 2) * 2 * 0.92);
   return {
-    scale, size, outerR, timelineStroke, usedStroke, usedR, logo, logoBig,
+    scale, size, outerR, timelineStroke, usedStroke, usedR, waitStroke, waitR,
+    logo, logoBig,
     cx: size / 2, cy: size / 2,
     centerFont: APP.centerFont * scale,
+    centerWeight: APP.centerWeight,
     centerKern: APP.centerKern * scale,
   };
 }
@@ -607,6 +1326,702 @@ function logoMarkDark(g, opacity, size = g.logo) {
     </g>`;
 }
 
+/**
+ * Motif diameter ≤ 2 × (waitR − waitStroke) × MOTIF_FIT.
+ * `factor` trims motifs with extra padding in the PNG.
+ */
+const MOTIF_FIT = 1.18;
+const MOTIF_NUDGE_Y = -0.55; // pt · default shift up inside the face
+
+function motifSize(g, factor = 1) {
+  const clear = Math.max(0, (g.waitR - g.waitStroke) * 2);
+  return clear * MOTIF_FIT * Math.min(1, factor);
+}
+
+/** Effective X/Y nudge in pt @ 22 (live slider overrides coffee defaults). */
+function motifNudgePt(motif) {
+  const live = motifNudgeLive[motif.id];
+  return {
+    x: live?.x ?? motif.nudgeX ?? 0,
+    y: live?.y ?? motif.nudgeY ?? MOTIF_NUDGE_Y,
+  };
+}
+
+/** Top-left box for a motif image inside the wait face. */
+function motifBox(g, motif, { scale = 1, size = null } = {}) {
+  const s = size ?? motifSize(g, scale ?? motif.scale ?? 1);
+  const off = motifNudgePt(motif);
+  return {
+    s,
+    x: g.cx - s / 2 + off.x * g.scale,
+    y: g.cy - s / 2 + off.y * g.scale,
+  };
+}
+
+function motifMark(g, src, {
+  opacity = 0.92, dark = true, scale = 1, size = null, wash = null, id = "",
+  x = null, y = null,
+} = {}) {
+  const s = size ?? motifSize(g, scale);
+  const dx = x ?? (g.cx - s / 2);
+  const dy = y ?? (g.cy - s / 2 + MOTIF_NUDGE_Y * g.scale);
+  // Washed: black silhouette → mask, fill with a tint of the face behind.
+  if (wash) {
+    const mid = `motif-wash-${id || Math.random().toString(36).slice(2, 8)}`;
+    return `
+    <defs>
+      <mask id="${mid}" maskUnits="userSpaceOnUse"
+        x="${dx}" y="${dy}" width="${s}" height="${s}">
+        <rect x="${dx}" y="${dy}" width="${s}" height="${s}" fill="#000"/>
+        <image href="${src}" x="${dx}" y="${dy}" width="${s}" height="${s}"
+          preserveAspectRatio="xMidYMid meet"
+          style="filter: invert(1) brightness(1);"/>
+      </mask>
+    </defs>
+    <rect x="${dx}" y="${dy}" width="${s}" height="${s}" fill="${wash}"
+      opacity="${opacity}" mask="url(#${mid})"/>`;
+  }
+  // Contrast: black on light face; invert → light ink on red pre-reveal.
+  const style = dark
+    ? "filter: brightness(0);"
+    : "filter: invert(1) brightness(1.15);";
+  return `
+    <g opacity="${opacity}" transform="translate(${dx} ${dy})">
+      <image href="${src}" width="${s}" height="${s}"
+        preserveAspectRatio="xMidYMid meet" style="${style}"/>
+    </g>`;
+}
+
+function motifMarkFor(g, motif, opts = {}) {
+  const box = motifBox(g, motif, { scale: motif.scale ?? 1, size: opts.size });
+  return motifMark(g, motif.motif, {
+    scale: motif.scale ?? 1,
+    ...opts,
+    size: box.s,
+    x: box.x,
+    y: box.y,
+  });
+}
+
+/**
+ * Lotus alpha → SVG luminance mask (white keep / black punch).
+ * Matches RingIcon `destinationOut` so the dial bar shows through the cutout.
+ */
+function motifPunchMask(g, src, { scale = 1, size = null, id = "", x = null, y = null } = {}) {
+  const s = size ?? motifSize(g, scale);
+  const dx = x ?? (g.cx - s / 2);
+  const dy = y ?? (g.cy - s / 2 + MOTIF_NUDGE_Y * g.scale);
+  const mid = `motif-punch-${id || Math.random().toString(36).slice(2, 8)}`;
+  const pad = g.waitR + g.waitStroke;
+  const defs = `
+    <mask id="${mid}" maskUnits="userSpaceOnUse"
+      x="${g.cx - pad}" y="${g.cy - pad}" width="${pad * 2}" height="${pad * 2}">
+      <rect x="${g.cx - pad}" y="${g.cy - pad}" width="${pad * 2}" height="${pad * 2}" fill="#fff"/>
+      <image href="${src}" x="${dx}" y="${dy}" width="${s}" height="${s}"
+        preserveAspectRatio="xMidYMid meet"
+        style="filter: brightness(0);"/>
+    </mask>`;
+  return { defs, mask: `url(#${mid})` };
+}
+
+function motifPunchFor(g, motif, opts = {}) {
+  const box = motifBox(g, motif, { scale: motif.scale ?? 1, size: opts.size });
+  return motifPunchMask(g, motif.motif, {
+    scale: motif.scale ?? 1,
+    ...opts,
+    size: box.s,
+    x: box.x,
+    y: box.y,
+  });
+}
+
+/** Big Codex mark, tinted to `shade`, clipped to the wait face by the caller / punch group. */
+function waitCodexBackdrop(g, shade, { opacity = 0.55, id = "cx" } = {}) {
+  const size = g.waitR * 2 * 0.92;
+  const x = g.cx - size / 2;
+  const y = g.cy - size / 2;
+  const mid = `codex-wash-${id}`;
+  return `
+    <defs>
+      <mask id="${mid}" maskUnits="userSpaceOnUse"
+        x="${x}" y="${y}" width="${size}" height="${size}">
+        <rect x="${x}" y="${y}" width="${size}" height="${size}" fill="#000"/>
+        <image href="avatars/codex.svg" x="${x}" y="${y}" width="${size}" height="${size}"
+          preserveAspectRatio="xMidYMid meet"
+          style="filter: invert(1) brightness(1);"/>
+      </mask>
+    </defs>
+    <rect x="${x}" y="${y}" width="${size}" height="${size}" fill="${shade}"
+      opacity="${opacity}" mask="url(#${mid})"/>`;
+}
+
+/** Opaque stopwatch face disc; optional punch mask cuts the motif through face + Codex. */
+function waitFaceDisc(g, { face, opacity = 1, mask = null, backdrop = "" } = {}) {
+  const maskAttr = mask ? ` mask="${mask}"` : "";
+  return `
+    <g${maskAttr}>
+      <circle cx="${g.cx}" cy="${g.cy}" r="${g.waitR}" fill="${face}"
+        stroke="${face}" stroke-width="${g.waitStroke}" opacity="${opacity}"/>
+      ${backdrop}
+    </g>`;
+}
+
+/** Overlay / punch motif markup for the active palette style. */
+function waitMotifLayers(g, motif, ink, { id = "m", layer = "dim" } = {}) {
+  const style = ink.motifStyle;
+  if (style === "punch") {
+    const punch = motifPunchFor(g, motif, { id: `${id}-${layer[0]}` });
+    return { punchDefs: punch.defs, punchMask: punch.mask, overlay: "" };
+  }
+  if (style === "washed") {
+    const wash = layer === "face" ? ink.motifFace : ink.motifDim;
+    return {
+      punchDefs: "",
+      punchMask: null,
+      overlay: motifMarkFor(g, motif, { wash, opacity: 0.95, id: `${id}-${layer[0]}` }),
+    };
+  }
+  // contrast
+  const dark = layer === "face";
+  return {
+    punchDefs: "",
+    punchMask: null,
+    overlay: motifMarkFor(g, motif, { dark, opacity: layer === "face" ? 0.92 : 0.88 }),
+  };
+}
+
+/**
+ * Stopwatch controls fitted into clearance above waitExtent:
+ * - crown = top plunger only (stem + knob), height = clearanceAbove
+ * - 2 side pushers (not “crown”) at ~10 / 2 o’clock, same compact scale
+ * Draw after the disc so the face cannot cover them.
+ */
+function stopwatchCrown(g, color = "#eceff5", { sides = true } = {}) {
+  const s = g.scale;
+  const clear = APP.clearanceAbove * s; // available above rim in this canvas
+  const rim = g.waitR + g.waitStroke / 2;
+  const tip = g.cy - rim;
+  // Compact T: short stem + wide flat knob that fill clearance exactly
+  const stemH = clear * 0.42;
+  const stemW = clear * 0.48;
+  const knobH = clear * 0.58; // flatter cap
+  const knobW = clear * 1.85; // wider top
+  let sidesSvg = "";
+  if (sides) {
+    const ang = 28;
+    const protrude = clear * 0.22;
+    const btnW = clear * 0.55;
+    const btnH = clear * 0.72;
+    const [lx, ly] = polar(g, -ang, rim + protrude);
+    const [rx, ry] = polar(g, ang, rim + protrude);
+    const rxr = clear * 0.14;
+    sidesSvg = `
+      <rect x="${lx - btnW / 2}" y="${ly - btnH / 2}" width="${btnW}" height="${btnH}"
+        rx="${rxr}" fill="${color}"
+        transform="rotate(${-ang} ${lx} ${ly})"/>
+      <rect x="${rx - btnW / 2}" y="${ry - btnH / 2}" width="${btnW}" height="${btnH}"
+        rx="${rxr}" fill="${color}"
+        transform="rotate(${ang} ${rx} ${ry})"/>`;
+  }
+  return `
+    <rect x="${g.cx - stemW / 2}" y="${tip - stemH}" width="${stemW}" height="${stemH + clear * 0.12}"
+      rx="${clear * 0.1}" fill="${color}"/>
+    <rect x="${g.cx - knobW / 2}" y="${tip - stemH - knobH}" width="${knobW}" height="${knobH}"
+      rx="${clear * 0.12}" fill="${color}"/>
+    ${sidesSvg}
+  `;
+}
+
+/**
+ * Full used-ring disc (APP usedStroke / usedR) — no outer elapsed ring.
+ * fill defaults to the ring color so the icon sits on a ring-matched background.
+ */
+function innerRingCircle(g, {
+  color = "#9aa3b5", fill = null, opacity = 0.85,
+} = {}) {
+  const disk = fill == null ? "none" : fill;
+  return `<circle cx="${g.cx}" cy="${g.cy}" r="${g.waitR}" fill="${disk}" stroke="${color}"
+    stroke-width="${g.waitStroke}" opacity="${opacity}"/>`;
+}
+
+/** Clip radius that covers the wait face + crown + side pushers. */
+function waitPieClipR(g) {
+  return g.waitR + g.waitStroke / 2 + APP.crownH * g.scale;
+}
+
+/** Unrevealed wait remainder — evenodd disc minus pie. */
+function waitUnrevealedClipPath(g, pct, radius = null) {
+  const p = Math.max(0, Math.min(1, pct));
+  const R = radius == null ? waitPieClipR(g) : radius;
+  if (p <= 0) return fullDiscPath(g, R);
+  if (p >= 1) return `M ${g.cx} ${g.cy}`;
+  return `${fullDiscPath(g, R)} ${pieWedgePath(g, p, R)}`;
+}
+
+/** Filled pie wedge from 12 o’clock, clockwise (0…1). */
+function pieWedgePath(g, pct, r = g.waitR) {
+  const p = Math.max(0, Math.min(1, pct));
+  if (p <= 0.001) return `M ${g.cx} ${g.cy}`;
+  if (p >= 0.999) return fullDiscPath(g, r);
+  const end = p * 360;
+  const large = end > 180 ? 1 : 0;
+  const [x1, y1] = polar(g, end, r);
+  return `M ${g.cx} ${g.cy} L ${g.cx} ${g.cy - r}
+    A ${r} ${r} 0 ${large} 1 ${x1} ${y1} Z`;
+}
+
+/**
+ * Wait face with revealing pie: track ring + face-colored pie wedge + motif.
+ * pct = lockout reveal fraction (static marks use a mid demo value).
+ */
+function waitFaceWithPie(g, {
+  face = WAIT_INK.face, track = WAIT_INK.face, pct = 0.35, opacity = 1,
+} = {}) {
+  // Border = former quota↔elapsed gap (ringGapStroke).
+  const r = g.waitR;
+  const sw = g.waitStroke;
+  const p = Math.max(0, Math.min(1, pct));
+  const trackSvg = `<circle cx="${g.cx}" cy="${g.cy}" r="${r}" fill="none"
+    stroke="${track}" stroke-width="${sw}" opacity="0.35"/>`;
+  if (p <= 0.001) return trackSvg;
+  const wedge = pieWedgePath(g, p, r);
+  const rim = p >= 0.999
+    ? `<circle cx="${g.cx}" cy="${g.cy}" r="${r}" fill="none" stroke="${face}"
+        stroke-width="${sw}" opacity="${opacity}"/>`
+    : `<path d="${arcPath(g, r, 0, p * 360)}" fill="none" stroke="${face}"
+        stroke-width="${sw}" stroke-linecap="butt" opacity="${opacity}"/>`;
+  return `
+    ${trackSvg}
+    <path d="${wedge}" fill="${face}" opacity="${opacity}"/>
+    ${rim}
+  `;
+}
+
+/**
+ * Wait mark: punched / overlay motif + crown; pie raises face, crown + pushers.
+ */
+function waitTimerCompositeSVG(motif, {
+  scale = FRAME_SCALE, id = "", cssClass = "hero", light = false,
+  heightPt = null, piePct = 0.35,
+  timeoutSec = 19 * 60,
+} = {}) {
+  const g = geometryAt(scale);
+  const ink = waitInk(light);
+  const h = (heightPt ?? APP.height) * scale;
+  const cy = heightPt != null
+    ? APP.waitExtent * scale
+    : g.cy;
+  const gDraw = { ...g, cy };
+  const uid = id || Math.random().toString(36).slice(2, 9);
+  const stacked = waitMotifStackedSVG(gDraw, motif, ink, {
+    pct: piePct, id: uid,
+  });
+  const side = sideTimeoutStack(gDraw, timeoutSec, {
+    ink: light ? "#6b7280" : "#9aa3b5",
+  });
+  const w = g.size + side.extraWidth;
+  return `
+<svg class="${cssClass}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"
+  role="img" aria-label="${motif.label}">
+  <defs>${stacked.defs}</defs>
+  ${stacked.body}
+  ${side.svg}
+</svg>`;
+}
+
+/** Neighbor strip: original dials (+ optional wait) at scale, RingIcon spacing. */
+function neighborBarStyle(scale = 1, height = APP.height) {
+  return `height:${height * scale}px;gap:${APP.dialSpacing * scale}px;padding:0 ${APP.imageEdgePadding * scale}px;`;
+}
+
+function realDialNeighborSVG({
+  id, mode = "normal", timeout = null, weeklyElapsed = 0.42, weeklyUsed = 0.55,
+  scale = 1,
+}) {
+  if (mode === "lockout") {
+    return dialSVG(0.32, {
+      id, scale, cssClass: "", mode: "iconReveal",
+      timeout, weeklyElapsed, weeklyUsed,
+    });
+  }
+  if (mode === "weekly") {
+    return dialSVG(0, {
+      id, scale, cssClass: "", mode: "weekly",
+      timeout: null, weeklyElapsed, weeklyUsed,
+    });
+  }
+  const g = geometryAt(scale);
+  return `
+<svg viewBox="0 0 ${g.size} ${g.size}" width="${g.size}" height="${g.size}"
+  role="img" aria-label="Ordinary dial">
+  ${normalCombo(g)}
+</svg>`;
+}
+
+function renderNeighborStrip(motif) {
+  const bar4x = document.getElementById("neighbor-bar-4x");
+  const bar22 = document.getElementById("neighbor-bar-22");
+  const row = (scale, prefix) => {
+    const wait = waitTimerCompositeSVG(motif, {
+      id: `${prefix}-wait`, scale, cssClass: "", crown: true, sides: true,
+    });
+    return `${
+      realDialNeighborSVG({ id: `${prefix}-auto`, mode: "normal", scale })
+    }${
+      realDialNeighborSVG({
+        id: `${prefix}-codex`, mode: "weekly", scale,
+        weeklyElapsed: 0.48, weeklyUsed: 0.62,
+      })
+    }${wait}`;
+  };
+
+  bar4x.style.cssText = neighborBarStyle(4);
+  bar22.style.cssText = neighborBarStyle(1);
+  bar4x.innerHTML = row(4, "nb4");
+  bar22.innerHTML = row(1, "nb1");
+}
+
+/** Build hover metrics for the side-by-side dial/timer diagram. */
+function buildDimMetrics(g, zoom, leftCx, rightCx, cy, guideX0, guideX1) {
+  const fmt = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+  const band = (r, stroke) => ({
+    y0: cy - r - stroke / 2,
+    y1: cy - r + stroke / 2,
+    mid: cy - r,
+  });
+  const timeline = band(g.outerR, g.timelineStroke);
+  const used = band(g.usedR, g.usedStroke);
+  const gapMidR = (g.outerR - g.timelineStroke / 2 + g.usedR + g.usedStroke / 2) / 2;
+  const gapBand = {
+    y0: cy - (g.outerR - g.timelineStroke / 2),
+    y1: cy - (g.usedR + g.usedStroke / 2),
+    mid: cy - gapMidR,
+  };
+  const wait = band(g.waitR, g.waitStroke);
+  const waitExtentY = cy - APP.waitExtent * zoom;
+  const outerExtentY = cy - APP.outerExtent * zoom;
+  const crownTopY = waitExtentY - APP.crownH * zoom;
+
+  const hGuide = (y, color) =>
+    `<line x1="${guideX0}" y1="${y}" x2="${guideX1}" y2="${y}"
+      stroke="${color}" stroke-width="0.9" stroke-dasharray="2 3"/>`;
+  const vGauge = (cx, y0, y1, color) => `
+    <line x1="${cx}" y1="${y0}" x2="${cx}" y2="${y1}" stroke="${color}" stroke-width="1.5"/>
+    <line x1="${cx - 4}" y1="${y0}" x2="${cx + 4}" y2="${y0}" stroke="${color}" stroke-width="1"/>
+    <line x1="${cx - 4}" y1="${y1}" x2="${cx + 4}" y2="${y1}" stroke="${color}" stroke-width="1"/>`;
+  const pathGhost = (cx, r, color) =>
+    `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}"
+      stroke-width="1.25" stroke-dasharray="3 3"/>`;
+  const label = (x, y, text, color, anchor = "start") =>
+    `<text x="${x}" y="${y}" fill="${color}" font-size="12" font-weight="560"
+      text-anchor="${anchor}" dominant-baseline="middle">${text}</text>`;
+
+  const gaugeX = leftCx + g.size / 2 + 12;
+  const waitGaugeX = rightCx - g.size / 2 - 12;
+
+  return [
+    {
+      id: "outerR", group: "original",
+      name: "outerR", value: fmt(APP.outerR), color: "#c5ceff",
+      hit: "left-outer",
+      mark: () => `
+        ${hGuide(cy - g.outerR, "#c5ceff")}
+        ${pathGhost(leftCx, g.outerR, "#c5ceff")}
+        ${pathGhost(rightCx, g.outerR, "#c5ceff")}
+        ${label(guideX1 + 6, cy - g.outerR, `outerR ${fmt(APP.outerR)}`, "#c5ceff")}`,
+    },
+    {
+      id: "timelineStroke", group: "original",
+      name: "timelineStroke", value: fmt(APP.timelineStroke), color: "#cfd5e2",
+      hit: "left-timeline",
+      mark: () => `
+        ${hGuide(timeline.y0, "#cfd5e2")}
+        ${hGuide(timeline.y1, "#cfd5e2")}
+        ${vGauge(gaugeX, timeline.y0, timeline.y1, "#cfd5e2")}
+        ${label(guideX1 + 6, timeline.mid, `timelineStroke ${fmt(APP.timelineStroke)}`, "#cfd5e2")}`,
+    },
+    {
+      id: "ringGapStroke", group: "original",
+      name: "ringGapStroke", value: fmt(APP.ringGapStroke), color: "#fcb86a",
+      hit: "left-gap",
+      mark: () => `
+        ${hGuide(gapBand.y0, "#fcb86a")}
+        ${hGuide(gapBand.y1, "#fcb86a")}
+        ${vGauge(gaugeX, gapBand.y0, gapBand.y1, "#fcb86a")}
+        ${label(guideX1 + 6, gapBand.mid, `ringGapStroke ${fmt(APP.ringGapStroke)}`, "#fcb86a")}`,
+    },
+    {
+      id: "usedStroke", group: "original",
+      name: "usedStroke", value: fmt(APP.usedStroke), color: "#8fd6b5",
+      hit: "left-used-stroke",
+      mark: () => `
+        ${hGuide(used.y0, "#8fd6b5")}
+        ${hGuide(used.y1, "#8fd6b5")}
+        ${vGauge(gaugeX, used.y0, used.y1, "#8fd6b5")}
+        ${label(guideX1 + 6, used.mid, `usedStroke ${fmt(APP.usedStroke)}`, "#8fd6b5")}`,
+    },
+    {
+      id: "usedR", group: "original",
+      name: "usedR", value: fmt(APP.usedR), color: "#8fd6b5",
+      hit: "left-used",
+      mark: () => `
+        ${hGuide(cy - g.usedR, "#8fd6b5")}
+        ${pathGhost(leftCx, g.usedR, "#8fd6b5")}
+        ${pathGhost(rightCx, g.usedR, "#8fd6b5")}
+        ${label(guideX1 + 6, cy - g.usedR, `usedR ${fmt(APP.usedR)}`, "#8fd6b5")}`,
+    },
+    {
+      id: "outerExtent", group: "original",
+      name: "outerExtent", value: fmt(APP.outerExtent), color: "#c5ceff",
+      hit: "left-extent",
+      mark: () => `
+        ${hGuide(outerExtentY, "#c5ceff")}
+        ${hGuide(cy + APP.outerExtent * zoom, "#c5ceff")}
+        ${label(guideX1 + 6, outerExtentY, `outerExtent ${fmt(APP.outerExtent)}`, "#c5ceff")}`,
+    },
+    {
+      id: "clearance", group: "original",
+      name: "clearance (above)", value: fmt(APP.clearanceAboveOuter), color: "#8fd6b5",
+      hit: "left-clear",
+      mark: () => {
+        const top = 0;
+        return `
+        ${hGuide(top, "#8fd6b5")}
+        ${hGuide(outerExtentY, "#8fd6b5")}
+        ${vGauge(leftCx - g.size / 2 - 8, top, outerExtentY, "#8fd6b5")}
+        ${label(guideX0 - 6, (top + outerExtentY) / 2, `clear ${fmt(APP.clearanceAboveOuter)}`, "#8fd6b5", "end")}`;
+      },
+    },
+    {
+      id: "waitExtent", group: "wait",
+      name: "waitExtent", value: fmt(APP.waitExtent), color: "#95d5b2",
+      hit: "right-extent",
+      mark: () => `
+        ${hGuide(waitExtentY, "#95d5b2")}
+        ${hGuide(cy + APP.waitExtent * zoom, "#95d5b2")}
+        ${label(guideX1 + 6, waitExtentY, `waitExtent ${fmt(APP.waitExtent)}`, "#95d5b2")}`,
+    },
+    {
+      id: "waitR", group: "wait",
+      name: "waitR", value: fmt(APP.waitR), color: "#95d5b2",
+      hit: "right-wait",
+      mark: () => `
+        ${hGuide(cy - g.waitR, "#95d5b2")}
+        ${pathGhost(leftCx, g.waitR, "#95d5b2")}
+        ${pathGhost(rightCx, g.waitR, "#95d5b2")}
+        ${label(guideX1 + 6, cy - g.waitR, `waitR ${fmt(APP.waitR)}`, "#95d5b2")}`,
+    },
+    {
+      id: "waitStroke", group: "wait",
+      name: "waitStroke", value: fmt(APP.waitStroke), color: "#fcb86a",
+      hit: "right-stroke",
+      mark: () => `
+        ${hGuide(wait.y0, "#fcb86a")}
+        ${hGuide(wait.y1, "#fcb86a")}
+        ${vGauge(waitGaugeX, wait.y0, wait.y1, "#fcb86a")}
+        ${label(guideX1 + 6, wait.mid, `waitStroke ${fmt(APP.waitStroke)} (= gap)`, "#fcb86a")}`,
+    },
+    {
+      id: "crownH", group: "wait",
+      name: "crownH", value: fmt(APP.crownH), color: "#95d5b2",
+      hit: "right-crown",
+      mark: () => `
+        ${hGuide(crownTopY, "#95d5b2")}
+        ${hGuide(waitExtentY, "#95d5b2")}
+        ${vGauge(rightCx, crownTopY, waitExtentY, "#95d5b2")}
+        ${label(guideX1 + 6, (crownTopY + waitExtentY) / 2, `crownH ${fmt(APP.crownH)} (= clearance)`, "#95d5b2")}`,
+    },
+    {
+      id: "midY", group: "layout",
+      name: "midY", value: fmt(APP.midY), color: "#9aa3b5",
+      hit: "mid",
+      mark: () => `
+        ${hGuide(cy, "#9aa3b5")}
+        ${label(guideX1 + 6, cy, `midY ${fmt(APP.midY)}`, "#9aa3b5")}`,
+    },
+  ];
+}
+
+function renderCrownClearance(motif) {
+  const stage = document.getElementById("clearance-stage");
+  const listEl = document.getElementById("dim-list");
+  const facts = document.getElementById("clearance-facts");
+  const zoom = 8;
+  const g = geometryAt(zoom);
+  const gap = 40;
+  const leftX = 0;
+  const rightX = g.size + gap;
+  const cy = g.cy;
+  const leftCx = leftX + g.cx;
+  const rightCx = rightX + g.cx;
+  const topPad = Math.max(36, APP.crownH * zoom + 24);
+  const botPad = 20;
+  const sidePad = 8;
+  const rightLabelPad = 170;
+  const guideX0 = leftX - 2;
+  const guideX1 = rightX + g.size + 2;
+  const vbW = rightX + g.size + sidePad + rightLabelPad;
+  const vbH = g.size + topPad + botPad;
+  const gWait = { ...g, cx: rightCx, cy };
+  const pieClip = "cmp-wait-pie";
+  const metrics = buildDimMetrics(g, zoom, leftCx, rightCx, cy, guideX0, guideX1);
+
+  // Invisible hit rings (stroke-centered annuli approximated as thick strokes)
+  const hitStroke = (cx, r, stroke, id) => `
+    <circle class="dim-hit" data-dim="${id}" cx="${cx}" cy="${cy}" r="${r}"
+      fill="none" stroke="transparent" stroke-width="${Math.max(stroke, 6)}"
+      style="pointer-events:stroke;cursor:default"/>`;
+
+  // Menu-bar dial pace inks (critical / ok).
+  const cardsRed = "#fc8780";
+  const cardsGreen = "#79d08e";
+
+  stage.innerHTML = `
+<svg id="dim-svg" viewBox="${-sidePad} ${-topPad} ${vbW} ${vbH}"
+  width="${Math.min(720, vbW)}" height="${vbH * Math.min(720, vbW) / vbW}"
+  role="img" aria-label="Original dial beside wait timer">
+  <defs>
+    <clipPath id="${pieClip}"><path d="${pieWedgePath(gWait, 0.35, waitPieClipR(gWait))}"/></clipPath>
+    <linearGradient id="cards-red-green" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="50%" stop-color="${cardsRed}"/>
+      <stop offset="50%" stop-color="${cardsGreen}"/>
+    </linearGradient>
+  </defs>
+
+  <text x="${leftCx}" y="${-topPad + 14}" fill="#c5ceff" font-size="12" font-weight="560"
+    text-anchor="middle">original · ×${zoom}</text>
+  <text x="${rightCx}" y="${-topPad + 14}" fill="#95d5b2" font-size="12" font-weight="560"
+    text-anchor="middle">wait timer · ×${zoom}</text>
+
+  <rect x="${leftX}" y="0" width="${g.size}" height="${g.size}" fill="#1c1c1e"
+    stroke="#6b7fb0" stroke-width="1.25"/>
+  <rect x="${rightX}" y="0" width="${g.size}" height="${g.size}" fill="url(#cards-red-green)"
+    stroke="#6b7fb0" stroke-width="1.25"/>
+
+  <g transform="translate(${leftX} 0)">${normalCombo(g)}</g>
+
+  ${(() => {
+    const ink = waitInk(false);
+    const stacked = waitMotifStackedSVG(gWait, motif, ink, { pct: 0.35, id: "cmp" });
+    const side = sideTimeoutStack(gWait, 19 * 60, { ink: "#9aa3b5" });
+    return `
+  <defs>${stacked.defs}</defs>
+  ${stacked.body}
+  ${side.svg}`;
+  })()}
+
+  <!-- hit targets -->
+  ${hitStroke(leftCx, g.outerR, g.timelineStroke, "timelineStroke")}
+  ${hitStroke(leftCx, (g.outerR - g.timelineStroke / 2 + g.usedR + g.usedStroke / 2) / 2,
+    Math.max(g.outerR - g.timelineStroke / 2 - g.usedR - g.usedStroke / 2, 4), "ringGapStroke")}
+  ${hitStroke(leftCx, g.usedR, g.usedStroke, "usedStroke")}
+  ${hitStroke(leftCx, g.usedR, 2, "usedR")}
+  ${hitStroke(leftCx, g.outerR, 2, "outerR")}
+  ${hitStroke(rightCx, g.waitR, g.waitStroke, "waitStroke")}
+  ${hitStroke(rightCx, g.waitR, 2, "waitR")}
+  <rect class="dim-hit" data-dim="crownH" x="${rightCx - 14}" y="${cy - APP.waitExtent * zoom - APP.crownH * zoom - 2}"
+    width="28" height="${APP.crownH * zoom + 6}" fill="transparent" style="cursor:default"/>
+  <rect class="dim-hit" data-dim="clearance" x="${leftX}" y="0" width="${g.size}"
+    height="${Math.max(APP.clearanceAboveOuter * zoom, 3)}" fill="transparent" style="cursor:default"/>
+  <line class="dim-hit" data-dim="midY" x1="${leftX}" y1="${cy}" x2="${rightX + g.size}" y2="${cy}"
+    stroke="transparent" stroke-width="8" style="pointer-events:stroke;cursor:default"/>
+  <line class="dim-hit" data-dim="outerExtent" x1="${leftX}" y1="${cy - APP.outerExtent * zoom}"
+    x2="${rightX + g.size}" y2="${cy - APP.outerExtent * zoom}"
+    stroke="transparent" stroke-width="8" style="pointer-events:stroke;cursor:default"/>
+  <line class="dim-hit" data-dim="waitExtent" x1="${leftX}" y1="${cy - APP.waitExtent * zoom}"
+    x2="${rightX + g.size}" y2="${cy - APP.waitExtent * zoom}"
+    stroke="transparent" stroke-width="8" style="pointer-events:stroke;cursor:default"/>
+
+  <g id="dim-anno" style="pointer-events:none"></g>
+</svg>`;
+
+  // List
+  const groups = [
+    { id: "original", label: "Original dial" },
+    { id: "wait", label: "Wait timer" },
+    { id: "layout", label: "Layout" },
+  ];
+  listEl.innerHTML = groups.map((grp) => {
+    const items = metrics.filter((m) => m.group === grp.id).map((m) => `
+      <li data-dim="${m.id}" style="--dim-accent:${m.color}">
+        <span class="dim-name">${m.name}</span>
+        <span class="dim-val">${m.value}</span>
+      </li>`).join("");
+    return `<li class="dim-group" aria-hidden="true">${grp.label}</li>${items}`;
+  }).join("");
+
+  const anno = stage.querySelector("#dim-anno");
+  const byId = Object.fromEntries(metrics.map((m) => [m.id, m]));
+
+  function setActive(id) {
+    listEl.querySelectorAll("li[data-dim]").forEach((li) => {
+      li.classList.toggle("is-active", li.dataset.dim === id);
+    });
+    const m = id ? byId[id] : null;
+    anno.innerHTML = m ? m.mark() : "";
+  }
+
+  listEl.querySelectorAll("li[data-dim]").forEach((li) => {
+    li.addEventListener("mouseenter", () => setActive(li.dataset.dim));
+    li.addEventListener("mouseleave", () => setActive(null));
+    li.addEventListener("focus", () => setActive(li.dataset.dim));
+    li.addEventListener("blur", () => setActive(null));
+    li.tabIndex = 0;
+  });
+  stage.querySelectorAll(".dim-hit").forEach((el) => {
+    el.addEventListener("mouseenter", () => setActive(el.dataset.dim));
+    el.addEventListener("mouseleave", () => setActive(null));
+  });
+
+  facts.innerHTML = `
+    <code>waitR = usedR + usedStroke/2 + ringGapStroke = ${APP.waitR.toFixed(1)}</code>
+    · <code>waitStroke = ringGapStroke</code>
+    · extent <code>${APP.waitExtent.toFixed(1)}</code>
+    · crownH = clearance <code>${APP.crownH.toFixed(1)}</code>
+    <span class="verdict maybe">Crown fits in 22 pt</span>
+  `;
+}
+
+/**
+ * Wait lockout stack (back→front): side-ink Codex in pie → red/gray cover with
+ * coffee punch + crown/pushers. Revealed = Codex only; crown/motif live on the
+ * unrevealed cover and disappear as the pie grows (color and mono).
+ */
+function waitMotifStackedSVG(g, motif, ink, { pct = 0.35, id = "stack" } = {}) {
+  const layers = waitMotifLayers(g, motif, ink, { id, layer: "face" });
+  const dimClip = `${id}-dim`;
+  const pieClip = `${id}-pie`;
+  const faceClipR = g.waitR + g.waitStroke / 2;
+  const coverClipR = waitPieClipR(g);
+  const sideInk = "#9aa3b5";
+  const logo = waitCodexBackdrop(g, sideInk, { id: `${id}-cx`, opacity: 0.9 });
+  const maskAttr = layers.punchMask ? ` mask="${layers.punchMask}"` : "";
+  const revealed = pct > 0.001
+    ? `<g clip-path="url(#${pieClip})">${logo}</g>`
+    : "";
+  const cover = pct < 0.999
+    ? `<g clip-path="url(#${dimClip})">
+        <g${maskAttr}>
+          <circle cx="${g.cx}" cy="${g.cy}" r="${g.waitR}" fill="${ink.faceDim}"
+            stroke="${ink.faceDim}" stroke-width="${g.waitStroke}"/>
+          ${layers.overlay}
+        </g>
+        ${stopwatchCrown(g, ink.faceDim, { sides: true })}
+      </g>`
+    : "";
+  return {
+    defs: `
+      <clipPath id="${dimClip}" clip-rule="evenodd">
+        <path d="${waitUnrevealedClipPath(g, pct, coverClipR)}" clip-rule="evenodd"/>
+      </clipPath>
+      <clipPath id="${pieClip}"><path d="${pieWedgePath(g, pct, faceClipR)}"/></clipPath>
+      ${layers.punchDefs}`,
+    body: `
+      ${revealed}
+      ${cover}`,
+  };
+}
+
 /** Compact RemainingTime.format — Nd / Nh / Nm; under 1m → Ns so the countdown ticks. */
 function fmtCompact(seconds) {
   const s = Math.max(0, seconds);
@@ -617,13 +2032,61 @@ function fmtCompact(seconds) {
   return `${Math.floor(s)}s`;
 }
 
-/** Red lockout countdown on top — not dimmed, not pie-clipped with reveal progress. */
-function centerTimeoutOnTop(g, text) {
+/** Stacked lockout beside countdown — matches RemainingTime.lockoutStack. */
+function lockoutStackLines(seconds) {
+  const s = Math.max(0, seconds);
+  if (s < 1) return ["↻"];
+  const total = Math.floor(s);
+  const hours = Math.floor(total / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
+  const pad2 = (n) => String(n).padStart(2, "0");
+  if (hours > 0) return [pad2(hours), `:${pad2(mins)}`];
+  return [pad2(mins), `:${pad2(secs)}`];
+}
+
+/** Beside the wait face (right): stacked hh/:mm (≥1h) or mm/:ss (<1h), right-aligned. */
+function sideTimeoutStack(g, seconds, { ink = "#9aa3b5" } = {}) {
+  if (seconds == null || !Number.isFinite(seconds)) return { svg: "", extraWidth: 0 };
+  const lines = lockoutStackLines(seconds);
+  const font = 9 * g.scale;
+  const step = 7 * g.scale;
+  const gap = 2 * g.scale;
+  const x = g.cx + g.waitR + g.waitStroke / 2 + gap;
+  const colWidth = font * 2.6;
+  const rightX = x + colWidth;
+  const origin = g.cy - (step * (lines.length - 1)) / 2;
+  const svg = lines.map((line, i) => `
+    <text x="${rightX}" y="${origin + step * i}" text-anchor="end" dominant-baseline="central"
+      font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+      font-size="${font}" font-weight="300" letter-spacing="${-0.8 * g.scale}"
+      fill="${ink}">${line}</text>`).join("");
+  // Extra canvas past the dial’s right edge (dial origin at x=0, cx = size/2).
+  const dialRight = g.cx + g.size / 2;
+  const extraWidth = Math.max(0, rightX - dialRight);
+  return { svg, extraWidth };
+}
+
+/** Invert a #rrggbb (or short) color for timer ink against the face behind it. */
+function invertHex(hex) {
+  const h = String(hex || "#000000").replace("#", "");
+  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+  if (full.length < 6) return "#ffffff";
+  const r = 255 - parseInt(full.slice(0, 2), 16);
+  const g = 255 - parseInt(full.slice(2, 4), 16);
+  const b = 255 - parseInt(full.slice(4, 6), 16);
+  const to = (n) => n.toString(16).padStart(2, "0");
+  return `#${to(r)}${to(g)}${to(b)}`;
+}
+
+/** Countdown on top — no outline; default ink = inverse of the color behind it. */
+function centerTimeoutOnTop(g, text, { behind = null, ink = null } = {}) {
   if (!text) return "";
+  const fill = ink || invertHex(behind || waitInk(false).face);
   return `<text x="${g.cx}" y="${g.cy}" text-anchor="middle" dominant-baseline="central"
     font-family="-apple-system, BlinkMacSystemFont, sans-serif"
-    font-size="${g.centerFont}" letter-spacing="${g.centerKern}"
-    fill="#fc8780" opacity="1">${text}</text>`;
+    font-size="${g.centerFont}" font-weight="${g.centerWeight}" letter-spacing="${g.centerKern}"
+    fill="${fill}" opacity="1">${text}</text>`;
 }
 
 function exhaustedCombo(g, { dim = true } = {}) {
@@ -704,6 +2167,7 @@ function dialSVG(revealPct, {
   cssClass = "hero", mode = "logo",
   weeklyElapsed = WEEKLY_ELAPSED_AT_EXHAUST,
   weeklyUsed = WEEKLY_USED,
+  motifId = null,
 } = {}) {
   const g = geometryAt(scale);
   const uid = id || Math.random().toString(36).slice(2, 9);
@@ -711,6 +2175,24 @@ function dialSVG(revealPct, {
   const dimClip = `clip-dim-${uid}`;
   const iconClip = `clip-icon-${uid}`;
   const pct = Math.max(0, Math.min(1, revealPct));
+  const motif = WAIT_MOTIFS.find((m) => m.id === (motifId || activeMotifId)) || WAIT_MOTIFS[0];
+
+  // G: back→front green → Codex → red cover → coffee; stacked timeout beside the dial.
+  if (mode === "waitMotif") {
+    const ink = waitInk(false);
+    const stacked = waitMotifStackedSVG(g, motif, ink, { pct, id: `live-${uid}` });
+    const side = showTimeout.checked && timeout != null
+      ? sideTimeoutStack(g, timeout, { ink: "#9aa3b5" })
+      : { svg: "", extraWidth: 0 };
+    const vbW = g.size + side.extraWidth;
+    return `
+<svg class="${cssClass}" viewBox="0 0 ${vbW} ${g.size}" width="${vbW}" height="${g.size}"
+  role="img" aria-label="Wait motif reveal ${Math.round(pct * 100)} percent">
+  <defs>${stacked.defs}</defs>
+  ${stacked.body}
+  ${side.svg}
+</svg>`;
+  }
 
   // F: elapsed normal; pie reveals white used + dark icon; red countdown.
   if (mode === "iconReveal") {
@@ -722,7 +2204,7 @@ function dialSVG(revealPct, {
   </defs>
   ${liveWeeklyBase(g, { weeklyElapsed })}
   <g clip-path="url(#${iconClip})">${liveWeeklyQuotaReveal(g, { weeklyUsed })}</g>
-  ${centerTimeoutOnTop(g, timeout)}
+  ${centerTimeoutOnTop(g, timeout, { ink: "#fc8780" })}
 </svg>`;
   }
 
@@ -741,7 +2223,7 @@ function dialSVG(revealPct, {
   </defs>
   <g clip-path="url(#${dimClip})">${exhaustedCombo(g, { dim: true })}</g>
   <g clip-path="url(#${brightClip})">${bright}</g>
-  ${centerTimeoutOnTop(g, timeout)}
+  ${centerTimeoutOnTop(g, timeout, { ink: "#fc8780" })}
 </svg>`;
 }
 
@@ -787,12 +2269,70 @@ const expandIdleWrap = document.getElementById("expand-idle-wrap");
 const exaggerateElapsed = document.getElementById("exaggerate-elapsed");
 const showTimeout = document.getElementById("show-timeout");
 const modeSeg = document.getElementById("mode-seg");
+const motifSeg = document.getElementById("motif-seg");
+const motifWrap = document.getElementById("motif-wrap");
+const motifPosWrap = document.getElementById("motif-pos-wrap");
+const motifNudgeX = document.getElementById("motif-nudge-x");
+const motifNudgeY = document.getElementById("motif-nudge-y");
+const motifNudgeXVal = document.getElementById("motif-nudge-x-val");
+const motifNudgeYVal = document.getElementById("motif-nudge-y-val");
+const motifNudgeReset = document.getElementById("motif-nudge-reset");
+const compositeGrid = document.getElementById("composite-grid");
 const leftLabel = document.getElementById("left-label");
 const speedLabel = document.getElementById("speed-label");
 const scrubLabel = document.getElementById("scrub-label");
 let hatchPhase = 0;
 /** @type {keyof typeof MODE_LABELS} */
-let revealMode = "iconReveal";
+let revealMode = "waitMotif";
+let activeMotifId = "coffee-v3";
+
+function fmtNudge(n) {
+  const v = Number(n);
+  const t = (Math.round(v * 100) / 100).toFixed(2);
+  return v < 0 ? `−${t.slice(1)}` : t;
+}
+
+function syncMotifPosControls() {
+  const motif = WAIT_MOTIFS.find((m) => m.id === activeMotifId);
+  const show = revealMode === "waitMotif" && !!motif?.adjustable;
+  motifPosWrap.hidden = !show;
+  if (!show || !motif) return;
+  const off = motifNudgePt(motif);
+  motifNudgeX.value = String(off.x);
+  motifNudgeY.value = String(off.y);
+  motifNudgeXVal.textContent = fmtNudge(off.x);
+  motifNudgeYVal.textContent = fmtNudge(off.y);
+}
+
+function applyMotifNudgeFromSliders() {
+  const motif = WAIT_MOTIFS.find((m) => m.id === activeMotifId);
+  if (!motif?.adjustable) return;
+  const x = Number(motifNudgeX.value);
+  const y = Number(motifNudgeY.value);
+  motifNudgeLive[motif.id] = { x, y };
+  motifNudgeXVal.textContent = fmtNudge(x);
+  motifNudgeYVal.textContent = fmtNudge(y);
+  renderComposites();
+  if (revealMode === "waitMotif") render();
+}
+
+function setActiveWaitPalette(id) {
+  if (!WAIT_PALETTES[id]) return;
+  activeWaitPaletteId = id;
+  document.querySelectorAll("[data-palette]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.palette === id);
+  });
+  renderComposites();
+  if (revealMode === "waitMotif") render();
+}
+
+function bindPaletteSeg(root) {
+  if (!root) return;
+  root.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-palette]");
+    if (btn) setActiveWaitPalette(btn.dataset.palette);
+  });
+}
 
 let lockoutSeconds = 60 * 60;
 let speed = 30;
@@ -807,7 +2347,66 @@ function setRevealMode(mode) {
   }
   expandIdleWrap.style.opacity = mode === "washed" ? "1" : "0.45";
   expandIdle.disabled = mode !== "washed";
+  motifWrap.style.opacity = mode === "waitMotif" ? "1" : "0.45";
+  for (const btn of motifSeg.querySelectorAll("button")) {
+    btn.disabled = mode !== "waitMotif";
+  }
+  const paletteWrap = document.getElementById("palette-wrap");
+  if (paletteWrap) {
+    paletteWrap.style.opacity = mode === "waitMotif" ? "1" : "0.45";
+    for (const btn of paletteWrap.querySelectorAll("button")) {
+      btn.disabled = mode !== "waitMotif";
+    }
+  }
+  syncMotifPosControls();
   render();
+}
+
+function setActiveMotif(id) {
+  if (!WAIT_MOTIFS.some((m) => m.id === id)) return;
+  activeMotifId = id;
+  for (const btn of motifSeg.querySelectorAll("button[data-motif]")) {
+    btn.classList.toggle("active", btn.dataset.motif === id);
+  }
+  syncMotifPosControls();
+  renderComposites();
+  if (revealMode !== "waitMotif") setRevealMode("waitMotif");
+  else render();
+}
+
+function buildMotifControls() {
+  motifSeg.innerHTML = WAIT_MOTIFS.map((m) => `
+    <button type="button" data-motif="${m.id}" class="${m.id === activeMotifId ? "active" : ""}">
+      ${m.label}
+      <small>${m.detail}</small>
+    </button>`).join("");
+}
+
+function renderComposites() {
+  compositeGrid.innerHTML = WAIT_MOTIFS.map((m) => `
+    <article class="composite-card ${m.id === activeMotifId ? "active" : ""}" data-motif="${m.id}" role="button" tabindex="0">
+      <div class="plate">
+        ${waitTimerCompositeSVG(m, { id: `comp-${m.id}`, scale: 6, crown: true, sides: true })}
+      </div>
+      <div class="cap"><strong>${m.label}</strong>${m.detail} · filled ring + 3-btn crown · ${APP.height} pt</div>
+    </article>`).join("");
+
+  const m = WAIT_MOTIFS.find((x) => x.id === activeMotifId) || WAIT_MOTIFS[0];
+  const dark = document.getElementById("composite-scale-dark");
+  const light = document.getElementById("composite-scale-light");
+  dark.innerHTML = `
+    ${waitTimerCompositeSVG(m, { id: "sc22", scale: 1, cssClass: "", crown: true, sides: true })}
+    ${waitTimerCompositeSVG(m, { id: "sc32", scale: 32 / 22, cssClass: "", crown: true, sides: true })}
+    ${waitTimerCompositeSVG(m, { id: "sc48", scale: 48 / 22, cssClass: "", crown: true, sides: true })}
+    <span class="cap">${APP.height} / 32 / 48</span>`;
+  light.innerHTML = `
+    ${waitTimerCompositeSVG(m, { id: "scl22", scale: 1, cssClass: "", light: true, crown: true, sides: true })}
+    ${waitTimerCompositeSVG(m, { id: "scl32", scale: 32 / 22, cssClass: "", light: true, crown: true, sides: true })}
+    ${waitTimerCompositeSVG(m, { id: "scl48", scale: 48 / 22, cssClass: "", light: true, crown: true, sides: true })}
+    <span class="cap">light plate</span>`;
+
+  renderNeighborStrip(m);
+  renderCrownClearance(m);
 }
 
 function lockoutElapsedPct(now = performance.now()) {
@@ -825,8 +2424,10 @@ function weeklyElapsedAt(revealPct) {
   return Math.min(0.98, real);
 }
 
-function timeoutLabel(remainSec) {
-  return showTimeout.checked ? fmtCompact(remainSec) : null;
+/** Wait motif gets seconds for the beside stack; other modes get compact center text. */
+function timeoutPayload(remainSec, mode = revealMode) {
+  if (!showTimeout.checked) return null;
+  return mode === "waitMotif" ? remainSec : fmtCompact(remainSec);
 }
 
 function dialOpts(pct, timeout, extra = {}) {
@@ -843,8 +2444,8 @@ function dialOpts(pct, timeout, extra = {}) {
 function render() {
   const pct = lockoutElapsedPct();
   const remainReal = lockoutSeconds * (1 - pct);
-  const timeout = timeoutLabel(remainReal);
   const mode = revealMode;
+  const timeout = timeoutPayload(remainReal, mode);
   const wElapsed = weeklyElapsedAt(pct);
 
   liveStage.innerHTML = `
@@ -864,13 +2465,17 @@ function render() {
     `Reveal · ${MODE_LABELS[mode] || mode}`;
   document.getElementById("pill-weekly").textContent =
     `Weekly · used ${Math.round(WEEKLY_USED * 100)}% · elapsed ${Math.round(wElapsed * 100)}%`;
-  document.getElementById("pill-timeout").textContent = timeout
-    ? `Center · timeout ${timeout}`
-    : (mode === "quotaCenter"
-      ? `Center · weekly used ${Math.round(WEEKLY_USED * 100)}`
-      : (mode === "iconReveal"
-        ? "Center · quota color + icon reveal"
-        : "Center · (ink-dependent)"));
+  const motif = WAIT_MOTIFS.find((m) => m.id === activeMotifId) || WAIT_MOTIFS[0];
+  document.getElementById("pill-timeout").textContent = (() => {
+    if (mode === "waitMotif") {
+      if (timeout == null) return `Beside · hidden · ${motif.label}`;
+      return `Beside · ${lockoutStackLines(timeout).join(" ")} · ${motif.label}`;
+    }
+    if (timeout) return `Center · timeout ${timeout}`;
+    if (mode === "quotaCenter") return `Center · weekly used ${Math.round(WEEKLY_USED * 100)}`;
+    if (mode === "iconReveal") return "Center · quota color + icon reveal";
+    return "Center · (ink-dependent)";
+  })();
   const state = document.getElementById("pill-state");
   if (pct >= 1) {
     state.textContent = "State · reset due · await refresh";
@@ -902,7 +2507,7 @@ function renderStrip() {
   const frames = [0, 0.25, 0.5, 0.75];
   strip.innerHTML = frames.map((p, i) => {
     const remain = lockoutSeconds * (1 - p);
-    const timeout = timeoutLabel(remain);
+    const timeout = timeoutPayload(remain);
     return `
     <div class="frame">
       ${dialSVG(p, { id: `f${i}`, scale: FRAME_SCALE, ...dialOpts(p, timeout) })}
@@ -913,8 +2518,8 @@ function renderStrip() {
 
 function renderCompare() {
   const p = 0.5;
-  const timeout = timeoutLabel(lockoutSeconds * (1 - p));
-  const modes = ["iconReveal", "logo", "washed", "weekly", "spine", "quotaCenter"];
+  const timeout = timeoutPayload(lockoutSeconds * (1 - p));
+  const modes = ["waitMotif", "iconReveal", "logo", "washed", "weekly", "spine", "quotaCenter"];
   comparePair.innerHTML = modes.map((mode) => `
     <div class="frame">
       ${dialSVG(p, {
@@ -935,6 +2540,21 @@ function restart() {
 modeSeg.addEventListener("click", (ev) => {
   const btn = ev.target.closest("button[data-mode]");
   if (btn) setRevealMode(btn.dataset.mode);
+});
+motifSeg.addEventListener("click", (ev) => {
+  const btn = ev.target.closest("button[data-motif]");
+  if (btn) setActiveMotif(btn.dataset.motif);
+});
+compositeGrid.addEventListener("click", (ev) => {
+  const card = ev.target.closest(".composite-card[data-motif]");
+  if (card) setActiveMotif(card.dataset.motif);
+});
+compositeGrid.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Enter" && ev.key !== " ") return;
+  const card = ev.target.closest(".composite-card[data-motif]");
+  if (!card) return;
+  ev.preventDefault();
+  setActiveMotif(card.dataset.motif);
 });
 expandIdle.addEventListener("change", render);
 exaggerateElapsed.addEventListener("change", render);
@@ -972,8 +2592,23 @@ document.getElementById("btn-live").addEventListener("click", () => {
   exhaustedAt = performance.now() - pct * demoMs;
   render();
 });
+motifNudgeX.addEventListener("input", applyMotifNudgeFromSliders);
+motifNudgeY.addEventListener("input", applyMotifNudgeFromSliders);
+motifNudgeReset.addEventListener("click", () => {
+  const motif = WAIT_MOTIFS.find((m) => m.id === activeMotifId);
+  if (!motif?.adjustable) return;
+  delete motifNudgeLive[motif.id];
+  syncMotifPosControls();
+  renderComposites();
+  if (revealMode === "waitMotif") render();
+});
 
-setRevealMode("iconReveal");
+buildMotifControls();
+bindPaletteSeg(document.getElementById("palette-seg"));
+bindPaletteSeg(document.getElementById("palette-seg-composites"));
+renderComposites();
+setRevealMode("waitMotif");
+syncMotifPosControls();
 requestAnimationFrame(function tick(now) {
   hatchPhase = ((now / 1000) / 2) % 1;
   if (!scrubbing) render();

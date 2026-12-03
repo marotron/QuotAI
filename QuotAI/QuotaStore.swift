@@ -616,7 +616,7 @@ final class QuotaStore: ObservableObject {
     }
 
     private func plannerDueFamilies(now: Date, automatic: Bool = false) -> [RefreshFamily] {
-        let due = RefreshPlanner.dueFamilies(
+        var due = RefreshPlanner.dueFamilies(
             dynamic: dynamicRefresh, fixedMinutes: pollIntervalMinutes, schedule: refreshSchedule,
             cursorPeriodEnds: cursorPeriodEnds, grokPeriodEnds: grokPeriodEnds,
             lastCursor: automatic ? latest(lastCursorAttempt, lastCursorRefreshed) : lastCursorRefreshed,
@@ -624,11 +624,17 @@ final class QuotaStore: ObservableObject {
             now: now, cursorOverride: thresholdInterval(for: .cursor, now: now),
             grokOverride: thresholdInterval(for: .grok, now: now)
         )
-        guard automatic else { return due }
-        return due.filter { family in
-            let retry = family == .cursor ? cursorRetryAfter : grokRetryAfter
-            return retry.map { $0 <= now } ?? true
+        if automatic {
+            for family in RefreshFamily.allCases where !due.contains(family) {
+                guard periodResetDue(family, now: now) else { continue }
+                due.append(family)
+            }
+            due = due.filter { family in
+                let retry = family == .cursor ? cursorRetryAfter : grokRetryAfter
+                return retry.map { $0 <= now } ?? true
+            }
         }
+        return due
     }
 
     private func plannerNextFire(now: Date) -> Date {
@@ -638,11 +644,35 @@ final class QuotaStore: ObservableObject {
             let retry = family == .cursor ? cursorRetryAfter : grokRetryAfter
             let interval = pollIntervalSeconds(for: family, now: now)
             let planned = last.map { max(now, $0.addingTimeInterval(interval)) } ?? now
-            return max(planned, retry ?? now)
+            let cadence = max(planned, retry ?? now)
+            guard let anticipated = periodResetFire(family, now: now) else { return cadence }
+            // Keep failed-request backoff; still beat a slower fixed/Dynamic due time.
+            return min(cadence, max(anticipated, retry ?? anticipated))
         }
         let planned = min(fire(.cursor), fire(.grok), codex.nextFire(normal: codexNormalInterval(now: now), now: now))
         guard detectorHasRecentTurn else { return planned }
         return min(planned, max(now.addingTimeInterval(60), cursorRetryAfter ?? now))
+    }
+
+    private func periodResetFire(_ family: RefreshFamily, now: Date) -> Date? {
+        let ends: [Date]
+        let last: Date?
+        switch family {
+        case .cursor:
+            ends = cursorPeriodEnds
+            last = lastCursorRefreshed
+        case .grok:
+            ends = grokPeriodEnds
+            last = lastGrokRefreshed
+        }
+        return PeriodResetRefresh.anticipatedFire(
+            periodEnds: ends, lastSuccessfulRefresh: last, now: now
+        )
+    }
+
+    private func periodResetDue(_ family: RefreshFamily, now: Date) -> Bool {
+        guard let fire = periodResetFire(family, now: now) else { return false }
+        return fire <= now
     }
 
     /// Minute clock and a finished fetch retune the timer without an extra request.
@@ -887,6 +917,7 @@ final class QuotaStore: ObservableObject {
     var codexCurrentWeek: CodexWeeklyHistoryPeriod? {
         guard codex.enabled, !codex.requiresSignIn,
               let weekly = CodexFiveHourWeeklyRatioWindows.weeklyWindow(from: codex.windows),
+              !weekly.hasFloatingWeeklyReset(at: codex.lastRefreshed ?? Date()),
               let period = CodexWeeklyHistoryPeriod(windowID: weekly.id, duration: weekly.duration, resetsAt: weekly.resetsAt),
               period.start <= Date(), period.end > Date() else { return nil }
         return period
@@ -921,7 +952,8 @@ final class QuotaStore: ObservableObject {
 
     private func recordCodexHistory(_ windows: [CodexQuotaWindow], accountID: String?, at stamp: Date) {
         guard recordQuotaHistory else { return }
-        let weekly = CodexFiveHourWeeklyRatioWindows.weeklyWindow(from: windows)
+        let anchoredWindows = windows.filter { !$0.hasFloatingWeeklyReset(at: stamp) }
+        let weekly = CodexFiveHourWeeklyRatioWindows.weeklyWindow(from: anchoredWindows)
         let week = weekly.flatMap {
             CodexWeeklyHistoryPeriod(windowID: $0.id, duration: $0.duration, resetsAt: $0.resetsAt)
         }
@@ -932,7 +964,7 @@ final class QuotaStore: ObservableObject {
             return
         }
         let weeklyHistory = week.map { paceHistoryStore.weeklySeries(for: $0, accountID: accountID) } ?? []
-        let samples = windows.filter { !CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow($0) }
+        let samples = anchoredWindows.filter { !CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow($0) }
             .compactMap { window -> PaceHistorySample? in
                 guard var sample = window.paceHistorySample(at: stamp) else { return nil }
                 sample.accountID = accountID
@@ -951,7 +983,7 @@ final class QuotaStore: ObservableObject {
             }
         }
         do {
-            try windowObservationStore.observe(windows: windows, accountID: accountID, at: stamp)
+            try windowObservationStore.observe(windows: anchoredWindows, accountID: accountID, at: stamp)
         } catch {
             codexHistoryError = "Could not save Codex window observations."
         }
@@ -972,7 +1004,7 @@ final class QuotaStore: ObservableObject {
             }
         }
         if let record = fiveHourWeeklyRatioTracker.observe(
-            windows: windows, accountID: accountID, at: stamp, weeklyHistory: weeklyHistory
+            windows: anchoredWindows, accountID: accountID, at: stamp, weeklyHistory: weeklyHistory
         ) {
             do {
                 try fiveHourWeeklyRatioStore.append(record)

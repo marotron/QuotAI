@@ -102,3 +102,29 @@ public enum RefreshPlanner {
         return at > now ? at : now
     }
 }
+
+/// Pull Cursor/Grok forward shortly after a known period end so Fixed/Dynamic cadence
+/// is not required to clear **Reset passed · awaiting refresh**.
+public enum PeriodResetRefresh {
+    public static let graceAfterReset: TimeInterval = 10
+
+    /// Soonest wall time to read again for an elapsed (or imminent) period end, or `nil` if none pending.
+    /// Skips ends already covered by a successful refresh at or after that boundary.
+    public static func anticipatedFire(
+        periodEnds: [Date],
+        lastSuccessfulRefresh: Date?,
+        now: Date,
+        grace: TimeInterval = graceAfterReset
+    ) -> Date? {
+        var soonest: Date?
+        let grace = max(0, grace)
+        for end in periodEnds {
+            guard end.timeIntervalSinceReferenceDate.isFinite else { continue }
+            if let lastSuccessfulRefresh, lastSuccessfulRefresh >= end { continue }
+            let due = end.addingTimeInterval(grace)
+            let fire = due > now ? due : now
+            soonest = soonest.map { min($0, fire) } ?? fire
+        }
+        return soonest
+    }
+}

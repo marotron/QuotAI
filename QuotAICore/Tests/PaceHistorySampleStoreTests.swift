@@ -18,6 +18,69 @@ final class PaceHistorySampleStoreTests: XCTestCase {
         fileURL = nil
     }
 
+    func testFloatingZeroCodexWeeklyPollsKeepThePreviousWeekUntilARealAnchor() throws {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let week: TimeInterval = 7 * 86_400
+        let meter = PaceHistoryMeterId.codex("codex.secondary")
+        let store = PaceHistorySampleStore(fileURL: fileURL)
+        let observations = CodexWindowObservationStore(fileURL: tempDir.appendingPathComponent("observations.json"))
+        func window(used: Double, end: Date) -> CodexQuotaWindow {
+            CodexQuotaWindow(id: "codex.secondary", bucketName: "Codex", slot: "secondary",
+                             usedPercent: used, duration: week, resetsAt: end)
+        }
+        let old = window(used: 60, end: start.addingTimeInterval(week))
+        let oldStamp = start.addingTimeInterval(week - 3600)
+        let oldSample = try XCTUnwrap(old.paceHistorySample(at: oldStamp))
+        try store.append(oldSample)
+        _ = try observations.observe(windows: [old], accountID: nil, at: oldStamp)
+
+        let newStart = start.addingTimeInterval(week - 1800)
+        for offset in [0.0, 600.0, 1200.0] {
+            let currentPoll = newStart.addingTimeInterval(offset)
+            let moving = window(used: 0, end: currentPoll.addingTimeInterval(week))
+            XCTAssertNil(moving.paceHistorySample(at: currentPoll))
+            XCTAssertTrue(try observations.observe(windows: [moving], accountID: nil, at: currentPoll).isEmpty)
+            XCTAssertEqual(store.series(for: meter), [oldSample])
+        }
+
+        let fixed = window(used: 0, end: newStart.addingTimeInterval(week))
+        let anchorConfirmed = newStart.addingTimeInterval(1300)
+        let fixedSample = try XCTUnwrap(fixed.paceHistorySample(at: anchorConfirmed))
+        try store.append(fixedSample)
+        _ = try observations.observe(windows: [fixed], accountID: nil, at: anchorConfirmed)
+        XCTAssertEqual(store.series(for: meter), [fixedSample])
+        XCTAssertEqual(store.archivedSeries(for: meter, startingAt: start), [oldSample])
+        XCTAssertEqual(observations.allRecords().count, 2)
+    }
+
+    func testBrowserKeepsProviderWindowsAndCodexAccountsSeparate() throws {
+        let store = PaceHistorySampleStore(fileURL: fileURL)
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let week: TimeInterval = 7 * 86_400
+        let codex = PaceHistoryMeterId.codex("codex.secondary")
+        func reading(_ meter: PaceHistoryMeterId, weekOffset: Int, account: String? = nil) -> PaceHistorySample {
+            let periodStart = start.addingTimeInterval(Double(weekOffset) * week)
+            return PaceHistorySample(meterId: meter, usedPct: 30, elapsedPct: 50,
+                                     timestamp: periodStart.addingTimeInterval(week / 2), periodStart: periodStart,
+                                     periodEnd: periodStart.addingTimeInterval(week), accountID: account)
+        }
+
+        let grok = reading(.grok, weekOffset: 0)
+        let oldCodex = reading(codex, weekOffset: 0, account: "first")
+        let currentCodex = reading(codex, weekOffset: 1, account: "first")
+        let otherAccount = reading(codex, weekOffset: 1, account: "second")
+        try store.append(contentsOf: [grok, oldCodex, currentCodex, otherAccount])
+
+        XCTAssertEqual(store.activeSeries(accountID: "first"), [.grok: [grok], codex: [currentCodex]])
+        XCTAssertEqual(store.activeSeries(accountID: "second"), [.grok: [grok], codex: [otherAccount]])
+        XCTAssertEqual(store.activeSeries(accountID: nil), [.grok: [grok]])
+        let previous = try XCTUnwrap(store.archivedPeriods(for: codex, accountID: "first").first)
+        XCTAssertEqual(previous.start, oldCodex.periodStart)
+        XCTAssertEqual(previous.end, oldCodex.periodEnd)
+        XCTAssertTrue(previous.fullResolution)
+        XCTAssertTrue(store.archivedPeriods(for: codex, accountID: "second").isEmpty)
+    }
+
     func testAppendAndQueryByMeterId() throws {
         let store = PaceHistorySampleStore(fileURL: fileURL)
         let period = Date(timeIntervalSince1970: 1_700_000_000)
@@ -167,7 +230,7 @@ final class PaceHistorySampleStoreTests: XCTestCase {
         XCTAssertEqual(reloaded.archivedSeries(for: .cursor, startingAt: previous[0].periodStart), previous)
         let grid = reloaded.archivedSeries(for: .cursor, startingAt: start)
         XCTAssertEqual(grid.count, 3)
-        XCTAssertEqual(grid[1].usedPct, 61.6161616, accuracy: 0.001)
+        XCTAssertEqual(grid[1].usedPct, 61, accuracy: 0.001)
         XCTAssertEqual(grid.last?.usedPct, 100)
         XCTAssertEqual(reloaded.series(for: .cursor), [current])
         XCTAssertGreaterThan(reloaded.storedBytes, 0)

@@ -204,4 +204,44 @@ final class RefreshPlannerTests: XCTestCase {
         )
         XCTAssertEqual(iv, 60)
     }
+
+    func testPeriodResetAnticipatesRefreshTenSecondsAfterBoundary() {
+        let reset = now.addingTimeInterval(120)
+        let fire = PeriodResetRefresh.anticipatedFire(
+            periodEnds: [reset, farEnd],
+            lastSuccessfulRefresh: now.addingTimeInterval(-60),
+            now: now
+        )
+        XCTAssertEqual(fire, reset.addingTimeInterval(10))
+    }
+
+    func testPeriodResetPastGraceFiresImmediatelyUntilSuccessfulRefresh() {
+        let reset = now.addingTimeInterval(-180)
+        XCTAssertEqual(
+            PeriodResetRefresh.anticipatedFire(
+                periodEnds: [reset],
+                lastSuccessfulRefresh: now.addingTimeInterval(-240),
+                now: now
+            ),
+            now
+        )
+        XCTAssertNil(
+            PeriodResetRefresh.anticipatedFire(
+                periodEnds: [reset],
+                lastSuccessfulRefresh: now.addingTimeInterval(-10),
+                now: now
+            ),
+            "a successful read after the scheduled reset clears the pull-forward"
+        )
+    }
+
+    func testPeriodResetIgnoresNonFiniteEnds() {
+        XCTAssertNil(
+            PeriodResetRefresh.anticipatedFire(
+                periodEnds: [Date(timeIntervalSinceReferenceDate: .nan)],
+                lastSuccessfulRefresh: now.addingTimeInterval(-60),
+                now: now
+            )
+        )
+    }
 }

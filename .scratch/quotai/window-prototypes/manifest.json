@@ -41,6 +41,12 @@
     "sha256": "86dae2d60b4fbdab98e05204893f86259ad471356764f6adb63044e12d10c3e5",
     "note": "Perplexity is a future-provider placeholder; product omits it until integration."
   },
+  "compactMenuChrome": {
+    "path": "experiments/compact-menu-chrome/index.html?chrome=compact",
+    "baselineSHA256": "b436eb11e045d4166763b0148cd55394285d0f373988e793db9ab5a0e87a8cb5",
+    "decision": "Requested 2026-12-03. Loosened the larger refresh button radius and aligned header highlights with the card borders in 0.26.1-rc.50.",
+    "verification": "App build and 420 tests passed. Supplied Live Pace and History outer corner profiles were identical. Seeded AppKit render confirmed 7 pt header highlight edges and rendered all mode transitions."
+  },
   "settingsBaseline": {
     "path": "baselines/settings/index.html",
     "version": "0.25.0-rc.52",
@@ -199,5 +205,20 @@
       "Current inline Codex windows list and weekly bands",
       "Dense end labels near the plot floor"
     ]
+  },
+  "quotaChartBaseline": {
+    "path": "baselines/quotas/index.html",
+    "candidate": "0.26.1-rc.6",
+    "date": "2026-12-02",
+    "decision": "Approved standalone History and Compare layout, integrated into the chart toolbar and independent Quota Chart window.",
+    "approvedExperimentSHA256": "7230ce7eac7ccc298fba3f41549079c7ff6de7be41b535ad39a5e99edd4f5877",
+    "sources": {
+      "QuotAI/QuotaHistoryView.swift": "5ce61a7d0300e244a372ef7ac7e57f0eab987bc12fd6f27a0b64948f17266bf0",
+      "QuotAI/QuotaHistoryModel.swift": "ba482bc8619070967ad5ad4b8af2a1b25e55be360a42bc59defc9ebc78bcc97b",
+      "QuotAI/LiveQuotaHistoryChart.swift": "a8451ced1146b782d4457bd962c6debc3c56ad4879ecbdb28ddf24613165c9e0",
+      "QuotAI/PaceHistoryChart.swift": "006fef03078043a7d9c159d3d28c004f9804071b543649c2c7453b38c5017faa",
+      "QuotAI/MenuBarWindowPanel.swift": "a851554bf3bb29940b708987f9a0505143dfefe72f05f7dedb7a91824cc5c452"
+    },
+    "verification": "Seeded HTML reference. Its detached layout uses the same page. Native window integration is checked separately."
   }
 }

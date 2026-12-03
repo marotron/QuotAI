@@ -85,6 +85,7 @@ public final class PaceHistorySampleStore: @unchecked Sendable {
 
     public struct ArchivedPeriod: Hashable, Sendable {
         public let start: Date
+        public let end: Date?
         public let fullResolution: Bool
     }
 
@@ -116,7 +117,7 @@ public final class PaceHistorySampleStore: @unchecked Sendable {
                 guard elapsed > 0, sample.elapsedPct > 0, sample.elapsedPct < 100 else { return nil }
                 return first.periodStart.addingTimeInterval(elapsed * 100 / sample.elapsedPct)
             }.first
-            var grid = [UInt8](repeating: .max, count: 100)
+            var grid = [UInt8](repeating: .max, count: 101)
             for sample in samples where sample.elapsedPct.isFinite && sample.usedPct.isFinite {
                 let x = Self.cell(sample.elapsedPct)
                 grid[x] = UInt8(Self.cell(sample.usedPct))
@@ -124,16 +125,37 @@ public final class PaceHistorySampleStore: @unchecked Sendable {
             cells = Data(grid)
         }
 
-        private static func cell(_ percent: Double) -> Int {
-            Int((min(100, max(0, percent)) * 99 / 100).rounded())
+        private static func cell(_ percent: Double, lastIndex: Int = 100) -> Int {
+            Int((min(100, max(0, percent)) * Double(lastIndex) / 100).rounded())
+        }
+
+        // Earlier archives used 100 positions. New windows include both ends of the 1% grid.
+        private var lastIndex: Int { cells.count == 101 ? 100 : 99 }
+
+        var isEmptyWeeklyFragment: Bool {
+            guard case .codex(let id) = meter.id, let end,
+                  CodexWeeklyHistoryPeriod(windowID: id, duration: end.timeIntervalSince(start), resetsAt: end) != nil
+            else { return false }
+            return cells.first == 0 && cells.dropFirst().allSatisfy { $0 == .max }
+        }
+
+        /// A recovered raw prefix may coexist with compact readings from later in the same window.
+        func readingsOutside(_ raw: [PaceHistorySample]) -> [PaceHistorySample] {
+            guard let first = raw.first, let last = raw.last else { return readings }
+            let lo = Self.cell(first.elapsedPct, lastIndex: lastIndex)
+            let hi = Self.cell(last.elapsedPct, lastIndex: lastIndex)
+            return readings.filter {
+                let column = Self.cell($0.elapsedPct, lastIndex: lastIndex)
+                return column < lo || column > hi
+            }
         }
 
         var readings: [PaceHistorySample] {
             cells.enumerated().compactMap { column, row in
-                guard column < 100, row < 100 else { return nil }
-                let elapsed = Double(column) * 100 / 99
+                guard column <= lastIndex, row <= lastIndex else { return nil }
+                let elapsed = Double(column) * 100 / Double(lastIndex)
                 let timestamp = end.map { start.addingTimeInterval($0.timeIntervalSince(start) * elapsed / 100) } ?? start
-                return PaceHistorySample(meterId: meter.id, usedPct: Double(row) * 100 / 99,
+                return PaceHistorySample(meterId: meter.id, usedPct: Double(row) * 100 / Double(lastIndex),
                     elapsedPct: elapsed, timestamp: timestamp, periodStart: start, periodEnd: end, accountID: meter.accountID)
             }
         }
@@ -142,6 +164,31 @@ public final class PaceHistorySampleStore: @unchecked Sendable {
     private struct Archive: Codable {
         var previous: [[PaceHistorySample]] = []
         var summaries: [Summary] = []
+
+        mutating func removeFloatingWeeks(current: [PaceHistorySample]) -> Bool {
+            let activeEnds = Dictionary(grouping: current, by: Meter.init).compactMapValues { $0.last?.periodEnd }
+            let historical = summaries
+            let oldCount = summaries.count
+            summaries.removeAll { candidate in
+                guard candidate.isEmptyWeeklyFragment, let end = candidate.end else { return false }
+                func closeLaterEnd(_ later: Date) -> Bool {
+                    let difference = later.timeIntervalSince(end)
+                    return difference > 0 && difference <= 86_400
+                }
+                return activeEnds[candidate.meter].map(closeLaterEnd) == true || historical.contains {
+                    $0.meter == candidate.meter && $0.end.map(closeLaterEnd) == true
+                }
+            }
+            guard summaries.count != oldCount else { return false }
+            previous.removeAll { points in
+                guard let first = points.first, points.count == 1, first.usedPct == 0 else { return false }
+                let matches = historical.contains {
+                    $0.meter == Meter(first) && $0.start == first.periodStart && $0.isEmptyWeeklyFragment
+                }
+                return matches && !summaries.contains { $0.meter == Meter(first) && $0.start == first.periodStart }
+            }
+            return true
+        }
 
         mutating func close(_ readings: [PaceHistorySample], keepPreviousFullResolution: Bool = true) {
             let readings = readings.sorted { $0.timestamp < $1.timestamp }
@@ -185,6 +232,12 @@ public final class PaceHistorySampleStore: @unchecked Sendable {
             archive = decoded
         }
         try? migrateLegacyArchives()
+        var corrected = archive
+        if corrected.removeFloatingWeeks(current: samples) {
+            // Show corrected history even when the archive is temporarily unwritable.
+            archive = corrected
+            try? saveArchive(corrected)
+        }
     }
 
     private func migrateLegacyArchives() throws {
@@ -208,6 +261,15 @@ public final class PaceHistorySampleStore: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return samples.filter { $0.meterId == meterId }
+    }
+
+    /// Current readings grouped by quota, scoped to the selected Codex account.
+    public func activeSeries(accountID: String?) -> [PaceHistoryMeterId: [PaceHistorySample]] {
+        lock.lock()
+        defer { lock.unlock() }
+        return Dictionary(grouping: samples.filter {
+            Meter($0) == Meter($0.meterId, accountID: accountID)
+        }, by: \.meterId)
     }
 
     /// Active series plus each meter’s previous full-resolution archive (for one-shot anomaly backfill).
@@ -311,10 +373,15 @@ public final class PaceHistorySampleStore: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         let meter = Meter(id, accountID: accountID)
-        let previousStart = archive.previous.first { $0.first.map(Meter.init) == meter }?.first?.periodStart
+        let previous = archive.previous.first { $0.first.map(Meter.init) == meter }
         let currentStart = samples.last { Meter($0) == meter }?.periodStart
         return archive.summaries.filter { $0.meter == meter && $0.start != currentStart }
-            .map { ArchivedPeriod(start: $0.start, fullResolution: $0.start == previousStart) }
+            .map { summary in
+                let full = previous.map {
+                    $0.first?.periodStart == summary.start && summary.readingsOutside($0).isEmpty
+                } ?? false
+                return ArchivedPeriod(start: summary.start, end: summary.end, fullResolution: full)
+            }
             .sorted { $0.start > $1.start }
     }
 
@@ -323,7 +390,9 @@ public final class PaceHistorySampleStore: @unchecked Sendable {
         defer { lock.unlock() }
         let meter = Meter(id, accountID: accountID)
         if let raw = archive.previous.first(where: { $0.first.map { Meter($0) == meter && $0.periodStart == start } == true }) {
-            return raw
+            let summary = archive.summaries.first { $0.meter == meter && $0.start == start }
+            let compact = summary?.readingsOutside(raw) ?? []
+            return (raw + compact).sorted { $0.elapsedPct < $1.elapsedPct }
         }
         return archive.summaries.first { $0.meter == meter && $0.start == start }?.readings ?? []
     }
@@ -429,8 +498,13 @@ public final class PaceHistorySampleStore: @unchecked Sendable {
         if !completed.isEmpty {
             var updated = archive
             for readings in completed {
+                guard let first = readings.first else { continue }
+                let summary = Summary(readings, first: first)
+                // A legacy idle point may still be the active series on upgrade.
+                if readings.count == 1 && summary.isEmptyWeeklyFragment { continue }
                 updated.close(readings, keepPreviousFullResolution: keepPreviousFullResolution)
             }
+            _ = updated.removeFloatingWeeks(current: revised)
             try saveArchive(updated)
         }
         try Self.save(revised, to: fileURL)

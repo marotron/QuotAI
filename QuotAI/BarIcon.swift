@@ -267,6 +267,27 @@ enum BarIcon {
         return out
     }
 
+    /// Body-only cutout as a template image so SwiftUI menus can recolor on selection
+    /// without filling the avatar holes (triangle, eyes, knot gaps).
+    static func templateAvatar(_ avatar: Avatar, pointSize: CGFloat) -> NSImage {
+        let size = NSSize(width: pointSize, height: pointSize)
+        let box = NSRect(origin: .zero, size: size)
+        if let parts = cutouts[avatar] {
+            let fitted = aspectFit(parts.aspect, in: box)
+            let out = NSImage(size: size, flipped: false) { _ in
+                parts.body.draw(in: fitted, from: .zero, operation: .sourceOver, fraction: 1)
+                return true
+            }
+            out.isTemplate = true
+            return out
+        }
+        guard let symbol = fallbackAvatar(avatar, size: pointSize) else {
+            return NSImage(size: size)
+        }
+        symbol.isTemplate = true
+        return symbol
+    }
+
     /// Black body mask. `hole` is the white (triangle, eyes); it is kept for the split and not drawn.
     private struct Cutout {
         var body: NSImage

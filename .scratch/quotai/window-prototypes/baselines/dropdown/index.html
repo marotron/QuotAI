@@ -2397,8 +2397,6 @@ SERIES_KEYS.push('codex5','codex7'); SERIES.codex5=[[0,0],[8,8],[16,15],[24.67,2
 #variant-D .region-samples li { list-style: none; margin: 0 0 6px; }
 #variant-D .previous-codex-week { display: flex; align-items: center; gap: 5px; font-size: 11px; margin: 8px 4px 0; }
 #variant-D .previous-codex-week[hidden] { display: none; }
-#variant-D .grok-history-week { display: flex; justify-content: space-between; align-items: center; font-size: 11px; margin: 8px 4px 0; }
-#variant-D .grok-history-week select { font: inherit; }
 
 #variant-D .region-samples details summary { cursor: pointer; }
 #variant-D .region-samples details p { margin: 3px 0 0 12px; }
@@ -2408,9 +2406,17 @@ SERIES_KEYS.push('codex5','codex7'); SERIES.codex5=[[0,0],[8,8],[16,15],[24.67,2
 (() => {
   const chart = document.querySelector('#variant-D .chart-well');
   const disclosure = chart.querySelector('.extra-toggle');
+  const historyLink = document.createElement('a');
+  historyLink.href = '../quotas/index.html';
+  historyLink.setAttribute('aria-label', 'Quota history');
+  historyLink.title = 'Quota history';
+  historyLink.textContent = '◷';
+  historyLink.style.cssText = 'align-content:center;text-align:center;width:20px;color:inherit;text-decoration:none';
+  disclosure.before(historyLink);
+
   const advanced = document.createElement('div');
   advanced.hidden = true;
-  advanced.innerHTML = '<div class="region-tabs" role="group" aria-label="Advanced"></div><label class="grok-history-week">Quota history <select aria-label="Quota"><option>Grok</option></select><select aria-label="Allowance window"><option value="">Current</option><option value="previous">26 Nov 2026, 09:02</option><option value="older">19 Nov 2026, 09:02 · 100×100</option></select></label><label class="previous-codex-week" hidden><input type="checkbox">Show previous Codex week on chart</label><ul class="region-samples"></ul>';
+  advanced.innerHTML = '<div class="region-tabs" role="group" aria-label="Advanced"></div><label class="previous-codex-week" hidden><input type="checkbox">Show previous Codex week on chart</label><ul class="region-samples"></ul>';
   chart.append(advanced);
   const tabs = advanced.querySelector('.region-tabs');
   const list = advanced.querySelector('.region-samples');
@@ -2423,19 +2429,6 @@ SERIES_KEYS.push('codex5','codex7'); SERIES.codex5=[[0,0],[8,8],[16,15],[24.67,2
   const [x, y, width, height] = ['x', 'y', 'width', 'height'].map(key => Number(axis.getAttribute(key)));
   const labels = [];
   const updateRegions = [];
-  const grokWeek = advanced.querySelector('.grok-history-week select[aria-label="Allowance window"]');
-  function showGrokWeek() {
-    const svg = chart.querySelector('.chart-host svg');
-    const plot = svg.querySelector('.axis');
-    const trace = svg.querySelector('.series.grok');
-    if (!plot || !trace) return;
-    const [x, y, w, h] = ['x', 'y', 'width', 'height'].map(key => Number(plot.getAttribute(key)));
-    trace.dataset.currentPath ??= trace.getAttribute('d');
-    const points = [[0,0],[20,13],[28,20],[39,31],[55,48],[69,0],[72,0.17]];
-    const path = points.map(([elapsed, used], i) => `${i ? 'L' : 'M'}${x+w*elapsed/100} ${y+h*(100-used)/100}`).join(' ');
-    trace.setAttribute('d', grokWeek.value ? path : trace.dataset.currentPath);
-  }
-  grokWeek.onchange = showGrokWeek;
   const weekPicker = advanced.querySelector('.previous-codex-week');
   const previousWeek = weekPicker.querySelector('input');
   let active = null;
@@ -2522,8 +2515,6 @@ SERIES_KEYS.push('codex5','codex7'); SERIES.codex5=[[0,0],[8,8],[16,15],[24.67,2
     advanced.hidden = !advanced.hidden;
     disclosure.setAttribute('aria-expanded', String(!advanced.hidden));
     if (advanced.hidden) {
-      grokWeek.value = '';
-      showGrokWeek();
     }
     if (advanced.hidden && previousWeek.checked) {
       previousWeek.checked = false;

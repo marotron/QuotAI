@@ -152,7 +152,6 @@ struct CodexPanelSection: View {
                     Text(error).font(.system(size: 11)).foregroundStyle(.orange)
                 }
             }
-            .padding(.horizontal, 19)
         }
     }
 

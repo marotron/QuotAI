@@ -17,9 +17,19 @@ public struct CodexQuotaWindow: Equatable, Identifiable, Sendable {
 
     public var title: String { "\(bucketName) · \(durationLabel)" }
 
+    /// Before a new ordinary week starts, Codex may report 0% with a new
+    /// seven-day countdown anchored to this poll.
+    public func hasFloatingWeeklyReset(at stamp: Date) -> Bool {
+        guard usedPercent == 0,
+              let week = CodexWeeklyHistoryPeriod(windowID: id, duration: duration, resetsAt: resetsAt)
+        else { return false }
+        return CodexWindowObservationClassifier.anchorsMatch(week.start, stamp)
+    }
+
     /// A successful reading produces a chart point only while its known period is active.
     public func paceHistorySample(at stamp: Date) -> PaceHistorySample? {
-        guard let usedPercent, let duration, duration > 0, duration.isFinite,
+        guard !hasFloatingWeeklyReset(at: stamp),
+              let usedPercent, let duration, duration > 0, duration.isFinite,
               usedPercent.isFinite, (0...100).contains(usedPercent),
               let resetsAt, resetsAt > stamp else { return nil }
         let start = resetsAt.addingTimeInterval(-duration)

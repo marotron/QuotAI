@@ -5,6 +5,7 @@ import QuotAICore
 /// MenuBarExtra `.window` content: status, meters, pace history chart, actions.
 struct MenuBarWindowPanel: View {
     @ObservedObject var store: QuotaStore
+    @ObservedObject var historyBrowser: QuotaHistoryModel
     var showOtherModels: Bool
     var corridorAlertsEnabled: Bool
     /// Cursor Models + Other corridor (also painted on menu pace history this PR).
@@ -12,6 +13,8 @@ struct MenuBarWindowPanel: View {
     var grokThresholds: PaceAlertThresholds
 
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.ownedMenuActions) private var ownedMenuActions
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("menuPinDensity") private var menuPinDensity: MenuPinDensity = .compact
     @AppStorage("quotaView") private var quotaView: QuotaViewLayout = .list
@@ -27,12 +30,44 @@ struct MenuBarWindowPanel: View {
     @State private var menuOpenStart: Date?
     #endif
 
+    private let panelShape = PanelChrome.continuous(minimum: PanelChrome.windowRadius)
+
     private var now: Date { store.displayClock }
 
+    private var quotaTextInset: CGFloat {
+        PanelChrome.quotaTextInset(for: quotaView)
+    }
+
     var body: some View {
+        Group {
+            if historyBrowser.showsHistory {
+                historyPanel
+            } else {
+                livePanel
+            }
+        }
+        .padding(.vertical, historyBrowser.showsHistory ? 0 : PanelChrome.edgeInset)
+        .frame(width: 470)
+        .environment(\.menuRowMetrics, MenuRowMetrics(density: menuPinDensity))
+        .containerShape(panelShape)
+        .onAppear {
+            #if DEBUG
+            menuOpenStart = Date()
+            #endif
+            store.snapDisplayClock()
+            Task { await store.refreshIfStale() }
+        }
+    }
+
+    /// History mode: chart + History/Compare controls only (no meters, pins, or menu chrome).
+    private var historyPanel: some View {
+        historyWell
+            .padding(PanelChrome.contentInset)
+    }
+
+    private var livePanel: some View {
         VStack(alignment: .leading, spacing: 0) {
             statusRow
-                .padding(.horizontal, 5)
 
             panelSeparator
 
@@ -40,9 +75,7 @@ struct MenuBarWindowPanel: View {
                 switch quotaView {
                 case .list:
                     metersGrid
-                        .padding(.horizontal, 5)
                 case .cards:
-                    // Same 14 pt outer inset as chartWell so card edges align with the pace chart.
                     ProviderQuotaCardsView(
                         store: store,
                         showOtherModels: showOtherModels,
@@ -52,27 +85,31 @@ struct MenuBarWindowPanel: View {
                         now: now,
                         showsBlockedNotice: showsBlockedNotice
                     )
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, PanelChrome.contentInset)
                 }
             }
 
             if quotaView == .list {
                 CodexPanelSection(store: store.codex)
+                    .padding(.horizontal, PanelChrome.contentInset)
             }
             if let error = store.codexHistoryError {
-                Text(error).font(.system(size: 11)).foregroundStyle(.orange).padding(.horizontal, 19)
+                Text(error)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal, PanelChrome.contentInset)
             }
 
             if showPaceChart {
                 chartWell
                     .padding(.top, 4)
                     .padding(.bottom, 6)
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, PanelChrome.contentInset)
             }
 
             if showsNoticeStack {
                 noticeStack
-                    .padding(.horizontal, 19)
+                    .padding(.horizontal, quotaTextInset)
                     .padding(.bottom, 6)
             }
 
@@ -81,7 +118,7 @@ struct MenuBarWindowPanel: View {
             panelSeparator
 
             settingsAndAboutRows
-                .padding(.horizontal, 5)
+                .padding(.horizontal, PanelChrome.edgeInset)
 
             panelSeparator
 
@@ -93,20 +130,7 @@ struct MenuBarWindowPanel: View {
             #if !PANEL_PREVIEW
                 .keyboardShortcut("q", modifiers: .command)
             #endif
-            .padding(.horizontal, 5)
-        }
-        // Match prototype / row side inset: 5 pt under Quit (same as left/right).
-        .padding(.top, 5)
-        .padding(.bottom, 5)
-        .frame(width: 470)
-        .environment(\.menuRowMetrics, MenuRowMetrics(density: menuPinDensity))
-        .background(panelBackground)
-        .onAppear {
-            #if DEBUG
-            menuOpenStart = Date()
-            #endif
-            store.snapDisplayClock()
-            Task { await store.refreshIfStale() }
+            .padding(.horizontal, PanelChrome.edgeInset)
         }
     }
 
@@ -141,13 +165,14 @@ struct MenuBarWindowPanel: View {
                              color: refreshAllHovered || refreshAllFocused || refreshAllVisualSpinning
                              ? .white
                              : (anyRefreshFailed ? FreshnessBadgeView.warningAmber(colorScheme) : secondaryText))
-                    .frame(width: 18, height: 18)
+                    .frame(width: 16, height: 16)
             }
             .buttonStyle(PanelActionButtonStyle(
                 isHovered: refreshAllHovered || refreshAllFocused,
                 idleForeground: anyRefreshFailed ? FreshnessBadgeView.warningAmber(colorScheme) : secondaryText,
                 highlightWhileDisabled: refreshAllVisualSpinning,
-                idleBackground: anyRefreshFailed ? FreshnessBadgeView.warningFill : .clear
+                idleBackground: anyRefreshFailed ? FreshnessBadgeView.warningFill : .clear,
+                cornerRadius: PanelChrome.headerRefreshRadius
             ))
             .focused($refreshAllFocused)
             .task(id: store.isRefreshingAll) {
@@ -165,7 +190,6 @@ struct MenuBarWindowPanel: View {
                   ? "Refresh all quotas · \(RefreshFailureNotice.joinNames(failedRefreshProviders)) failed · check connection"
                   : "Refresh all quotas")
             .accessibilityLabel(anyRefreshFailed ? "Refresh all quotas, some refreshes failed" : "Refresh all quotas")
-            .padding(.leading, -3.5)
             statusDivider
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 // Prefer clock times; if the row is tight (layout toggles + 3 providers),
@@ -180,11 +204,10 @@ struct MenuBarWindowPanel: View {
             statusDivider
             quotaLayoutControls
             VersionChangelogButton(idleForeground: secondaryText)
-                .padding(.trailing, -5)
         }
         .font(.system(size: 10))
         .foregroundStyle(secondaryText)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, PanelChrome.contentInset)
         .padding(.vertical, 2)
         .frame(minHeight: 20)
     }
@@ -336,7 +359,7 @@ struct MenuBarWindowPanel: View {
                 }
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, PanelChrome.contentInset)
         .padding(.top, 2)
         .padding(.bottom, 4)
         .accessibilityElement(children: .contain)
@@ -540,6 +563,19 @@ struct MenuBarWindowPanel: View {
 
     // MARK: - Chart well
 
+    private var historyWell: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HistoryToolbarRow(
+                onLivePace: { historyBrowser.showsHistory = false },
+                onOpenChart: {
+                    historyBrowser.detachToWindow()
+                    ownedMenuActions.openChart()
+                }
+            )
+            LiveQuotaHistoryChart(store: store, history: historyBrowser, detached: false)
+        }
+    }
+
     private var chartWell: some View {
         let weekly = CodexFiveHourWeeklyRatioWindows.weeklyWindow(from: chartCodexWindows)
         let observations = store.codexHistoryObservations
@@ -556,8 +592,13 @@ struct MenuBarWindowPanel: View {
                 discrepancyClusters: discrepancyClustersForChart(in: cursorPeriod),
                 midWindowQuotaResets: midWindowQuotaResetsForChart(in: historySeries),
                 cursorPeriod: cursorPeriod,
-                quotaHistory: store.paceHistoryStore,
-                codexHistoryAccountID: accountID,
+                // Detached → Focus chart only while the Quota Chart is not key; no embedded History.
+                openQuotaHistory: historyBrowser.detached
+                    ? nil
+                    : { historyBrowser.showsHistory = true },
+                focusDetachedQuotaHistory: historyBrowser.showsFocusDetachedChartControl
+                    ? { MenuBarActivationPolicy.focusQuotaChartWindow() }
+                    : nil,
                 fiveHourWeeklyRatioRecords: store.codex.enabled && !store.codex.requiresSignIn
                     ? store.fiveHourWeeklyRatioRecords.filter { $0.accountID == nil || $0.accountID == accountID }
                     : [],
@@ -576,19 +617,20 @@ struct MenuBarWindowPanel: View {
             )
             .id(store.paceHistoryEpoch)
         }
-        .padding(14)
-        .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color.primary.opacity(0.045))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .strokeBorder(divider.opacity(0.8), lineWidth: 0.5)
-                )
-        )
+        .padding(.horizontal, 8)
+        .padding(.top, 8)
+        .padding(.bottom, 8)
+        .background {
+            PanelChrome.fill(Color.primary.opacity(0.045), minimum: PanelChrome.trackMinimum)
+                .overlay {
+                    PanelChrome.strokeBorder(divider.opacity(0.8), lineWidth: 0.5, minimum: PanelChrome.trackMinimum)
+                }
+        }
         // No zoom side-veil: Swift Charts clips marks to the plot box, so the
         // well pad never receives spilled ink. Washing empty pads read as white
         // strips that covered the quota line and inset Y labels.
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .clipShape(PanelChrome.continuous(minimum: PanelChrome.trackMinimum))
+        .containerShape(PanelChrome.continuous(minimum: PanelChrome.trackMinimum))
         #if DEBUG
         // A GeometryReader is laid out with the chart well, so this records the
         // first panel layout after the menu's `onAppear` timestamp.
@@ -800,7 +842,7 @@ struct MenuBarWindowPanel: View {
     private var settingsRow: some View {
         actionRow("Settings…", shortcut: "⌘,") {
             #if !PANEL_PREVIEW
-                SettingsWindowElevator.show { openSettings() }
+                ownedMenuActions.openSettings()
             #endif
         }
         #if !PANEL_PREVIEW
@@ -812,6 +854,7 @@ struct MenuBarWindowPanel: View {
     private var aboutRow: some View {
         actionRow("About") {
             #if !PANEL_PREVIEW
+                ownedMenuActions.dismiss()
                 AboutWindowHost.shared.showAbout()
             #endif
         }
@@ -978,10 +1021,6 @@ struct MenuBarWindowPanel: View {
             : Color(red: 0xd2 / 255, green: 0xd2 / 255, blue: 0xd7 / 255)
     }
 
-    private var panelBackground: some View {
-        Color.clear
-            .background(.ultraThinMaterial)
-    }
 }
 
 /// Proto action row: hover/press → `--menu-hover` fill + white label (incl. shortcut).
@@ -1056,7 +1095,8 @@ private struct QuotaHeaderIconButton: View {
                 idleForeground: idleForeground,
                 idleBackground: selected
                     ? Color.primary.opacity(0.08)
-                    : .clear
+                    : .clear,
+                cornerRadius: PanelChrome.headerButtonRadius
             )
         )
         .help(help)
@@ -1106,25 +1146,28 @@ private struct QuotaCardsLayoutGlyph: View {
 /// Header version chip: same white-on-blue hover/press as action rows; opens changelog.
 private struct VersionChangelogButton: View {
     var idleForeground: Color
+    @Environment(\.ownedMenuActions) private var ownedMenuActions
 
     @State private var isHovered = false
 
     var body: some View {
         Button {
             #if !PANEL_PREVIEW
+                ownedMenuActions.dismiss()
                 AboutWindowHost.shared.showChangelog()
             #endif
         } label: {
             Text("v\(QuotAIAboutInfo.versionLabel)")
                 .monospacedDigit()
                 .padding(.horizontal, 5)
-                .padding(.vertical, 1)
+                .frame(height: 16)
                 .contentShape(Rectangle())
         }
         .buttonStyle(
             PanelActionButtonStyle(
                 isHovered: isHovered,
-                idleForeground: idleForeground.opacity(0.72)
+                idleForeground: idleForeground.opacity(0.72),
+                cornerRadius: PanelChrome.headerButtonRadius
             )
         )
         .help("Release notes")
@@ -1141,11 +1184,116 @@ private struct VersionChangelogButton: View {
     }
 }
 
-private struct PanelActionButtonStyle: ButtonStyle {
+/// Shapes the actual MenuBarExtra frame, including the material behind the hosted view.
+struct MenuBarWindowChrome: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                PanelChrome.continuous(minimum: PanelChrome.windowRadius)
+                    .strokeBorder(.white.opacity(0.36), lineWidth: 0.5)
+                    .allowsHitTesting(false)
+            }
+            .background {
+                MenuBarWindowMask()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+    }
+}
+
+private struct MenuBarWindowMask: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { FrameView() }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        (nsView as? FrameView)?.scheduleCornerUpdate()
+    }
+
+    private final class FrameView: NSView {
+        private var cornerUpdatePending = false
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            scheduleCornerUpdate()
+        }
+
+        func scheduleCornerUpdate() {
+            guard !cornerUpdatePending else { return }
+            cornerUpdatePending = true
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.cornerUpdatePending = false
+                self.updateWindowCorners()
+            }
+        }
+
+        private func updateWindowCorners() {
+            guard let window, var frameView = window.contentView else { return }
+            while let superview = frameView.superview {
+                frameView = superview
+            }
+            frameView.wantsLayer = true
+            guard let frameLayer = frameView.layer else { return }
+            let radius = PanelChrome.windowRadius
+            guard frameLayer.cornerRadius != radius
+                    || frameLayer.cornerCurve != .continuous
+                    || !frameLayer.masksToBounds else { return }
+
+            window.isOpaque = false
+            window.backgroundColor = .clear
+
+            // A layer corner follows the window during Live Pace and History resizing.
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            frameLayer.cornerCurve = .continuous
+            frameLayer.cornerRadius = radius
+            frameLayer.masksToBounds = true
+            CATransaction.commit()
+
+            window.invalidateShadow()
+        }
+    }
+}
+
+/// Shared panel control chrome. Explicit continuous radii — `ConcentricRectangle` resolves
+/// to sharp corners inside MenuBarExtra (containerShape does not propagate reliably there).
+enum PanelChrome {
+    static let windowRadius: CGFloat = 12
+    static let edgeInset: CGFloat = 5
+    static let contentInset: CGFloat = 7
+    static let cardPadding: CGFloat = 10
+
+    static let buttonRadius: CGFloat = 8
+    static let headerButtonRadius: CGFloat = 6
+    static let headerRefreshRadius: CGFloat = 6
+    static let trackMinimum: CGFloat = 8
+    static let badgeMinimum: CGFloat = 6
+
+    static func quotaTextInset(for layout: QuotaViewLayout) -> CGFloat {
+        contentInset + (layout == .cards ? cardPadding : 0)
+    }
+
+    static func continuous(minimum: CGFloat) -> RoundedRectangle {
+        RoundedRectangle(cornerRadius: minimum, style: .continuous)
+    }
+
+    @ViewBuilder
+    static func fill<S: ShapeStyle>(_ style: S, minimum: CGFloat) -> some View {
+        continuous(minimum: minimum).fill(style)
+    }
+
+    @ViewBuilder
+    static func strokeBorder<S: ShapeStyle>(_ style: S, lineWidth: CGFloat, minimum: CGFloat) -> some View {
+        continuous(minimum: minimum).strokeBorder(style, lineWidth: lineWidth)
+    }
+}
+
+/// Hover/press → menu-blue fill + white label. Hover state is passed in so MenuBarExtra gets continuous hover.
+struct PanelActionButtonStyle: ButtonStyle {
     var isHovered: Bool
     var idleForeground: Color? = nil
     var highlightWhileDisabled = false
     var idleBackground: Color = .clear
+    var cornerRadius: CGFloat = PanelChrome.buttonRadius
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isEnabled) private var isEnabled
 
@@ -1162,11 +1310,11 @@ private struct PanelActionButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let highlighted = (isEnabled && (configuration.isPressed || isHovered)) || highlightWhileDisabled
+        let fill = highlighted ? highlightFill : idleBackground
         return configuration.label
             .foregroundStyle(highlighted ? Color.white : (idleForeground ?? normalText))
-            .background(
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(highlighted ? highlightFill : idleBackground)
-            )
+            .background {
+                PanelChrome.fill(fill, minimum: cornerRadius)
+            }
     }
 }

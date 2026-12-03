@@ -164,7 +164,7 @@ struct SettingsView: View {
             smtpPassword = EmailAlertService.loadPassword() ?? ""
         }
         .onDisappear {
-            NSApp.setActivationPolicy(.accessory)
+            MenuBarActivationPolicy.restoreAccessoryIfIdle()
         }
     }
 
@@ -1240,7 +1240,7 @@ private struct DragNumberField: View {
 /// Menu-bar agent apps (LSUIElement) often create Settings behind other apps.
 enum SettingsWindowElevator {
     static func show(_ open: () -> Void) {
-        NSApp.setActivationPolicy(.regular)
+        MenuBarActivationPolicy.preferRegular()
         open()
         raise()
         DispatchQueue.main.async(execute: raise)
@@ -1249,7 +1249,7 @@ enum SettingsWindowElevator {
     }
 
     static func raise() {
-        NSApp.setActivationPolicy(.regular)
+        MenuBarActivationPolicy.preferRegular()
         NSApp.activate(ignoringOtherApps: true)
         // Only already-visible titled windows — closed About/Changelog hosts stay
         // in NSApp.windows (`isReleasedWhenClosed = false`) and must not resurrect.

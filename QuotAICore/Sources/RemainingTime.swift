@@ -31,6 +31,27 @@ public enum RemainingTime {
         labeled(max(0, days) * day, roundingUp: true)
     }
 
+    /// Stacked menu-bar lockout countdown beside the wait-motif dial.
+    /// ≥1h → `["hh", ":mm"]`; otherwise → `["mm", ":ss"]`; done → `["↻"]`.
+    public static func lockoutStack(seconds: TimeInterval) -> [String] {
+        let remaining = max(0, seconds)
+        if remaining < 1 { return ["↻"] }
+        let total = Int(remaining.rounded(.down))
+        let hours = total / Int(hour)
+        let mins = (total % Int(hour)) / Int(minute)
+        let secs = total % Int(minute)
+        if hours > 0 {
+            return [
+                String(format: "%02d", hours),
+                String(format: ":%02d", mins),
+            ]
+        }
+        return [
+            String(format: "%02d", mins),
+            String(format: ":%02d", secs),
+        ]
+    }
+
     private static func labeled(_ remaining: TimeInterval, roundingUp: Bool) -> String {
         func count(_ span: TimeInterval) -> Int {
             let units = remaining / span
