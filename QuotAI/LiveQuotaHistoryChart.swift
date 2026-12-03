@@ -43,7 +43,33 @@ struct DetachedQuotaHistoryChart: View {
         .frame(minWidth: 430, idealWidth: 650, maxWidth: 900)
         .background(DetachedQuotaChartWindowObserver(history: history))
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            #if compiler(>=6.2)
+            if #available(macOS 26.0, *) {
+                ToolbarItem(placement: .primaryAction) { returnButton }
+                    .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .primaryAction) { returnButton }
+            }
+            #else
+            ToolbarItem(placement: .primaryAction) { returnButton }
+            #endif
+        }
+        .onAppear {
+            history.detachToWindow()
+            MenuBarActivationPolicy.preferRegular()
+            MenuBarActivationPolicy.focusQuotaChartWindow()
+        }
+        .onDisappear {
+            // Closing via traffic lights leaves Live pace; reattach already cleared detached.
+            if history.detached {
+                history.detached = false
+                history.noteDetachedWindowKey(false)
+            }
+            MenuBarActivationPolicy.restoreAccessoryIfIdle()
+        }
+    }
+
+    private var returnButton: some View {
                 Button {
                     history.reattachToMenu()
                     dismissWindow(id: QuotaHistoryModel.detachedWindowID)
@@ -64,21 +90,6 @@ struct DetachedQuotaHistoryChart: View {
                 }
                 .help("Close this window and show History in the menu panel")
                 .accessibilityIdentifier("reattachQuotaHistory")
-            }
-        }
-        .onAppear {
-            history.detachToWindow()
-            MenuBarActivationPolicy.preferRegular()
-            MenuBarActivationPolicy.focusQuotaChartWindow()
-        }
-        .onDisappear {
-            // Closing via traffic lights leaves Live pace; reattach already cleared detached.
-            if history.detached {
-                history.detached = false
-                history.noteDetachedWindowKey(false)
-            }
-            MenuBarActivationPolicy.restoreAccessoryIfIdle()
-        }
     }
 }
 
