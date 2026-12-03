@@ -13,6 +13,9 @@ public enum PaceHistoryChartLayer: String, CaseIterable, Hashable, Sendable {
     case disc
     case codexWindows
     case quotaResets
+
+    /// `paceHistoryHiddenLayers` AppStorage default: Readings off until the legend chip is turned on.
+    public static let defaultHiddenLayersRaw = "readings"
 }
 
 /// One point on the used % × elapsed % plane (both 0…100).

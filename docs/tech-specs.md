@@ -164,3 +164,5 @@ Decision 2026-11-30. Codex scheduling pulls an automatic read about 30 seconds a
 Decision 2026-12-03. Cursor and Grok scheduling pull an automatic read about 10 seconds after a known `periodEnd`, beating a slower Fixed/Dynamic due time. Quiet hours and failed-request backoff still apply. See [automatic refresh](automatic-refresh.md).
 
 Pace charts draw spaced target discs (quota-colored plate + thin ring + solid core) at retained samples; series end tips keep the original halo+core markers. A legend Readings chip toggles the mid-line marks without affecting end Icons/Labels. Trajectories connect the available readings across polling intervals. Tooltip values interpolated between readings or reconstructed from a 100×100 archive have an asterisk and a single Estimated footer. Native Charts approximates own-line knock-out with a window-background underlay rather than destination-out compositing.
+
+Decision 2026-12-03 (0.26.3 candidate): Readings marks default to hidden for new preferences; reset bands span the known pre-drop to post-drop interval; the Advanced Codex tab displays its avatar and “5-hour windows”, retaining its accessible name.

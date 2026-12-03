@@ -136,3 +136,5 @@ Decision 2026-11-17: offline and other refresh failures show one below-chart not
 
 
 Decision 2026-11-30: Display → Corridor markers chooses None, Border lines or colored Dots just above Cards usage bars. The dots fit between stacked usage bars at the existing spacing. Existing enabled border-line preferences remain enabled until explicitly changed.
+
+Decision 2026-12-03 (0.26.3 candidate): Readings marks default to hidden for new preferences; reset bands span the known pre-drop to post-drop interval; the Advanced Codex tab displays its avatar and “5-hour windows”, retaining its accessible name.

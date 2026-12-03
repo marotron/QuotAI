@@ -31,8 +31,9 @@ struct PaceHistoryChart: View {
     @Binding var xDomain: ClosedRange<Double>
 
     /// Persisted, not `@State`: the chart is remounted on every history write (`.id(paceHistoryEpoch)`),
-    /// which would reset `@State`. Stores hidden layers so the empty default means "all shown".
-    @AppStorage("paceHistoryHiddenLayers") private var hiddenLayersRaw = ""
+    /// which would reset `@State`. Default hides Readings; other layers start visible.
+    @AppStorage("paceHistoryHiddenLayers") private var hiddenLayersRaw =
+        PaceHistoryChartLayer.defaultHiddenLayersRaw
     /// Family corridor visibility (separate from over/under/even chips). Default: Cursor only.
     @AppStorage("paceHistoryShowCursorCorridor") private var showCursorCorridor = true
     @AppStorage("paceHistoryShowGrokCorridor") private var showGrokCorridor = false
@@ -509,13 +510,8 @@ struct PaceHistoryChart: View {
            let resetID = selectedQuotaResetID,
            let event = midWindowQuotaResets.first(where: { $0.id == resetID }),
            let clipped = clippedToDomain(paintedQuotaResetSpan(for: event)) {
+            // No single RuleMark: the exact reset moment is unknown; only the before→after gap is known.
             selectedBand(clipped, color: Self.quotaResetColor)
-            let elapsed = event.afterElapsedPct
-            if xDomain.contains(elapsed) {
-                RuleMark(x: .value("Quota reset", elapsed))
-                    .foregroundStyle(Self.quotaResetColor.opacity(0.85))
-                    .lineStyle(StrokeStyle(lineWidth: 1))
-            }
         }
         if showsAdvancedLayer(.disc), advancedTab == .discrepancies,
            let eventID = selectedDiscrepancyEventID,
@@ -539,9 +535,9 @@ struct PaceHistoryChart: View {
     }
 
     private func paintedQuotaResetSpan(for event: MidWindowQuotaResetEvent) -> (lo: Double, hi: Double) {
-        let halfWidth = max(discMinElapsedSpan / 2, (xDomain.upperBound - xDomain.lowerBound) * 3 / plotW)
-        let elapsed = event.afterElapsedPct
-        return (elapsed - halfWidth, elapsed + halfWidth)
+        let span = event.uncertaintyElapsedSpan
+        let hi = max(span.hi, span.lo + discMinElapsedSpan)
+        return (span.lo, min(hi, 100))
     }
 
     private func selectedBand(_ span: (lo: Double, hi: Double), color: Color) -> some ChartContent {
@@ -1014,9 +1010,11 @@ struct PaceHistoryChart: View {
             )
             advancedTabButton(
                 .codex,
-                title: "Codex 5-hour windows",
+                title: "5-hour windows",
                 count: codexCount,
-                color: Self.codexBandColor
+                color: Self.codexBandColor,
+                accessibilityTitle: "Codex 5-hour windows",
+                avatar: .codex
             )
             advancedTabButton(
                 .resets,
@@ -1046,24 +1044,45 @@ struct PaceHistoryChart: View {
         advancedTab = tab
     }
 
-    private func advancedTabButton(_ tab: AdvancedTab, title: String, count: Int, color: Color) -> some View {
+    private func advancedTabButton(
+        _ tab: AdvancedTab,
+        title: String,
+        count: Int,
+        color: Color,
+        accessibilityTitle: String? = nil,
+        avatar: BarIcon.Avatar? = nil
+    ) -> some View {
         let expanded = advancedTab == tab
         let shown = visibleLayers.contains(tab.chartLayer)
+        let a11y = accessibilityTitle ?? title
+        let labelInk = expanded ? Color.primary : Color.secondary
 
         return HStack(spacing: 0) {
             Button {
                 setAdvancedTab(expanded ? nil : tab)
             } label: {
-                Text(title)
-                    .fontWeight(expanded ? .semibold : .regular)
-                    .foregroundStyle(expanded ? Color.primary : Color.secondary)
-                    .padding(.leading, 9)
-                    .padding(.trailing, 4)
-                    .frame(minHeight: 22)
-                    .contentShape(Rectangle())
+                HStack(spacing: 4) {
+                    if let avatar {
+                        Image(nsImage: BarIcon.tintedAvatar(
+                            avatar,
+                            ink: NSColor(labelInk),
+                            pointSize: 11
+                        ))
+                        .frame(width: 11, height: 11)
+                        .accessibilityHidden(true)
+                    }
+                    Text(title)
+                        .fontWeight(expanded ? .semibold : .regular)
+                        .foregroundStyle(labelInk)
+                }
+                .padding(.leading, 9)
+                .padding(.trailing, 4)
+                .frame(minHeight: 22)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(expanded ? "Collapse \(title)" : "Expand \(title)")
+            .help(expanded ? "Collapse \(a11y)" : "Expand \(a11y)")
+            .accessibilityLabel(a11y)
             .accessibilityValue(expanded ? "Expanded" : "Collapsed")
 
             Button {
@@ -1083,8 +1102,8 @@ struct PaceHistoryChart: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(shown ? "Hide \(title) regions on chart" : "Show \(title) regions on chart and expand list")
-            .accessibilityLabel("\(title) chart regions, \(count) records")
+            .help(shown ? "Hide \(a11y) regions on chart" : "Show \(a11y) regions on chart and expand list")
+            .accessibilityLabel("\(a11y) chart regions, \(count) records")
             .accessibilityValue(shown ? "Shown" : "Hidden")
         }
         .background {

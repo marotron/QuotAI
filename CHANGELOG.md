@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Pace chart Readings marks start hidden for new preferences; existing preferences are preserved.
+- Reset regions cover the gap between the last pre-drop and first post-drop readings.
+- The Advanced Codex tab shows the Codex avatar and “5-hour windows”.
+
 ## 0.26.2 — 2026-12-03
 
 ### Changed

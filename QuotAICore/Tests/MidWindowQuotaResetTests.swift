@@ -98,6 +98,32 @@ final class MidWindowQuotaResetTests: XCTestCase {
         XCTAssertEqual(MidWindowQuotaResetDetector.events(in: samples).count, 1)
     }
 
+    func testUncertaintyElapsedSpanIsBeforeToAfterGap() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let events = MidWindowQuotaResetDetector.events(
+            in: series(used: [47.87, 0], elapsed: [58.2, 71.5], start: start, base: start, meter: .grok)
+        )
+        XCTAssertEqual(events.count, 1)
+        let span = events[0].uncertaintyElapsedSpan
+        XCTAssertEqual(span.lo, 58.2, accuracy: 1e-9)
+        XCTAssertEqual(span.hi, 71.5, accuracy: 1e-9)
+
+        let swapped = MidWindowQuotaResetEvent(
+            id: "swap",
+            meterId: .grok,
+            accountID: nil,
+            periodStart: start,
+            beforeUsedPct: 47.87,
+            afterUsedPct: 0,
+            beforeElapsedPct: 71.5,
+            afterElapsedPct: 58.2,
+            beforeTimestamp: start.addingTimeInterval(100),
+            afterTimestamp: start.addingTimeInterval(200)
+        )
+        XCTAssertEqual(swapped.uncertaintyElapsedSpan.lo, 58.2, accuracy: 1e-9)
+        XCTAssertEqual(swapped.uncertaintyElapsedSpan.hi, 71.5, accuracy: 1e-9)
+    }
+
     func testDedupMergeNeverDuplicatesSameCliff() throws {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         let cliff = series(used: [70, 10], elapsed: [40, 41], start: start, base: start, meter: .grok)
