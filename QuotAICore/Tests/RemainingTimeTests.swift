@@ -34,4 +34,15 @@ final class RemainingTimeTests: XCTestCase {
         XCTAssertEqual(RemainingTime.formatDetailed(seconds: 4 * 60), "4m")
         XCTAssertEqual(RemainingTime.formatDetailed(seconds: 0), "0m")
     }
+
+    func testLockoutStackHours() {
+        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 1 * 3_600 + 2 * 60 + 3), ["01", ":02"])
+        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 5 * 3_600), ["05", ":00"])
+    }
+
+    func testLockoutStackMinutes() {
+        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 19 * 60 + 45), ["19", ":45"])
+        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 59), ["00", ":59"])
+        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 0.4), ["↻"])
+    }
 }

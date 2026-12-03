@@ -1,6 +1,6 @@
 # ISSUE — Improve pace chart reading mark look
 
-Status: open  
+Status: open
 GitHub: https://github.com/marotron/QuotAI/issues/69
 
 ## Summary

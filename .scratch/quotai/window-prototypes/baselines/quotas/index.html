@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>QuotAI Quota Chart baseline</title>
+<div id="quotai-history-prototype" class="viz-dotted-background">
+  <section class="qh-window" aria-label="QuotAI quota history baseline">
+    <header class="qh-header">
+      <strong>QuotAI</strong>
+      <div class="qh-freshness" aria-label="Sample refresh times">
+        <span aria-label="Cursor refreshed 5 minutes ago"><i data-lucide="box" aria-hidden="true"></i><span>5m</span></span>
+        <span aria-label="Grok refreshed 5 minutes ago"><i data-lucide="circle" aria-hidden="true"></i><span>5m</span></span>
+        <span aria-label="Codex refreshed 5 minutes ago"><i data-lucide="aperture" aria-hidden="true"></i><span>5m</span></span>
+      </div>
+      <span class="qh-muted">Sample data</span>
+    </header>
+    <div class="qh-meters" aria-label="Current quotas"></div>
+    <div class="qh-dock">
+    <section class="qh-well" aria-label="Quota history chart">
+      <div class="qh-chart">
+        <svg class="qh-plot" role="img" aria-label="Quota used versus percentage of allowance window elapsed" tabindex="0"></svg>
+        <p class="qh-empty" hidden>Add a window to plot its quota history.</p>
+      </div>
+      <div class="qh-chart-toolbar">
+        <button type="button" class="qh-detach-button cursor-interaction">Open chart window</button>
+        <button type="button" class="qh-guide-button cursor-interaction" aria-pressed="true">Ideal pace</button>
+        <button type="button" class="qh-advanced-button cursor-interaction" aria-expanded="true" aria-controls="qh-advanced-controls">
+          <span class="qh-ellipsis" aria-hidden="true">⋯</span> Advanced
+        </button>
+      </div>
+      <div id="qh-advanced-controls">
+        <div class="qh-advanced-heading">
+          <h2>Quota history</h2>
+          <div class="qh-views" role="group" aria-label="Window selection layout">
+            <button type="button" data-view="browse" aria-pressed="true">History</button>
+            <button type="button" data-view="pickers" aria-pressed="false">Compare</button>
+          </div>
+        </div>
+        <aside class="qh-browser" aria-label="Saved quota windows"></aside>
+        <div class="qh-curves" aria-label="Plotted windows"></div>
+      </div>
+    </section>
+    </div>
+    <div class="qh-window-link" hidden>
+      <button type="button" class="qh-show-detached cursor-interaction">Show chart window</button>
+    </div>
+  </section>
+  <section class="qh-detached" aria-label="Separate QuotAI chart window" hidden>
+    <header class="qh-detached-title">
+      <h2>Quota chart</h2>
+      <button type="button" class="qh-attach-button cursor-interaction">Return to menu</button>
+    </header>
+    <div class="qh-detached-content"></div>
+  </section>
+</div>
+<style>
+#quotai-history-prototype {
+  color-scheme: light dark;
+  --qh-window: light-dark(#ebedf4,#262830);
+  --qh-card: light-dark(#e2e4ec,#2e303a);
+  --qh-sheet: light-dark(#eceef5,#282b34);
+  --qh-ink: light-dark(#252730,#e9ebf2);
+  --qh-muted: light-dark(#565b69,#bac0cc);
+  --qh-line: light-dark(#c9cdda,#474c5c);
+  --qh-soft: light-dark(#dadde7,#363945);
+  --qh-raised: light-dark(#f1f2f7,#454958);
+  --qh-accent: light-dark(#1270bd,#8bc6ff);
+  --qh-selection: light-dark(#d6deef,#353e55);
+  --qh-rail: light-dark(#c1c5d1,#454958);
+  --qh-clock: light-dark(#727785,#b2b8c7);
+  --qh-blue: light-dark(#087af3,#6faef9);
+  --qh-green: light-dark(#208c44,#6cd18c);
+  --qh-codex: light-dark(#007599,#66cef1);
+  --qh-grok: light-dark(#7e43b0,#cc9af1);
+  --qh-cursor: light-dark(#7050c3,#b399ff);
+  --qh-short: light-dark(#087e70,#63d0ba);
+  --qh-orange: light-dark(#a25415,#ffac68);
+  --qh-rose: light-dark(#a43963,#f18fb5);
+  color: var(--qh-ink);
+  font: 13px/1.33 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  padding: 12px;
+}
+#quotai-history-prototype * { box-sizing: border-box; }
+#quotai-history-prototype [hidden] { display: none !important; }
+#quotai-history-prototype h2, #quotai-history-prototype h3, #quotai-history-prototype p { margin: 0; }
+#quotai-history-prototype h2, #quotai-history-prototype h3 { font-size: 13px; font-weight: 650; }
+#quotai-history-prototype .qh-muted { color: var(--qh-muted); }
+#quotai-history-prototype .qh-window {
+  width: min(100%, 470px); margin: auto; padding: 10px 13px 13px;
+  background: var(--qh-window); border: 1px solid var(--qh-line); border-radius: 14px;
+  box-shadow: 0 8px 20px light-dark(#24293b20,#0005);
+}
+#quotai-history-prototype.qh-is-detached {
+  max-width: 970px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 310px) minmax(0, 1fr);
+  gap: 14px; align-items: start;
+}
+#quotai-history-prototype.qh-is-detached .qh-window { width: 100%; margin-block: 0; }
+#quotai-history-prototype .qh-detached {
+  min-width: 0; background: var(--qh-window); border: 1px solid var(--qh-line); border-radius: 12px;
+  overflow: hidden; box-shadow: 0 8px 20px light-dark(#24293b20,#0005);
+}
+#quotai-history-prototype .qh-detached-title {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 11px;
+  border-bottom: 1px solid var(--qh-line); background: var(--qh-soft);
+}
+#quotai-history-prototype .qh-window-link {
+  padding: 6px 2px 1px; border-top: 1px solid var(--qh-line);
+}
+#quotai-history-prototype .qh-detached-content { padding: 8px; }
+#quotai-history-prototype.qh-is-detached .qh-detach-button { display: none; }
+@media (max-width: 690px) {
+  #quotai-history-prototype.qh-is-detached { grid-template-columns: minmax(0,1fr); }
+  #quotai-history-prototype.qh-is-detached .qh-window { max-width: 470px; width: 100%; }
+}
+#quotai-history-prototype .qh-header { display: flex; gap: 9px; justify-content: space-between; align-items: center; min-height: 24px; padding: 0 2px 8px; border-bottom: 1px solid var(--qh-line); }
+#quotai-history-prototype .qh-header > strong { font-size: 12px; }
+#quotai-history-prototype .qh-header > span { font-size: 11px; }
+#quotai-history-prototype .qh-freshness { flex: 1; display: flex; gap: 6px; align-items: center; }
+#quotai-history-prototype .qh-freshness > span { display: flex; align-items: center; gap: 3px; color: var(--qh-muted); }
+#quotai-history-prototype .qh-freshness > span > span { padding: 1px 5px; background: var(--qh-soft); border-radius: 4px; font-size: 11px; font-variant-numeric: tabular-nums; }
+#quotai-history-prototype .qh-freshness svg, #quotai-history-prototype .qh-meter-name svg { width: 12px; height: 12px; color: var(--qh-muted); }
+#quotai-history-prototype .qh-meters { display: grid; gap: 6px; margin: 7px 0 8px; }
+#quotai-history-prototype .qh-meter { background: var(--qh-card); border-radius: 8px; padding: 7px 9px 6px; }
+#quotai-history-prototype .qh-meter-name { display: flex; align-items: center; gap: 5px; font-size: 12px; margin-bottom: 4px; }
+#quotai-history-prototype .qh-usage {
+  background: color-mix(in srgb,var(--meter-color) 20%,var(--qh-sheet));
+  min-height: 16px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  padding: 0 5px; position: relative; isolation: isolate; overflow: hidden; border-radius: 4px;
+  font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+#quotai-history-prototype .qh-usage-fill { position: absolute; inset: 0 auto 0 0; background: var(--meter-color); z-index: -1; }
+#quotai-history-prototype .qh-usage > span:first-child { color: light-dark(white,#151923); }
+#quotai-history-prototype .qh-usage > span:nth-child(3) { text-align: right; }
+#quotai-history-prototype .qh-time { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; margin-top: 4px; }
+#quotai-history-prototype .qh-tick { background: var(--qh-rail); border-radius: 3px; height: 4px; overflow: hidden; }
+#quotai-history-prototype .qh-tick i { display: block; height: 100%; background: var(--qh-clock); }
+#quotai-history-prototype .qh-time-mark { position: absolute; height: 21px; top: -19px; width: 1px; background: var(--qh-ink); box-shadow: 1px 0 var(--qh-sheet); }
+#quotai-history-prototype .qh-meter-foot { display: flex; justify-content: space-between; gap: 4px; margin-top: 3px; font-size: 11px; color: var(--qh-muted); }
+#quotai-history-prototype .qh-well { background: var(--qh-card); border: 1px solid var(--qh-line); border-radius: 8px; padding: 10px; }
+#quotai-history-prototype .qh-chart { position: relative; }
+#quotai-history-prototype .qh-plot { width: 100%; display: block; font: 11px -apple-system,BlinkMacSystemFont,sans-serif; touch-action: pan-y; }
+#quotai-history-prototype .qh-plot .grid { stroke: var(--qh-line); stroke-width: 1; stroke-dasharray: 2 3; }
+#quotai-history-prototype .qh-plot .axis-label { fill: var(--qh-muted); }
+#quotai-history-prototype .qh-plot .curve { fill: none; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
+#quotai-history-prototype .qh-plot .guide { stroke: var(--qh-muted); opacity: .6; stroke-width: 1; }
+#quotai-history-prototype .qh-plot .ideal { stroke: var(--qh-clock); opacity: .68; stroke-width: 1; stroke-dasharray: 4 3; }
+#quotai-history-prototype .qh-plot .pointer-area { fill: transparent; }
+#quotai-history-prototype .qh-empty { position: absolute; inset: 35% 12% auto; text-align: center; color: var(--qh-muted); pointer-events: none; }
+#quotai-history-prototype .qh-chart-toolbar { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; min-height: 24px; }
+#quotai-history-prototype .qh-guide-button { margin-left: auto; }
+#quotai-history-prototype button, #quotai-history-prototype select { font: inherit; color: inherit; }
+#quotai-history-prototype button { background: var(--qh-soft); border: 1px solid var(--qh-line); border-radius: 5px; padding: 2px 7px; min-height: 23px; }
+#quotai-history-prototype button:hover:not(:disabled) { background: var(--qh-raised); }
+#quotai-history-prototype :focus-visible { outline: 2px solid var(--qh-accent); outline-offset: 2px; }
+#quotai-history-prototype .qh-chart-toolbar button { font-size: 11px; }
+#quotai-history-prototype .qh-chart-toolbar button[aria-pressed="true"], #quotai-history-prototype .qh-chart-toolbar button[aria-expanded="true"] { background: var(--qh-selection); }
+#quotai-history-prototype .qh-ellipsis { font-weight: 700; margin-right: 2px; }
+#quotai-history-prototype .qh-advanced-heading { display: flex; flex-wrap: wrap; gap: 5px; justify-content: space-between; align-items: center; }
+#quotai-history-prototype #qh-advanced-controls { border-top: 1px solid var(--qh-line); padding-top: 7px; margin-top: 7px; }
+#quotai-history-prototype .qh-views { display: flex; gap: 1px; padding: 2px; border-radius: 6px; background: var(--qh-soft); }
+#quotai-history-prototype .qh-views button { background: transparent; font-size: 11px; min-height: 21px; border-color: transparent; }
+#quotai-history-prototype .qh-views button[aria-pressed="true"] { background: var(--qh-raised); border-color: var(--qh-line); font-weight: 600; }
+#quotai-history-prototype .qh-browser { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 5px 8px; align-items: center; margin-top: 6px; }
+#quotai-history-prototype .qh-browser h3 { font-weight: 500; font-size: 11px; }
+#quotai-history-prototype .qh-browser ol { grid-column: 1/-1; list-style: none; padding: 0; margin: 0; }
+#quotai-history-prototype .qh-browser li + li { border-top: 1px solid var(--qh-line); }
+#quotai-history-prototype .qh-browser button {
+  display: grid; grid-template-columns: minmax(0,1fr) auto 16px; align-items: center;
+  width: 100%; text-align: left; padding: 3px 5px; gap: 6px; font-size: 11px;
+  background: transparent; border: 0;
+}
+#quotai-history-prototype .qh-browser button[aria-pressed="true"] { background: var(--qh-selection); }
+#quotai-history-prototype .qh-browser button:hover { background: var(--qh-raised); }
+#quotai-history-prototype .qh-window-date { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#quotai-history-prototype .qh-browser button small { white-space: nowrap; color: var(--qh-muted); font-size: 11px; }
+#quotai-history-prototype .qh-action { text-align: center; font-size: 14px; line-height: 1; color: var(--qh-accent); }
+#quotai-history-prototype select { width: 100%; background: var(--qh-soft); border: 1px solid var(--qh-line); border-radius: 5px; padding: 2px 3px; min-width: 0; min-height: 24px; font-size: 11px; }
+#quotai-history-prototype .qh-curves { margin-top: 7px; }
+#quotai-history-prototype .qh-curves header { display: flex; gap: 5px; flex-wrap: wrap; justify-content: space-between; align-items: center; padding-bottom: 4px; font-size: 11px; }
+#quotai-history-prototype .qh-curves header h3 { flex: 1; font-size: 11px; }
+#quotai-history-prototype .qh-row { display: grid; grid-template-columns: 28px minmax(0,1fr) minmax(33px, auto) 23px; align-items: center; gap: 5px; padding: 4px 0; border-top: 1px solid var(--qh-line); }
+#quotai-history-prototype .qh-swatch { width: 20px; height: 10px; }
+#quotai-history-prototype .qh-swatch line { stroke-width: 2.5; }
+#quotai-history-prototype .qh-swatch-button { display: grid; place-items: center; min-width: 28px; padding: 0; }
+#quotai-history-prototype .qh-swatch-button[aria-expanded="true"] { background: var(--qh-selection); border-color: var(--qh-accent); }
+#quotai-history-prototype .qh-style-panel { grid-column: 2/-1; display: flex; flex-wrap: wrap; gap: 4px 9px; padding: 2px 0 3px; }
+#quotai-history-prototype .qh-style-panel label { display: flex; align-items: center; gap: 4px; font-size: 11px; }
+#quotai-history-prototype .qh-style-panel select { width: auto; }
+#quotai-history-prototype .qh-color-picker {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px;
+  font-size: 11px;
+}
+#quotai-history-prototype .qh-color-tile {
+  display: inline-grid; place-items: center;
+  min-width: 24px; min-height: 24px; padding: 2px;
+}
+#quotai-history-prototype .qh-color-tile[aria-pressed="true"] {
+  border-color: var(--qh-accent); box-shadow: 0 0 0 1px var(--qh-accent) inset;
+}
+#quotai-history-prototype .qh-color-tile-fill {
+  display: grid; place-items: center; min-width: 18px; height: 16px; border-radius: 2px;
+  white-space: nowrap; font-size: 10px; font-weight: 700;
+  background: var(--qh-tile-color); color: light-dark(#fff,#18232c);
+}
+#quotai-history-prototype .qh-color-tile[data-color=""] .qh-color-tile-fill { padding: 0 3px; }
+@media (pointer: coarse) {
+  #quotai-history-prototype .qh-color-tile { min-width: 39px; }
+}
+
+#quotai-history-prototype .qh-row strong { display: block; font-size: 11px; font-weight: 600; }
+#quotai-history-prototype .qh-row small { display: block; color: var(--qh-muted); font-size: 11px; }
+#quotai-history-prototype .qh-reading { font-size: 11px; font-variant-numeric: tabular-nums; text-align: right; }
+#quotai-history-prototype .qh-remove { font-size: 14px; padding: 0 4px; }
+#quotai-history-prototype .qh-pickers { display: grid; grid-template-columns: minmax(78px,.8fr) minmax(0,1.2fr); gap: 2px 4px; }
+#quotai-history-prototype .qh-pickers small { grid-column: 1/-1; }
+@media (max-width: 385px) {
+  #quotai-history-prototype { padding: 3px; }
+  #quotai-history-prototype .qh-window { padding-inline: 8px; }
+  #quotai-history-prototype .qh-well { padding-inline: 7px; }
+  #quotai-history-prototype .qh-pickers { grid-template-columns: 1fr; }
+}
+@media (pointer: coarse) {
+  #quotai-history-prototype button, #quotai-history-prototype select { min-height: 39px; }
+}
+</style>
+<script>
+(() => {
+  const root = document.getElementById('quotai-history-prototype');
+  if (!root || root.dataset.ready) return;
+  root.dataset.ready = 'true';
+  const panel = root.querySelector('.qh-window');
+  const chart = root.querySelector('.qh-plot');
+  const browser = root.querySelector('.qh-browser');
+  const legend = root.querySelector('.qh-curves');
+  const bounds = { left: 37, top: 18, right: 408, bottom: 168 };
+  const providerInks = { codex: '--qh-codex', grok: '--qh-grok', cursor: '--qh-cursor', short: '--qh-short' };
+  const providerIcons = { cursor: 'cursor.png', grok: 'grok.png', codex: 'codex.svg', short: 'codex.svg' };
+  function providerIcon(id) {
+    return $('img', { src: '../dropdown/avatars/' + providerIcons[id], alt: '', width: 12, height: 12 });
+  }
+  const lineColors = {
+    cyan: ['Cyan', '--qh-codex'], violet: ['Violet', '--qh-grok'], indigo: ['Indigo', '--qh-cursor'],
+    teal: ['Teal', '--qh-short'], orange: ['Orange', '--qh-orange'], rose: ['Rose', '--qh-rose']
+  };
+  const linePatterns = {
+    solid: ['Solid', ''], dashed: ['Dashed', '8 5'], dotted: ['Dotted', '2 4'], dashdot: ['Dash-dot', '10 4 2 4']
+  };
+  const styles = new Map();
+  let editingStyle = null;
+  let showIdeal = true;
+  let advancedOpen = true;
+  let detached = false;
+  const chartWell = root.querySelector('.qh-well');
+  const dock = root.querySelector('.qh-dock');
+  const detachedWindow = root.querySelector('.qh-detached');
+  const detachedContent = root.querySelector('.qh-detached-content');
+  const windowLink = root.querySelector('.qh-window-link');
+  const attachButton = root.querySelector('.qh-attach-button');
+  const detachButton = root.querySelector('.qh-detach-button');
+  const dashes = ['', '8 5', '2 4', '13 4 2 4', '5 4', '1 3'];
+  const quotas = [
+    { id: 'codex', name: 'Codex · Weekly', dates: ['2–9 Dec 2026','25 Nov–2 Dec 2026','18–25 Nov 2026','11–18 Nov 2026','4–11 Nov 2026'], ends: [55,91,69,88,76], progress: 72 },
+    { id: 'grok', name: 'Grok Bot · Weekly', dates: ['3–10 Dec 2026','26 Nov–3 Dec 2026','19–26 Nov 2026','12–19 Nov 2026'], ends: [38,73,91,61], progress: 57 },
+    { id: 'cursor', name: 'Cursor Models', dates: ['19 Nov–19 Dec 2026','19 Oct–19 Nov 2026','19 Sep–19 Oct 2026'], ends: [44,82,74], progress: 60 },
+    { id: 'short', name: 'Codex · 5-hour', dates: ['7 Dec 2026, 10:00–15:00','7 Dec 2026, 04:40–09:40','6–7 Dec 2026, 19:00–00:00','6 Dec 2026, 11:00–16:00'], ends: [54,99,62,83], progress: 46 }
+  ];
+  const quotaByID = new Map(quotas.map(quota => [quota.id, quota]));
+  const windows = new Map();
+  const $ = (tag, attributes = {}) => {
+    const element = document.createElement(tag);
+    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+    return element;
+  };
+  function makeSamples(terminal, end, seed, gap) {
+    const usage = [0];
+    for (let i = 1; i <= 88; i++) {
+      const pattern = (i * 17 + seed * 23) % 29;
+      const phase = i / 88;
+      const pace = [
+        phase < .25 ? 1.9 : phase < .68 ? .35 : 1.35,
+        phase < .3 ? .55 : phase < .62 ? 1.7 : .95,
+        phase < .45 ? 1.7 : phase < .76 ? .6 : .85,
+        phase < .24 ? .9 : phase < .72 ? .55 : 2.5
+      ][seed % 4];
+      usage.push(usage[i - 1] + (pattern < 9 ? 0 : (pattern - 8) * pace));
+    }
+    const total = usage.at(-1);
+    return usage.map((value, index) => {
+      const elapsed = index * end / 88;
+      return { x: elapsed, y: value * terminal / total };
+    }).filter(point => !gap || point.x <= 39 || point.x >= 54);
+  }
+  function compact(points) {
+    const cells = new Map();
+    for (const { x, y } of points) cells.set(Math.round(x), { x: Math.round(x), y: Math.round(y) });
+    return [...cells.values()];
+  }
+  quotas.forEach((quota, quotaIndex) => {
+    quota.windows = quota.dates.map((date, index) => {
+      const progress = index === 0 ? quota.progress : 100;
+      const gap = quota.id === 'grok' && index === 1;
+      const isCompact = index >= 2;
+      const points = makeSamples(quota.ends[index], progress, quotaIndex * 7 + index + 1, gap);
+      const window = {
+        id: quota.id + '-' + index, quota: quota.id, index, date, gap, isCompact,
+        points: isCompact ? compact(points) : points
+      };
+      windows.set(window.id, window);
+      return window;
+    });
+  });
+  const defaultMode = new URLSearchParams(location.search).get('variant') === 'pickers' ? 'pickers' : 'browse';
+  let mode = defaultMode;
+  let browseQuota = 'codex';
+  let browsed = 'codex-0';
+  let selected = [];
+  let cursor = null;
+  let cursorLayer;
+  const plottedClass = index => index === 0 ? 'Current' : index === 1 ? 'Previous' : 'Archived';
+  const resolution = item => item.isCompact ? '1% steps' : 'Full resolution';
+  const dateLabel = item => plottedClass(item.index) + ' · ' + item.date;
+  const ink = id => 'var(' + (lineColors[styles.get(id)?.color]?.[1] ?? providerInks[windows.get(id).quota]) + ')';
+  const dash = id => linePatterns[styles.get(id)?.pattern]?.[1] ?? dashes[windows.get(id).index % dashes.length];
+  const x = value => bounds.left + value / 100 * (bounds.right - bounds.left);
+  const y = value => bounds.bottom - value / 100 * (bounds.bottom - bounds.top);
+
+  function save() {
+    const data = { mode, browseQuota, detached, selected: [...selected], styles: Object.fromEntries(styles) };
+    window.openai?.setWidgetState?.({ modelContent: data, privateContent: null })?.catch?.(() => {});
+  }
+  function load(state) {
+    const data = state?.modelContent ?? state;
+    if (!Array.isArray(data?.selected)) return;
+    selected = [...new Set(data.selected.filter(id => windows.has(id)))];
+    if (quotaByID.has(data.browseQuota)) browseQuota = data.browseQuota;
+    browsed = quotaByID.get(browseQuota).windows[0].id;
+    if (['browse','pickers'].includes(data.mode)) mode = data.mode;
+    if (typeof data.detached === 'boolean') detached = data.detached;
+    styles.clear();
+    for (const id of selected) {
+      const style = data.styles?.[id];
+      if (!style) continue;
+      styles.set(id, {
+        color: Object.hasOwn(lineColors, style.color) ? style.color : '',
+        pattern: Object.hasOwn(linePatterns, style.pattern) ? style.pattern : ''
+      });
+    }
+    if (!selected.includes(editingStyle)) editingStyle = null;
+  }
+  function add(id) {
+    if (selected.includes(id)) return;
+    selected.push(id);
+  }
+  function remove(id) {
+    selected = selected.filter(other => other !== id);
+    styles.delete(id);
+    if (editingStyle === id) editingStyle = null;
+  }
+  function replace(id, next) {
+    if (id === next || selected.includes(next)) return;
+    selected = selected.map(other => other === id ? next : other);
+    if (styles.has(id)) {
+      styles.set(next, styles.get(id));
+      styles.delete(id);
+    }
+    if (editingStyle === id) editingStyle = next;
+  }
+
+  function selectBox(label, options, value) {
+    const field = $('select', { 'aria-label': label, class: 'cursor-interaction' });
+    for (const item of options) {
+      const option = new Option(item.label, item.value, false, item.value === value);
+      option.disabled = Boolean(item.disabled);
+      field.append(option);
+    }
+    return field;
+  }
+
+  function renderBrowser() {
+    browser.hidden = mode !== 'browse';
+    browser.replaceChildren();
+    if (browser.hidden) return;
+    const heading = $('h3', { id: 'qh-label-browse' });
+    heading.textContent = 'Browse by quota';
+    const picker = selectBox('Browse by quota', quotas.map(quota => ({ label: quota.name, value: quota.id })), browseQuota);
+    picker.addEventListener('change', () => {
+      browseQuota = picker.value;
+      browsed = quotaByID.get(browseQuota).windows[0].id;
+      commit(() => browser.querySelector('select'));
+    });
+    const list = $('ol');
+    quotaByID.get(browseQuota).windows.forEach(item => {
+      const entry = $('li');
+      const button = $('button', {
+        type: 'button', 'data-window': item.id, 'aria-pressed': browsed === item.id
+      });
+      const text = $('span', { class: 'qh-window-date' });
+      text.textContent = (browsed === item.id ? '● ' : '') + item.date;
+      const detail = $('small');
+      detail.textContent = item.isCompact ? 'Archived · compacted' : plottedClass(item.index);
+      button.append(text, detail);
+      button.addEventListener('click', () => {
+        browsed = item.id;
+        commit(() => browser.querySelector('[data-window="' + item.id + '"]'));
+      });
+      const active = selected.includes(item.id);
+      const action = $('button', { type: 'button', class: 'qh-action', 'aria-label': 'Add to Compare: ' + item.date });
+      action.textContent = active ? '✓' : '+';
+      action.disabled = active;
+      action.addEventListener('click', () => { add(item.id); commit(); });
+      entry.style.display = 'flex';
+      entry.style.gap = '4px';
+      button.style.flex = '1';
+      action.style.width = '26px';
+      entry.append(button, action);
+      list.append(entry);
+    });
+    heading.prepend(providerIcon(browseQuota), document.createTextNode(' '));
+    browser.append(heading, picker, list);
+  }
+
+  function mark(tag, attributes = {}, text) {
+    const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name,value);
+    if (text !== undefined) element.textContent = text;
+    return element;
+  }
+
+  const visibleWindows = () => mode === 'browse' ? [browsed] : selected;
+
+  function renderChart() {
+    const width = Math.max(240, Math.round(chart.getBoundingClientRect().width));
+    bounds.right = width - 16;
+    chart.setAttribute('viewBox', '0 0 ' + width + ' 201');
+    const nodes = [];
+    if (showIdeal) nodes.push(mark('line', { class: 'ideal', x1:x(0), y1:y(0), x2:x(100), y2:y(100) }));
+    for (const value of [0,25,50,75,100]) {
+      nodes.push(mark('line',{ class:'grid', x1:bounds.left, x2:bounds.right, y1:y(value), y2:y(value) }));
+      nodes.push(mark('line',{ class:'grid', x1:x(value), x2:x(value), y1:bounds.top, y2:bounds.bottom }));
+      nodes.push(mark('text',{ class:'axis-label', x:x(value), y:185, 'text-anchor':'middle' }, value + '%'));
+      nodes.push(mark('text',{ class:'axis-label', x:30, y:y(value)+4, 'text-anchor':'end' }, value + '%'));
+    }
+    nodes.push(mark('text',{ class:'axis-label', x:bounds.left, y:10 },'Quota used'));
+    nodes.push(mark('text',{ class:'axis-label', x:bounds.right, y:198, 'text-anchor':'end' },'Window elapsed'));
+    for (const id of visibleWindows()) {
+      const item = windows.get(id);
+      const path = item.points.map((point,index) => {
+        const disconnected = index === 0;
+        return (disconnected ? 'M' : 'L') + x(point.x).toFixed(2) + ' ' + y(point.y).toFixed(2);
+      }).join(' ');
+      nodes.push(mark('path',{ class:'curve', d:path, stroke:ink(id), 'stroke-dasharray':dash(id), 'data-curve':id }));
+      const last = item.points.at(-1);
+      nodes.push(mark('circle',{ cx:x(last.x), cy:y(last.y), r:3.6, fill:ink(id) }));
+    }
+    cursorLayer = mark('g', { 'aria-hidden': 'true' });
+    nodes.push(cursorLayer);
+    nodes.push(mark('rect',{ class:'pointer-area', x:bounds.left, y:bounds.top, width:bounds.right-bounds.left, height:bounds.bottom-bounds.top }));
+    chart.replaceChildren(...nodes);
+    root.querySelector('.qh-empty').hidden = visibleWindows().length !== 0;
+  }
+
+  function styleControls(id, label) {
+    const panel = $('div', { class: 'qh-style-panel', id: 'qh-style-' + id });
+    const current = styles.get(id) ?? { color: '', pattern: '' };
+    function choose(key, value, selector) {
+      const style = { ...current, [key]: value };
+      if (style.color || style.pattern) styles.set(id, style); else styles.delete(id);
+      commit(() => legend.querySelector('#qh-style-' + id + ' ' + selector));
+    }
+
+    const colors = $('div', { class: 'qh-color-picker', role: 'group', 'aria-label': 'Color for ' + label });
+    const colorLabel = $('span', { 'aria-hidden': 'true' });
+    colorLabel.textContent = 'Color';
+    colors.append(colorLabel);
+    const palette = [['', ['Auto', providerInks[windows.get(id).quota]]], ...Object.entries(lineColors)];
+    for (const [value, [name, color]] of palette) {
+      const active = current.color === value;
+      const token = value ? name : 'Automatic color';
+      const tile = $('button', {
+        type: 'button', class: 'qh-color-tile cursor-interaction', 'data-color': value,
+        'aria-label': token + ' for ' + label, 'aria-pressed': active, 'data-tooltip': token
+      });
+      const fill = $('span', { class: 'qh-color-tile-fill', 'aria-hidden': 'true' });
+      fill.style.setProperty('--qh-tile-color', 'var(' + color + ')');
+      fill.textContent = value ? (active ? '✓' : '') : 'Auto';
+      tile.append(fill);
+      tile.addEventListener('click', () => choose('color', value, '[data-color="' + value + '"]'));
+      colors.append(tile);
+    }
+
+    const lineLabel = $('label');
+    lineLabel.textContent = 'Line';
+    const patternOptions = [{ label: 'Window pattern', value: '' }, ...Object.entries(linePatterns).map(([value, option]) => ({
+      label: option[0], value
+    }))];
+    const line = selectBox('Line for ' + label, patternOptions, current.pattern);
+    line.dataset.styleKey = 'pattern';
+    line.addEventListener('change', () => choose('pattern', line.value, '[data-style-key="pattern"]'));
+    lineLabel.append(line);
+    panel.append(colors, lineLabel);
+    return panel;
+  }
+
+  function renderLegend() {
+    const header = $('header');
+    const title = $('h3');
+    title.textContent = mode === 'browse' ? quotaByID.get(windows.get(browsed).quota).name : 'Plotted windows';
+    const cursorLabel = $('span', { class: 'qh-muted qh-cursor-label' });
+    header.append(title,cursorLabel);
+    if (mode === 'pickers') {
+      const button = $('button', { type:'button', class:'cursor-interaction' });
+      button.textContent = 'Add curve';
+      button.disabled = selected.length === windows.size;
+      button.addEventListener('click', () => {
+        const next = quotas.flatMap(quota => quota.windows).find(item => !selected.includes(item.id));
+        if (next) {
+          add(next.id);
+          commit(() => legend.querySelector('[data-row="' + next.id + '"] select'));
+        }
+      });
+      header.append(button);
+    }
+    const rows = (mode === 'browse' ? [] : selected).map(id => {
+      const item = windows.get(id);
+      const quota = quotaByID.get(item.quota);
+      const row = $('div',{ class:'qh-row', 'data-row':id });
+      const swatch = mark('svg',{ class:'qh-swatch', viewBox:'0 0 26 12', 'aria-hidden':'true' });
+      swatch.append(mark('line',{ x1:0,x2:26,y1:6,y2:6,stroke:ink(id),'stroke-dasharray':dash(id) }));
+      const curveLabel = quota.name + ', ' + item.date;
+      const swatchButton = $('button', {
+        type: 'button', class: 'qh-swatch-button cursor-interaction',
+        'aria-label': 'Style ' + curveLabel, 'data-tooltip': 'Edit curve color and line pattern',
+        'aria-expanded': editingStyle === id
+      });
+      if (editingStyle === id) swatchButton.setAttribute('aria-controls', 'qh-style-' + id);
+      swatchButton.append(swatch);
+      swatchButton.addEventListener('click', () => {
+        editingStyle = editingStyle === id ? null : id;
+        renderLegend();
+        renderCursor();
+        legend.querySelector('[data-row="' + id + '"] .qh-swatch-button')?.focus();
+      });
+      const info = $('div');
+      const detail = $('small');
+      if (mode === 'browse') {
+        const label = $('strong');
+        label.textContent = quota.name;
+        detail.textContent = dateLabel(item) + (item.isCompact ? ' · 1% steps' : '');
+        info.append(label,detail);
+      } else {
+        info.className = 'qh-pickers';
+        const quotaPicker = selectBox('Quota for ' + dateLabel(item), quotas.map(candidate => ({
+          label: candidate.name, value: candidate.id,
+          disabled: candidate.id !== item.quota && candidate.windows.every(window => selected.includes(window.id))
+        })), item.quota);
+        const windowPicker = selectBox('Window for ' + quota.name + ', ' + item.date, quota.windows.map(candidate => ({
+          label: dateLabel(candidate), value: candidate.id, disabled: candidate.id !== id && selected.includes(candidate.id)
+        })), id);
+        quotaPicker.addEventListener('change', () => {
+          const next = quotaByID.get(quotaPicker.value).windows.find(candidate => !selected.includes(candidate.id) || candidate.id === id);
+          if (next) {
+            replace(id,next.id);
+            commit(() => legend.querySelector('[data-row="' + next.id + '"] select'));
+          }
+        });
+        windowPicker.addEventListener('change', () => {
+          const nextID = windowPicker.value;
+          replace(id,nextID);
+          commit(() => legend.querySelector('[data-row="' + nextID + '"] select:nth-child(2)'));
+        });
+        info.append(quotaPicker,windowPicker);
+        if (item.isCompact) {
+          detail.textContent = '1% steps';
+          info.append(detail);
+        }
+      }
+      const reading = $('span', { class:'qh-reading', 'data-reading':id });
+      const button = $('button', {
+        type:'button', class:'qh-remove cursor-interaction', 'aria-label':'Remove ' + quota.name + ', ' + item.date
+      });
+      button.textContent = '×';
+      button.addEventListener('click', () => {
+        remove(id);
+        commit(() => legend.querySelector('button') ?? browser.querySelector('select'));
+      });
+      row.append(swatchButton,info,reading,button);
+      if (editingStyle === id) row.append(styleControls(id, curveLabel));
+      return row;
+    });
+    if (mode === 'browse') {
+      title.prepend(providerIcon(windows.get(browsed).quota), document.createTextNode(' '));
+      const reading = $('span', { class: 'qh-reading', 'data-reading': browsed });
+      header.append(reading);
+    }
+    legend.replaceChildren(header, ...rows);
+  }
+
+  function renderCursor() {
+    cursorLayer.replaceChildren();
+    const indicator = legend.querySelector('.qh-cursor-label');
+    indicator.textContent = cursor === null ? 'Last saved readings' : cursor + '% elapsed';
+    if (cursor !== null) cursorLayer.append(mark('line',{
+      class:'guide', x1:x(cursor),x2:x(cursor),y1:bounds.top,y2:bounds.bottom
+    }));
+    for (const id of visibleWindows()) {
+      const item = windows.get(id);
+      const last = item.points.at(-1);
+      const missing = cursor !== null && (cursor > last.x || cursor < item.points[0].x);
+      const reading = cursor === null ? last : (missing ? null : [...item.points].reverse().find(point => point.x <= cursor + 0.00001));
+      const label = legend.querySelector('[data-reading="' + id + '"]');
+      if (!label) continue;
+      label.textContent = reading ? reading.y.toFixed(item.isCompact ? 0 : 1) + '%' : '—';
+      label.setAttribute('aria-label', reading ? label.textContent + ' used at ' + reading.x.toFixed(item.isCompact ? 0 : 1) + '% elapsed' : 'No recorded reading here');
+      if (cursor !== null && reading) {
+        cursorLayer.append(mark('circle',{ cx:x(reading.x),cy:y(reading.y),r:4,fill:ink(id),stroke:'var(--qh-sheet)','stroke-width':1.5 }));
+      }
+    }
+  }
+  function renderWindowPosition() {
+    root.classList.toggle('qh-is-detached', detached);
+    detachedWindow.hidden = !detached;
+    windowLink.hidden = !detached;
+    const target = detached ? detachedContent : dock;
+    if (chartWell.parentElement !== target) target.append(chartWell);
+  }
+
+  function render() {
+    renderWindowPosition();
+    panel.dataset.view = mode;
+    for (const button of root.querySelectorAll('[data-view]')) {
+      if (button.tagName === 'BUTTON') button.setAttribute('aria-pressed',String(button.dataset.view === mode));
+    }
+    renderBrowser();
+    renderChart();
+    renderLegend();
+    renderCursor();
+  }
+  function commit(focus) {
+    cursor = null;
+    render();
+    save();
+    focus?.()?.focus();
+  }
+
+  detachButton.addEventListener('click', () => {
+    detached = true;
+    commit(() => attachButton);
+  });
+  attachButton.addEventListener('click', () => {
+    detached = false;
+    commit(() => detachButton);
+  });
+  root.querySelector('.qh-show-detached').addEventListener('click', () => attachButton.focus());
+
+  const advancedButton = root.querySelector('.qh-advanced-button');
+  const advanced = root.querySelector('#qh-advanced-controls');
+  advancedButton.addEventListener('click', () => {
+    advancedOpen = !advancedOpen;
+    advanced.hidden = !advancedOpen;
+    advancedButton.setAttribute('aria-expanded', String(advancedOpen));
+  });
+  const guideButton = root.querySelector('.qh-guide-button');
+  guideButton.addEventListener('click', () => {
+    showIdeal = !showIdeal;
+    guideButton.setAttribute('aria-pressed', String(showIdeal));
+    renderChart();
+    renderCursor();
+  });
+
+  root.querySelector('.qh-views').addEventListener('click', event => {
+    const button = event.target.closest('button[data-view]');
+    if (!button) return;
+    mode = button.dataset.view;
+    commit();
+  });
+  chart.addEventListener('pointermove', event => {
+    const native = chart.createSVGPoint();
+    native.x = event.clientX;
+    native.y = event.clientY;
+    const point = native.matrixTransform(chart.getScreenCTM().inverse());
+    cursor = point.x < bounds.left || point.x > bounds.right || point.y < bounds.top || point.y > bounds.bottom
+      ? null : Math.round((point.x - bounds.left) * 100 / (bounds.right - bounds.left));
+    renderCursor();
+  });
+  chart.addEventListener('pointerleave', () => { cursor = null; renderCursor(); });
+  chart.addEventListener('keydown', event => {
+    const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+    if (!step && event.key !== 'Escape') return;
+    event.preventDefault();
+    cursor = step ? Math.max(0, Math.min(100, (cursor ?? 50) + step)) : null;
+    renderCursor();
+  });
+  chart.addEventListener('blur', () => { cursor = null; renderCursor(); });
+  function renderMeters() {
+    const homes = [
+      { id:'cursor', name:'Cursor', label:'Cursor Models', icon:'box', segments:30, reset:'19 Dec, 12:00', color:'--qh-green' },
+      { id:'grok', name:'Grok Bot', label:'Weekly', icon:'circle', segments:7, reset:'10 Dec, 12:00', color:'--qh-blue' },
+      { id:'codex', name:'Codex', label:'Weekly', icon:'aperture', segments:7, reset:'9 Dec, 12:00', color:'--qh-blue' }
+    ];
+    const rows = homes.map(home => {
+      const quota = quotaByID.get(home.id);
+      const used = quota.ends[0];
+      const card = $('section', {class:'qh-meter', 'aria-label':home.name + ' current usage'});
+      card.style.setProperty('--meter-color', 'var(' + home.color + ')');
+      const name = $('div', {class:'qh-meter-name'});
+      const icon = providerIcon(home.id);
+      const title = $('strong');
+      title.textContent = home.name;
+      name.append(icon,title);
+      const track = $('div', {class:'qh-usage'});
+      for (const label of [used + '% used', home.label, (100 - used) + '% left']) {
+        const item = $('span');
+        item.textContent = label;
+        track.append(item);
+      }
+      const fill = $('i', {class:'qh-usage-fill', 'aria-hidden':'true'});
+      fill.style.width = used + '%';
+      track.append(fill);
+      const time = $('div', {class:'qh-time','aria-hidden':'true'});
+      for (let i = 0; i < home.segments; i++) {
+        const tick = $('span', {class:'qh-tick'});
+        const elapsed = $('i');
+        elapsed.style.width = Math.min(100, Math.max(0, quota.progress * home.segments - i * 100)) + '%';
+        tick.append(elapsed);
+        time.append(tick);
+      }
+      const marker = $('span', {class:'qh-time-mark'});
+      marker.style.left = quota.progress + '%';
+      time.append(marker);
+      const footer = $('div', {class:'qh-meter-foot'});
+      const elapsed = $('span');
+      elapsed.textContent = quota.progress + '% elapsed';
+      const reset = $('span');
+      reset.textContent = 'Resets ' + home.reset;
+      footer.append(elapsed,reset);
+      card.append(name,track,time,footer);
+      return card;
+    });
+    root.querySelector('.qh-meters').replaceChildren(...rows);
+    if (globalThis.lucide) lucide.createIcons({ attrs: { width: 12, height: 12 } });
+  }
+
+  renderMeters();
+  load(window.openai?.widgetState);
+  window.addEventListener('openai:set_globals', event => {
+    if (event.detail?.globals?.widgetState) {
+      load(event.detail.globals.widgetState);
+      render();
+    }
+  });
+  render();
+  let previousWidth = chart.clientWidth;
+  new ResizeObserver(() => {
+    if (chart.clientWidth === previousWidth) return;
+    previousWidth = chart.clientWidth;
+    renderChart();
+    renderCursor();
+  }).observe(chart);
+})();
+</script>
+
+</html>

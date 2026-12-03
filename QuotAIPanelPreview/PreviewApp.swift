@@ -6,9 +6,8 @@ import QuotAICore
 /// Design-preview host for `MenuBarWindowPanel` plus a real menu-bar status item.
 ///
 /// Compiles the real panel sources (shared with the `QuotAI` target) against a seeded
-/// `QuotaStore` — no network, no keychain. Codex **Exhausted** drives the proposed
-/// 5h lockout reveal on the system menu-bar dial (local clock only). Shipping
-/// `QuotAI` MenuBarExtra is not wired to lockout reveal yet.
+/// `QuotaStore` — no network, no keychain. Codex **Exhausted** drives the 5h wait-motif
+/// lockout reveal on the system menu-bar dial (local clock only).
 @main
 struct QuotAIPanelPreviewApp: App {
     @NSApplicationDelegateAdaptor(PreviewAppDelegate.self) private var appDelegate
@@ -25,10 +24,17 @@ struct QuotAIPanelPreviewApp: App {
 
         MenuBarExtra {
             PreviewMenuBarPanel(session: session)
+                .modifier(MenuBarWindowChrome())
         } label: {
             PreviewMenuBarIcon(session: session)
         }
         .menuBarExtraStyle(.window)
+
+        Window("Quota Chart", id: QuotaHistoryModel.detachedWindowID) {
+            DetachedQuotaHistoryChart(store: session.store, history: session.historyBrowser)
+        }
+        .defaultSize(width: 650, height: 500)
+        .windowResizability(.contentSize)
     }
 }
 
@@ -71,6 +77,7 @@ final class PreviewAppDelegate: NSObject, NSApplicationDelegate {
 @MainActor
 final class PanelPreviewSession: ObservableObject {
     let store: QuotaStore
+    let historyBrowser = QuotaHistoryModel()
 
     @Published var codexBlock = "Normal"
     @Published var lockoutLeftMinutes = 60.0
@@ -82,6 +89,8 @@ final class PanelPreviewSession: ObservableObject {
     @Published var revealTick = 0
     /// Exhausted dial center shows compact lockout countdown when on.
     @Published var showLockoutTimeout = true
+    /// Menu-bar icon color mode for lockout palette (byLevel → red cover; mono → gray cover).
+    @Published var iconColorMode: IconColorMode = .byLevel
 
     private var revealTimer: AnyCancellable?
     private var storeBag: AnyCancellable?
@@ -107,11 +116,12 @@ final class PanelPreviewSession: ObservableObject {
 
     var lockoutTimeoutLabel: String? {
         guard lockoutActive, showLockoutTimeout else { return nil }
-        let seconds = lockoutRemainingSeconds
-        if seconds < 1 { return "↻" }
-        // Tick visibly: seconds under 1m, otherwise compact RemainingTime (1h → 59m → …).
-        if seconds < 60 { return "\(Int(seconds.rounded(.down)))s" }
-        return RemainingTime.format(seconds: seconds)
+        return RemainingTime.lockoutStack(seconds: lockoutRemainingSeconds).joined(separator: "\n")
+    }
+
+    var lockoutBesideStack: [String]? {
+        guard lockoutActive, showLockoutTimeout else { return nil }
+        return RemainingTime.lockoutStack(seconds: lockoutRemainingSeconds)
     }
 
     init() {
@@ -250,6 +260,7 @@ private struct PanelPreviewRoot: View {
 
             MenuBarWindowPanel(
                 store: session.store,
+                historyBrowser: session.historyBrowser,
                 showOtherModels: true,
                 corridorAlertsEnabled: true,
                 cursorThresholds: .default,
@@ -266,26 +277,98 @@ private struct PanelPreviewRoot: View {
 private struct LockoutRevealControls: View {
     @ObservedObject var session: PanelPreviewSession
 
+    /// Fixed sample dial for the Color | Mono comparison strip.
+    private static func sampleLockout(
+        pct: Double,
+        mode: IconColorMode,
+        stack: [String]?
+    ) -> NSImage {
+        let dial = RingIcon.Dial(
+            avatar: .codex,
+            showAvatar: true,
+            usedPcts: [nil],
+            brandColors: [nil],
+            avatarColor: .white,
+            elapsedPct: nil,
+            remaining: nil,
+            lockoutBesideStack: stack,
+            displayedUsedIndex: 0,
+            blinkOff: [false],
+            lockoutRevealPct: pct,
+            lockoutRevealBright: .waitMotif,
+            paleReading: false
+        )
+        return RingIcon.image(
+            dials: [dial],
+            showAvatarsBeside: true,
+            showUsedPercent: false,
+            showElapsedPercent: false,
+            showRemainingBeside: true,
+            ringCenter: .none,
+            colorMode: mode,
+            foreground: .white
+        )
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("5h lockout reveal · local timer · preview only")
+            Text("5h lockout reveal · wait motif · local timer")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
 
-            Text("Outer elapsed stays normal. The pie reveals post-timeout quota color (on-pace green) for weekly used, plus the center Codex icon.")
+            Text("Unrevealed cover + crown/pushers + coffee cutout vanish as the pie grows. Revealed = Codex in beside-grey. By pace → red cover; Monochrome → gray cover.")
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Toggle("Show timeout timer", isOn: $session.showLockoutTimeout)
+            Picker("Color mode", selection: $session.iconColorMode) {
+                Text("By pace · red").tag(IconColorMode.byLevel)
+                Text("Monochrome · gray").tag(IconColorMode.monochrome)
+            }
+            .pickerStyle(.segmented)
+            .font(.system(size: 11))
+            .onChange(of: session.iconColorMode) { _, _ in
+                session.revealTick &+= 1
+            }
+
+            // Side-by-side samples at the live scrub so both palettes stay visible.
+            HStack(spacing: 16) {
+                VStack(spacing: 4) {
+                    Image(nsImage: Self.sampleLockout(
+                        pct: session.revealFraction,
+                        mode: .byLevel,
+                        stack: session.lockoutBesideStack
+                    ))
+                    .interpolation(.high)
+                    Text("By pace")
+                        .font(.system(size: 9))
+                        .foregroundStyle(.secondary)
+                }
+                VStack(spacing: 4) {
+                    Image(nsImage: Self.sampleLockout(
+                        pct: session.revealFraction,
+                        mode: .monochrome,
+                        stack: session.lockoutBesideStack
+                    ))
+                    .interpolation(.high)
+                    Text("Monochrome")
+                        .font(.system(size: 9))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 2)
+            .id("\(session.revealTick)-samples")
+
+            Toggle("Show beside timeout stack", isOn: $session.showLockoutTimeout)
                 .toggleStyle(.checkbox)
                 .font(.system(size: 11))
                 .onChange(of: session.showLockoutTimeout) { _, _ in
                     session.revealTick &+= 1
                 }
             Text(session.showLockoutTimeout
-                 ? "Center · \(session.lockoutTimeoutLabel ?? "—") (on top of icon reveal)"
-                 : "Center · Codex icon reveal")
+                 ? "Beside · \(session.lockoutTimeoutLabel?.replacingOccurrences(of: "\n", with: " ") ?? "—")"
+                 : "Beside · hidden")
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
 
@@ -359,6 +442,7 @@ private struct PreviewMenuBarPanel: View {
 
             MenuBarWindowPanel(
                 store: session.store,
+                historyBrowser: session.historyBrowser,
                 showOtherModels: true,
                 corridorAlertsEnabled: true,
                 cursorThresholds: .default,
@@ -378,7 +462,7 @@ private struct PreviewMenuBarIcon: View {
     var body: some View {
         Image(nsImage: dialImage())
             .interpolation(.high)
-            .id("\(session.revealTick)-\(session.showLockoutTimeout)")
+            .id("\(session.revealTick)-\(session.showLockoutTimeout)-\(session.iconColorMode.rawValue)")
     }
 
     private func dialImage() -> NSImage {
@@ -427,24 +511,11 @@ private struct PreviewMenuBarIcon: View {
 
         let shortColor: NSColor? = (pair.short.usedPercent ?? 0) >= 100 ? exhaustedRed : onPaceGreen
         let weeklyColor: NSColor? = (pair.long.usedPercent ?? 0) >= 100 ? exhaustedRed : onPaceGreen
-        var weeklyPeriod = period(pair.long, color: weeklyColor)
+        let weeklyPeriod = period(pair.long, color: weeklyColor)
         let exhaustedShort = period(pair.short, color: shortColor)
 
-        // While lockout demo runs, advance weekly elapsed with reveal so the outer ring moves
-        // visibly (real 1h lockout is ~0.6% of a week). Matches HTML proto exaggerate default.
-        if lockoutRevealPct != nil, let base = weeklyPeriod.elapsedPct {
-            weeklyPeriod.elapsedPct = min(98, base + session.revealFraction * 12)
-            // Pie reveal ink is fixed white + dark mark in RingIcon (not pace green).
-            weeklyPeriod.quotaColor = nil
-        }
-
-        let bright: RingIcon.LockoutRevealBright? = {
-            guard lockoutRevealPct != nil else { return nil }
-            return .liveWeeklyIcon(weeklyPeriod)
-        }()
-
         let timeout = session.lockoutTimeoutLabel
-        // Exhausted lockout: live elapsed + pie reveals post-timeout quota color + icon.
+        let besideStack = session.lockoutBesideStack
         let dial: RingIcon.Dial
         if lockoutRevealPct != nil {
             dial = RingIcon.Dial(
@@ -453,13 +524,13 @@ private struct PreviewMenuBarIcon: View {
                 usedPcts: [nil],
                 brandColors: [nil],
                 avatarColor: .white,
-                elapsedPct: weeklyPeriod.elapsedPct,
-                segmentCount: 7,
-                remaining: timeout,
+                elapsedPct: nil,
+                remaining: nil,
+                lockoutBesideStack: besideStack,
                 displayedUsedIndex: 0,
                 blinkOff: [false],
                 lockoutRevealPct: lockoutRevealPct,
-                lockoutRevealBright: bright,
+                lockoutRevealBright: .waitMotif,
                 paleReading: false
             )
         } else {
@@ -478,11 +549,11 @@ private struct PreviewMenuBarIcon: View {
         return RingIcon.image(
             dials: [dial],
             showAvatarsBeside: true,
-            showUsedPercent: true,
+            showUsedPercent: lockoutRevealPct == nil,
             showElapsedPercent: false,
             showRemainingBeside: true,
-            ringCenter: timeout != nil ? .remaining : .icon,
-            colorMode: .byLevel,
+            ringCenter: lockoutRevealPct != nil ? .none : (timeout != nil ? .remaining : .icon),
+            colorMode: session.iconColorMode,
             foreground: .white
         )
     }

@@ -5,7 +5,10 @@ import QuotAICore
 
 @main
 struct QuotAIApp: App {
+    @NSApplicationDelegateAdaptor(OwnedMenuAppDelegate.self) private var appDelegate
+    @StateObject private var menuHost = OwnedMenuController()
     @StateObject private var store = QuotaStore()
+    @StateObject private var historyBrowser = QuotaHistoryModel()
     @AppStorage("iconColorMode") private var iconColorMode: IconColorMode = .monochrome
     @AppStorage(IconLook.storageKey) private var iconLook: IconLook = .bars
     @AppStorage("showRemaining") private var showRemaining = false
@@ -75,18 +78,18 @@ struct QuotAIApp: App {
     }
 
     var body: some Scene {
-        // `.window` → popover-like panel hosting Swift Charts (DESIGN Variant A).
-        MenuBarExtra {
-            MenuBarWindowPanel(
+        Window("QuotAI Menu Host", id: "owned-menu-host") {
+            OwnedMenuBootstrap(host: menuHost) {
+                MenuBarWindowPanel(
                 store: store,
+                historyBrowser: historyBrowser,
                 showOtherModels: showOtherModels,
                 corridorAlertsEnabled: useSmartPaceAlerts,
                 cursorThresholds: cursorThresholds,
                 grokThresholds: grokThresholds
             )
-        } label: {
-            // Own view + state so icon animation ticks do not rebuild the panel.
-            MenuBarIconLabel(
+            } label: {
+                MenuBarIconLabel(
                 store: store,
                 iconLook: iconLook,
                 iconColorMode: iconColorMode,
@@ -111,8 +114,24 @@ struct QuotAIApp: App {
                 onPaceLo: onPaceLo,
                 onPaceHi: onPaceHi
             )
+            } onShow: {
+                store.snapDisplayClock()
+                Task { await store.refreshIfStale() }
+            }
+            .frame(width: 1, height: 1)
         }
-        .menuBarExtraStyle(.window)
+        .defaultSize(width: 1, height: 1)
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentSize)
+        .commandsRemoved()
+
+        Window("Quota Chart", id: QuotaHistoryModel.detachedWindowID) {
+            DetachedQuotaHistoryChart(store: store, history: historyBrowser)
+                .environment(\.returnToOwnedMenu, { menuHost.show() })
+        }
+        .defaultSize(width: 650, height: 500)
+        .windowResizability(.contentSize)
+        .windowToolbarStyle(.unifiedCompact)
 
         Settings {
             SettingsView(store: store)
@@ -430,7 +449,10 @@ private struct MenuBarIconLabel: View {
         Group {
             if store.authError == nil {
                 Image(nsImage: compactIcon())
-                    .renderingMode(iconColorMode == .monochrome ? .template : .original)
+                    // Wait-motif lockout bakes gray→clear / washed colors; keep original so punch-out survives.
+                    .renderingMode(
+                        iconColorMode == .monochrome && !needsCodexLockoutReveal ? .template : .original
+                    )
                     .id(iconAnimTick)
             } else {
                 HStack(spacing: 4) {
@@ -563,7 +585,7 @@ private struct MenuBarIconLabel: View {
                     barColors: [blinkedBarColor(color, meter: meter)], avatarColor: lightAvatarColor(from: [color]), timeline: elapsed)],
                     showAvatars: showAvatars, showPercent: showUsedPercent, showRemaining: showRemaining, foreground: .white)
             }
-            if let lockout = codexLockoutDial(short: window, weekly: nil) {
+            if let lockout = codexLockoutDial(short: window) {
                 return lockout
             }
             let dial = RingIcon.Dial(avatar: .codex, showAvatar: true, usedPcts: [window.usedPercent],
@@ -600,7 +622,7 @@ private struct MenuBarIconLabel: View {
     }
 
     private func codexCombinedRing(short: CodexQuotaWindow, weekly: CodexQuotaWindow) -> NSImage {
-        if let lockout = codexLockoutDial(short: short, weekly: weekly) {
+        if let lockout = codexLockoutDial(short: short) {
             return lockout
         }
         func period(_ window: CodexQuotaWindow) -> RingIcon.SplitPeriod {
@@ -636,8 +658,8 @@ private struct MenuBarIconLabel: View {
             reading: ringReading, foreground: .white)
     }
 
-    /// Exhausted ≈5h lockout: live weekly elapsed; pie reveals post-timeout quota color + Codex icon + countdown.
-    private func codexLockoutDial(short: CodexQuotaWindow, weekly: CodexQuotaWindow?) -> NSImage? {
+    /// Exhausted ≈5h lockout: wait-motif stopwatch face + coffee cutout + beside stacked countdown.
+    private func codexLockoutDial(short: CodexQuotaWindow) -> NSImage? {
         let now = Date()
         let hint = CodexFiveHourLockoutReveal.firstExhaustionTimestamp(
             in: store.paceHistoryStore.series(for: .codex(short.id)),
@@ -648,47 +670,30 @@ private struct MenuBarIconLabel: View {
         ) else { return nil }
         let reveal = CodexFiveHourLockoutReveal.revealFraction(seed: seed, now: now)
         let timeoutSeconds = max(0, seed.resetsAt.timeIntervalSince(now))
-        let timeoutLabel: String = {
-            if timeoutSeconds < 1 { return "↻" }
-            if timeoutSeconds < 60 { return "\(Int(timeoutSeconds.rounded(.down)))s" }
-            return RemainingTime.format(seconds: timeoutSeconds)
-        }()
+        let besideStack = RemainingTime.lockoutStack(seconds: timeoutSeconds)
 
-        let weeklyWindow = weekly
-            ?? CodexFiveHourWeeklyRatioWindows.menuBarSplitPair(from: store.codex.windows)?.long
-            ?? CodexFiveHourWeeklyRatioWindows.selectPair(from: store.codex.windows)?.long
-        let weeklyMeter = weeklyWindow.map(codexMeter)
-        let weeklyUsed = weeklyWindow?.usedPercent
-        let weeklyElapsed = weeklyMeter?.periodElapsedPercent(now: now)
-        let weeklyPeriod = RingIcon.SplitPeriod(
-            usedPct: weeklyUsed,
-            elapsedPct: weeklyElapsed,
-            remaining: timeoutLabel,
-            quotaColor: nil,
-            blinkOff: false
-        )
         let dial = RingIcon.Dial(
             avatar: .codex,
             showAvatar: true,
             usedPcts: [nil],
             brandColors: [nil],
             avatarColor: .white,
-            elapsedPct: weeklyElapsed,
-            segmentCount: 7,
-            remaining: timeoutLabel,
+            elapsedPct: nil,
+            remaining: nil,
+            lockoutBesideStack: besideStack,
             displayedUsedIndex: 0,
             blinkOff: [false],
             lockoutRevealPct: reveal,
-            lockoutRevealBright: .liveWeeklyIcon(weeklyPeriod),
+            lockoutRevealBright: .waitMotif,
             paleReading: false
         )
         return RingIcon.image(
             dials: [dial],
             showAvatarsBeside: showAvatars,
-            showUsedPercent: showUsedPercent,
+            showUsedPercent: false,
             showElapsedPercent: false,
-            showRemainingBeside: showRemaining,
-            ringCenter: .remaining,
+            showRemainingBeside: true,
+            ringCenter: .none,
             colorMode: iconColorMode,
             reading: ringReading,
             foreground: .white

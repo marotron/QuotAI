@@ -318,15 +318,13 @@ private struct PanelSubtleToggleStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let highlighted = configuration.isPressed || isHovered
+        let fill: Color = highlighted
+            ? Color(red: 0x0a / 255, green: 0x82 / 255, blue: 1)
+            : (selected ? Color.primary.opacity(0.08) : Color.clear)
         return configuration.label
             .foregroundStyle(highlighted ? Color.white : Color.primary.opacity(0.75))
-            .background(
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(
-                        highlighted
-                            ? Color(red: 0x0a / 255, green: 0x82 / 255, blue: 1)
-                            : (selected ? Color.primary.opacity(0.08) : Color.clear)
-                    )
-            )
+            .background {
+                PanelChrome.fill(fill, minimum: PanelChrome.headerButtonRadius)
+            }
     }
 }
