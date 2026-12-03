@@ -1,5 +1,29 @@
 # Changelog
 
+## [Unreleased]
+
+## 0.26.1 — 2026-12-03
+
+### Added
+
+- Open **Quota history** from the pace chart to browse one saved window at a time. Add windows to **Compare** to plot different quotas and dates together, with a color and line pattern for each curve. While History is open, the menu panel shows only the chart and history controls (no meters, pins, or Settings/Quit chrome). **Open chart window** detaches History into a Dock-visible **Quota Chart** window and returns the menu to Live pace; **Return to menu** reattaches. When that window is open but not focused, Live pace shows **Focus chart** instead of the History icon. History labels use the provider icon plus a short kind (**Cursor**, **Other**, Grok **Weekly**, Codex **5-hour** / **Weekly**), match Cards 10 pt type, show the reading time beside used % (with date when the window spans days), and Compare rows can show/hide a curve with an eye control. Compare eye, color, and remove controls use tighter horizontal padding (color reduced least) and match small menu-picker height; History add-to-Compare uses the same chrome. History chart axes match Live pace (inset **Used** / bottom **Elapsed**, 25% grid, hairline plot box). History/Compare stays visible without an Advanced disclosure. Ideal pace uses the Live pace dashed-capsule legend icon. **Open chart window** sits top-right on the History card, opposite **Live pace**. Compare/History chrome buttons use a shorter 20 pt height with wider horizontal padding (especially remove). History/Compare sits on the Ideal pace row; History chrome buttons use menu-blue only on hover (selected stays quiet). **Browse by quota** sits below History/Compare with the reading time and used % on that row (footer quota line removed). History/Compare is leading; Ideal pace stays trailing.
+
+### Changed
+
+- Refined menu corners and chart toolbar spacing to the approved Swift preview, with consistent compact controls in the header.
+
+- Tightened the menu window’s content inset from 14 to 7 points. The outer frame and wide action highlights use continuous corners, with tighter corners on the compact header controls. Header buttons align with the card borders, and warnings align with the card text. The larger refresh button has slightly rounder corners. The window shadow meets the visible panel edge.
+- Codex 5-hour Rings lockout reveal uses the wait-motif face and coffee-cup cutout instead of the white pie + dark Codex mark. Unrevealed cover is absolute dial critical red (by pace, `#fc8780`) or absolute gray (monochrome, `#c5cad3`) with crown/pushers and a Coffee · v3 punch-out (fit 1.18, nudge X 1.0 / Y −0.55 pt); that whole cover vanishes as the pie grows. Revealed pie shows only the Codex mark in the same light grey as the beside countdown (`#9aa3b5`) — no green face fill. Lockout time left stacks beside the dial (`hh` / `:mm` when ≥1h, else `mm` / `:ss`), right-aligned.
+- After a Cursor or Grok quota’s scheduled reset, QuotAI automatically refreshes that family about 10 seconds later instead of waiting for the next Fixed/Dynamic cadence or a manual refresh.
+
+### Fixed
+
+- Align the Live Pace plot 8 points from the chart card edges.
+
+- Keep History visible when the menu panel resizes from Live Pace.
+- Preserve completed Codex weeks when idle polls report floating resets. Quota charts connect successive saved readings and stop at the last reading. New compact windows use exact one-percentage-point steps.
+- Quota history picker icons use the provider body cutouts at 12 pt (matching the live panel), history curves default to solid, compact rows say **Archived · compacted**, and discrepancy / mid-window-reset notices stay off the History panel.
+
 ## 0.26.0 — 2026-12-01
 
 ### Added

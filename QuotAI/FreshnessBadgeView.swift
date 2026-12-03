@@ -58,10 +58,14 @@ struct FreshnessBadgeView: View {
             .frame(width: 27, height: 16)
             .clipped()
             .foregroundStyle(showRefresh ? Color.white : (refreshFailed ? Self.warningAmber(colorScheme) : Color.secondary))
-            .background(RoundedRectangle(cornerRadius: 4).fill(
-                showRefresh
-                    ? Color(red: 0x0a / 255, green: 0x82 / 255, blue: 1)
-                    : (refreshFailed ? Self.warningFill : Color.primary.opacity(0.08))))
+            .background {
+                PanelChrome.fill(
+                    showRefresh
+                        ? Color(red: 0x0a / 255, green: 0x82 / 255, blue: 1)
+                        : (refreshFailed ? Self.warningFill : Color.primary.opacity(0.08)),
+                    minimum: PanelChrome.badgeMinimum
+                )
+            }
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.5), value: showRefresh)
         }
         .buttonStyle(.plain)
@@ -125,14 +129,19 @@ struct FreshnessBadgeView: View {
             .padding(.leading, 5)
             .padding(.trailing, 4)
             .padding(.vertical, 1)
-            .background(
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .fill(fresh.opacity(hovering || isSpinning ? 0.22 : 0.14))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .strokeBorder(fresh.opacity(hovering || isSpinning ? 0.48 : 0.28), lineWidth: 1)
-            )
+            .background {
+                PanelChrome.fill(
+                    fresh.opacity(hovering || isSpinning ? 0.22 : 0.14),
+                    minimum: PanelChrome.badgeMinimum
+                )
+            }
+            .overlay {
+                PanelChrome.strokeBorder(
+                    fresh.opacity(hovering || isSpinning ? 0.48 : 0.28),
+                    lineWidth: 1,
+                    minimum: PanelChrome.badgeMinimum
+                )
+            }
         }
         .buttonStyle(.plain)
         .disabled(isSpinning)

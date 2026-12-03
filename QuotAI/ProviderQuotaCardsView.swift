@@ -14,6 +14,7 @@ struct ProviderQuotaCardsView: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var codexHelpExpanded = false
+    @State private var codexHelpHovered = false
     @AppStorage("showWeekSessions") private var showWeekSessions = true
     @AppStorage("showMonthlyBilling") private var showMonthlyBilling = false
     @AppStorage(CodexBillingCycleDates.renewalDateDefaultsKey) private var planRenewalInterval: Double = 0
@@ -124,7 +125,13 @@ struct ProviderQuotaCardsView: View {
                             .font(.system(size: 10))
                             .frame(width: 16, height: 16)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PanelActionButtonStyle(
+                        isHovered: codexHelpHovered,
+                        idleForeground: .secondary,
+                        idleBackground: codexHelpExpanded ? Color.primary.opacity(0.08) : .clear,
+                        cornerRadius: PanelChrome.headerButtonRadius
+                    ))
+                    .onHover { codexHelpHovered = $0 }
                     .help("Included usage help")
                     .accessibilityLabel("Included usage help")
                     .accessibilityValue(codexHelpExpanded ? "Expanded" : "Collapsed")
@@ -523,15 +530,14 @@ struct ProviderAllowanceCard<HeaderTrailing: View, Content: View, Notice: View>:
 
             notice()
         }
-        .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.primary.opacity(0.04))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(border, lineWidth: 0.5)
-                )
-        )
+        .padding(PanelChrome.cardPadding)
+        .background {
+            PanelChrome.fill(Color.primary.opacity(0.04), minimum: PanelChrome.trackMinimum)
+                .overlay {
+                    PanelChrome.strokeBorder(border, lineWidth: 0.5, minimum: PanelChrome.trackMinimum)
+                }
+        }
+        .containerShape(PanelChrome.continuous(minimum: PanelChrome.trackMinimum))
         .opacity(dimmed ? 0.48 : 1)
     }
 }

@@ -13,8 +13,9 @@ struct PaceHistoryChart: View {
     /// Mid-window used-% cliffs for the currently plotted meters.
     var midWindowQuotaResets: [MidWindowQuotaResetEvent] = []
     var cursorPeriod: ClosedRange<Date>? = nil
-    var quotaHistory: PaceHistorySampleStore? = nil
-    var codexHistoryAccountID: String? = nil
+    var openQuotaHistory: (() -> Void)? = nil
+    /// When the Quota Chart window is open but not key, replace History with a focus control.
+    var focusDetachedQuotaHistory: (() -> Void)? = nil
     /// Closed Codex 5h→7d ratio records; sorted by close date in Advanced.
     var fiveHourWeeklyRatioRecords: [CodexFiveHourWeeklyRatioRecord] = []
     /// When off, suppress ratio rows and details even when old records exist.
@@ -36,9 +37,6 @@ struct PaceHistoryChart: View {
     @AppStorage("paceHistoryShowCursorCorridor") private var showCursorCorridor = true
     @AppStorage("paceHistoryShowGrokCorridor") private var showGrokCorridor = false
     @State private var previousCodexSamples: [PaceHistorySample]?
-    @State private var selectedHistoryMeter: PaceHistoryMeterId?
-    @State private var selectedHistoryPeriod: Date?
-    @State private var archivedQuotaSamples: [PaceHistorySample] = []
     @State private var hoverElapsed: Double?
     /// Live brush while dragging (session-only; cleared on release).
     @State private var brush: BrushSelection?
@@ -82,13 +80,7 @@ struct PaceHistoryChart: View {
     private var previousCodexWeek: CodexWeeklyHistoryPeriod? { codexCurrentWeek?.previous(in: codexWeeks) }
 
     private var displayedCodexWeek: CodexWeeklyHistoryPeriod? {
-        if let meter = codexCurrentWeek.map({ PaceHistoryMeterId.codex($0.windowID) }), meter == selectedHistoryMeter, let selectedHistoryPeriod,
-           let duration = archivedQuotaSamples.last?.periodEnd?.timeIntervalSince(selectedHistoryPeriod),
-           case .codex(let id) = meter {
-            return CodexWeeklyHistoryPeriod(windowID: id, duration: duration,
-                resetsAt: selectedHistoryPeriod.addingTimeInterval(duration))
-        }
-        return previousCodexSamples == nil ? codexCurrentWeek : previousCodexWeek
+        previousCodexSamples == nil ? codexCurrentWeek : previousCodexWeek
     }
 
     private var plottedSeries: [PaceHistoryMeterId: [PaceHistorySample]] {
@@ -96,9 +88,6 @@ struct PaceHistoryChart: View {
         if let current = codexCurrentWeek, let previous = previousCodexWeek, let previousCodexSamples {
             displayed.removeValue(forKey: .codex(current.windowID))
             displayed[.codex(previous.windowID)] = previousCodexSamples
-        }
-        if let selectedHistoryMeter, selectedHistoryPeriod != nil {
-            displayed[selectedHistoryMeter] = archivedQuotaSamples
         }
         return displayed
     }
@@ -125,9 +114,8 @@ struct PaceHistoryChart: View {
         hiddenLayersRaw = hidden.map(\.rawValue).sorted().joined(separator: ",")
     }
 
-    /// Panel 470 − 14×2 well margin − 14×2 well pad (same fill as proto `svg { width:100% }`).
-    /// Fixed — no GeometryReader↔@State loop (that hung Charts / Metal on open).
-    private let plotW: CGFloat = 414
+    /// Panel 470 pt, less the 7 pt card inset and 8 pt plot inset on each side.
+    private let plotW: CGFloat = 440
     private var plotH: CGFloat { plotW / 2 }
     /// 22 — gutter below the plot that hosts the outside x-axis labels.
     private let axisPadBottom: CGFloat = 22
@@ -164,7 +152,7 @@ struct PaceHistoryChart: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 0) {
             chartBody
                 .frame(width: plotW, height: plotH + axisPadBottom)
                 .frame(maxWidth: .infinity)
@@ -179,7 +167,7 @@ struct PaceHistoryChart: View {
                 // `.ended`; clear so the dashed RuleMark does not stick on the right.
                 .onHover { if $0 { hoverElapsed = nil } }
 
-            if advancedOpen { advancedContent }
+            if advancedOpen { advancedContent.padding(.top, 6) }
         }
     }
 
@@ -799,9 +787,9 @@ struct PaceHistoryChart: View {
     private var legend: some View {
         VStack(alignment: .leading, spacing: 6) {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) {
+                HStack(spacing: 0) {
                     burnChipGroup
-                    Spacer(minLength: 4)
+                    Spacer(minLength: 20)
                     legendTrailing
                 }
                 VStack(alignment: .leading, spacing: 6) {
@@ -823,6 +811,27 @@ struct PaceHistoryChart: View {
     private var legendTrailing: some View {
         HStack(spacing: 6) {
             visibilityGroup
+            if let focusDetachedQuotaHistory {
+                Button(action: focusDetachedQuotaHistory) {
+                    Label("Focus chart", systemImage: "clock.arrow.circlepath")
+                        .labelStyle(.titleAndIcon)
+                        .font(.system(size: 11, weight: .medium))
+                }
+                .buttonStyle(ChartToolbarButtonStyle())
+                .help("Bring the Quota Chart window to the front")
+                .accessibilityLabel("Focus Quota Chart")
+                .accessibilityIdentifier("focusDetachedQuotaHistory")
+            } else if let openQuotaHistory {
+                Button(action: openQuotaHistory) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .font(.system(size: 13, weight: .light))
+                        .frame(width: 20, height: 20)
+                }
+                .buttonStyle(ChartToolbarButtonStyle())
+                .help("Quota history")
+                .accessibilityLabel("Quota history")
+                .accessibilityIdentifier("openQuotaHistory")
+            }
             advancedToggle
         }
     }
@@ -918,12 +927,8 @@ struct PaceHistoryChart: View {
             Image(systemName: "ellipsis.circle")
                 .font(.system(size: 13, weight: .light))
                 .frame(width: 20, height: 20)
-                .background(
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(advancedOpen ? Color.primary.opacity(0.06) : Color.clear)
-                )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ChartToolbarButtonStyle(selected: advancedOpen))
         .help(advancedOpen ? "Hide advanced" : "Advanced")
         .accessibilityLabel(
             advancedOpen
@@ -948,9 +953,6 @@ struct PaceHistoryChart: View {
         let codexRows = codexAdvancedRows
         return VStack(alignment: .leading, spacing: 8) {
             advancedTabBar(codexCount: codexRows.count, resetCount: midWindowQuotaResets.count)
-            if let quotaHistory {
-                quotaHistoryPicker(quotaHistory)
-            }
             Group {
                 switch advancedTab {
                 case .discrepancies:
@@ -997,66 +999,6 @@ struct PaceHistoryChart: View {
         }
     }
 
-    @ViewBuilder
-    private func quotaHistoryPicker(_ history: PaceHistorySampleStore) -> some View {
-        let meters = history.archivedMeters(accountID: codexHistoryAccountID)
-        if !meters.isEmpty {
-            HStack {
-                Picker("Quota history", selection: Binding(
-                    get: { selectedHistoryMeter },
-                    set: { meter in
-                        selectedHistoryMeter = meter
-                        selectedHistoryPeriod = nil
-                        archivedQuotaSamples = []
-                        resetZoom()
-                    }
-                )) {
-                    Text("Choose quota").tag(nil as PaceHistoryMeterId?)
-                    ForEach(meters, id: \.rawValue) { meter in
-                        Text(historyQuotaName(meter)).tag(Optional(meter))
-                    }
-                }
-                if let meter = selectedHistoryMeter {
-                    let periods = history.archivedPeriods(for: meter, accountID: codexHistoryAccountID)
-                    Picker("Window", selection: Binding(
-                        get: { selectedHistoryPeriod },
-                        set: { start in
-                            selectedHistoryPeriod = start
-                            archivedQuotaSamples = start.map {
-                                history.archivedSeries(for: meter, startingAt: $0, accountID: codexHistoryAccountID)
-                            } ?? []
-                            resetZoom()
-                        }
-                    )) {
-                        Text("Current").tag(nil as Date?)
-                        ForEach(periods, id: \.start) { period in
-                            let start = period.start.formatted(.dateTime.day().month(.abbreviated).year().hour().minute())
-                            Text(period.fullResolution ? start : "\(start) · 100×100").tag(Optional(period.start))
-                        }
-                    }
-                    .labelsHidden()
-                }
-            }
-            .pickerStyle(.menu)
-            .controlSize(.small)
-        }
-    }
-
-    private func historyQuotaName(_ meter: PaceHistoryMeterId) -> String {
-        if case .codex(let id) = meter, let last = quotaHistory?.archivedPeriods(
-            for: meter, accountID: codexHistoryAccountID
-        ).first {
-            let sample = quotaHistory?.archivedSeries(for: meter, startingAt: last.start, accountID: codexHistoryAccountID).first
-            if let end = sample?.periodEnd {
-                let hours = Int(end.timeIntervalSince(last.start) / 3600 + 0.5)
-                if hours == 5 { return "Codex · 5h" }
-                if hours == 168 { return "Codex · 7d" }
-            }
-            return seriesNames[meter] ?? id
-        }
-        return endLabel(for: meter)
-    }
-
     private func advancedTabBar(codexCount: Int, resetCount: Int) -> some View {
         HStack(spacing: 0) {
             advancedTabButton(
@@ -1079,14 +1021,13 @@ struct PaceHistoryChart: View {
             )
         }
         .padding(2)
-        .background(
-            RoundedRectangle(cornerRadius: 6)
-                .fill(Color.primary.opacity(0.035))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6)
-                        .strokeBorder(Color.secondary.opacity(0.25), lineWidth: 0.5)
-                )
-        )
+        .background {
+            PanelChrome.fill(Color.primary.opacity(0.035), minimum: PanelChrome.trackMinimum)
+                .overlay {
+                    PanelChrome.strokeBorder(Color.secondary.opacity(0.25), lineWidth: 0.5, minimum: PanelChrome.trackMinimum)
+                }
+        }
+        .containerShape(PanelChrome.continuous(minimum: PanelChrome.trackMinimum))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Advanced")
     }
@@ -1141,10 +1082,12 @@ struct PaceHistoryChart: View {
             .accessibilityLabel("\(title) chart regions, \(count) records")
             .accessibilityValue(shown ? "Shown" : "Hidden")
         }
-        .background(
-            RoundedRectangle(cornerRadius: 4)
-                .fill(expanded ? Color.primary.opacity(0.10) : Color.clear)
-        )
+        .background {
+            PanelChrome.fill(
+                expanded ? Color.primary.opacity(0.10) : Color.clear,
+                minimum: PanelChrome.buttonRadius
+            )
+        }
     }
 
     private func codexWindowsList(_ rows: [CodexAdvancedWindow]) -> some View {
@@ -1236,7 +1179,7 @@ struct PaceHistoryChart: View {
         .padding(.horizontal, 3)
         .background {
             if expanded {
-                RoundedRectangle(cornerRadius: 4).fill(Self.codexBandColor.opacity(0.12))
+                PanelChrome.fill(Self.codexBandColor.opacity(0.12), minimum: PanelChrome.buttonRadius)
             }
         }
     }
@@ -1350,15 +1293,13 @@ struct PaceHistoryChart: View {
         HStack(spacing: 0) {
             content()
         }
-        .padding(2)
-        .background(
-            RoundedRectangle(cornerRadius: 6)
-                .fill(Color.primary.opacity(0.035))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6)
-                        .strokeBorder(Color.secondary.opacity(0.25), lineWidth: 0.5)
-                )
-        )
+        .background {
+            PanelChrome.fill(Color.primary.opacity(0.035), minimum: PanelChrome.headerButtonRadius)
+                .overlay {
+                    PanelChrome.strokeBorder(Color.secondary.opacity(0.25), lineWidth: 0.5, minimum: PanelChrome.headerButtonRadius)
+                }
+        }
+        .containerShape(PanelChrome.continuous(minimum: PanelChrome.headerButtonRadius))
     }
 
     private func legendChip<Swatch: View>(
@@ -1404,11 +1345,11 @@ struct PaceHistoryChart: View {
                     .clipped()
             }
             .padding(.horizontal, 5)
-            .padding(.vertical, 2)
+            .frame(height: 20)
             .opacity(isOn ? 1 : 0.38)
             .fixedSize(horizontal: true, vertical: false)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ChartToolbarButtonStyle())
         .help(title)
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityLabel(title)
@@ -1540,7 +1481,7 @@ struct PaceHistoryChart: View {
             .padding(.vertical, 4)
             .background {
                 if selected {
-                    RoundedRectangle(cornerRadius: 4).fill(Self.discColor.opacity(0.13))
+                    PanelChrome.fill(Self.discColor.opacity(0.13), minimum: PanelChrome.buttonRadius)
                 }
             }
             .contentShape(Rectangle())
@@ -1619,9 +1560,6 @@ struct PaceHistoryChart: View {
         advancedOpen = open
         if !open {
             previousCodexSamples = nil
-            selectedHistoryMeter = nil
-            selectedHistoryPeriod = nil
-            archivedQuotaSamples = []
             stripBodyOpen = false
             selectedCodexWindowID = nil
             selectedDiscrepancyEventID = nil
@@ -1678,10 +1616,12 @@ struct PaceHistoryChart: View {
             .padding(.horizontal, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
-            .background(
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(selected ? Self.quotaResetColor.opacity(0.12) : Color.clear)
-            )
+            .background {
+                PanelChrome.fill(
+                    selected ? Self.quotaResetColor.opacity(0.12) : Color.clear,
+                    minimum: PanelChrome.buttonRadius
+                )
+            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(quotaResetDateLabel(event)). \(quotaResetSummary(event))")
@@ -1829,10 +1769,9 @@ struct PaceHistoryChart: View {
 
     private var plottedMeterIds: [PaceHistoryMeterId] {
         var ids: [PaceHistoryMeterId] = [.cursor, .grok]
-        let selected = selectedHistoryPeriod == nil ? nil : selectedHistoryMeter
-        if showOtherModels || selected == .other { ids.insert(.other, at: 1) }
+        if showOtherModels { ids.insert(.other, at: 1) }
         ids += plottedSeries.keys.filter { if case .codex = $0 { return true }; return false }.sorted { $0.rawValue < $1.rawValue }
-        return ids.filter { !(plottedSeries[$0] ?? []).isEmpty && ($0 == selected || seriesFilter.isVisible($0)) }
+        return ids.filter { !(plottedSeries[$0] ?? []).isEmpty && seriesFilter.isVisible($0) }
     }
 
     private var cursorOverBoundary: [PaceHistoryChartPoint] {
@@ -1877,12 +1816,6 @@ struct PaceHistoryChart: View {
         var elapsedPct: Double
         var usedPct: Double
         var marked = false
-    }
-
-    private func isCompact(_ meter: PaceHistoryMeterId) -> Bool {
-        guard meter == selectedHistoryMeter, let start = selectedHistoryPeriod else { return false }
-        return quotaHistory?.archivedPeriods(for: meter, accountID: codexHistoryAccountID)
-            .first { $0.start == start }?.fullResolution == false
     }
 
     /// Overview LTTB / zoom collinear-thin samples that the quota `LineMark` draws.
@@ -1964,7 +1897,6 @@ struct PaceHistoryChart: View {
         let id: PaceHistoryMeterId
         let reading: PaceHistoryReadingPresentation.Reading
         let pointerElapsed: Double
-        let compact: Bool
 
         var elapsed: Double {
             if case .saved(let sample) = reading { return sample.elapsedPct }
@@ -1980,7 +1912,7 @@ struct PaceHistoryChart: View {
 
         var approximate: Bool {
             if case .estimated = reading { return true }
-            return compact
+            return false
         }
 
     }
@@ -1990,11 +1922,10 @@ struct PaceHistoryChart: View {
         let snap = (xDomain.upperBound - xDomain.lowerBound) * 1.5 / Double(plotW)
         let series = plottedSeries
         return plottedMeterIds.compactMap { id in
-            let compact = isCompact(id)
             guard let reading = PaceHistoryReadingPresentation.reading(
                 series[id] ?? [], at: hoverElapsed, snap: snap
             ) else { return nil }
-            return HoverReading(id: id, reading: reading, pointerElapsed: hoverElapsed, compact: compact)
+            return HoverReading(id: id, reading: reading, pointerElapsed: hoverElapsed)
         }
     }
 
@@ -2400,6 +2331,36 @@ struct PaceHistoryChart: View {
                 height: size.height,
                 alignment: tipOnLeft ? .topTrailing : .topLeading
             )
+    }
+}
+
+private struct ChartToolbarButtonStyle: ButtonStyle {
+    var selected = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        ChartToolbarButtonLabel(label: configuration.label, pressed: configuration.isPressed, selected: selected)
+    }
+
+    private struct ChartToolbarButtonLabel: View {
+        let label: ButtonStyleConfiguration.Label
+        let pressed: Bool
+        let selected: Bool
+        @State private var hovered = false
+
+        var body: some View {
+            let highlighted = pressed || hovered
+            label
+                .foregroundStyle(highlighted ? Color.white : Color.secondary)
+                .background {
+                    PanelChrome.fill(
+                        highlighted ? Color(red: 0x0a / 255, green: 0x82 / 255, blue: 1)
+                            : (selected ? Color.primary.opacity(0.08) : Color.clear),
+                        minimum: PanelChrome.headerButtonRadius
+                    )
+                }
+                .contentShape(Rectangle())
+                .onHover { hovered = $0 }
+        }
     }
 }
 

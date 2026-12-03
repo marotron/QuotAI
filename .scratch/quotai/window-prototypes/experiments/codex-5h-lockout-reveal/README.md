@@ -1,24 +1,25 @@
 # Codex 5h lockout reveal
 
-**Date:** 30 November 2026 · updated 1 December 2026  
-**Question:** When the ordinary Codex ≈5-hour quota is exhausted, can the menu-bar dial show lockout recovery as a local clockwise reveal — and still communicate **weekly quota used** + **weekly elapsed** (which keeps advancing while locked)?
+**Date:** 30 November 2026 · updated 2 December 2026  
+**Question:** When the ordinary Codex ≈5-hour quota is exhausted, can the menu-bar dial show lockout recovery as a local clockwise reveal?
 
-## Understanding (for review)
+## Shipped paint (0.26.1 candidate)
 
-| Fact | Meaning |
+**G · Wait motif** replaced **F · Live rings + icon**. Native Rings lockout and Panel Preview (`make preview`, Codex → Exhausted) draw:
+
+| Mode | Paint |
 | --- | --- |
-| Exhausted | Used % ≥ 100 while a future `resetsAt` still exists → blocked until that reset |
-| Arc span | Full circle = **remaining time when exhaustion was observed** |
-| Progress | Local wall clock only |
-| F · Live rings + icon | **Current idea** — outer elapsed stays normal; pie reveals **white** weekly used fill + **dark** Codex mark; center countdown in **critical red** |
-| A–E | Earlier pie-over-dial experiments (dim exhausted base, etc.) |
-| Weekly used | Frozen while 5h-locked (proto: 37%) |
-| Weekly elapsed | Advances with lockout time; proto can exaggerate motion for visibility |
-| Timeout timer | Optional compact countdown on top |
-| Blocked | Static pale last-read (hatch parked) |
+| By pace | Opaque red → green faces (`#fc8780` / `#79d08e`); big color-shaded Codex watermark; Coffee · v3 **punch-out**; stacked beside countdown |
+| Monochrome | Gray face → clear punch-out; gray-shaded Codex; coffee cutout on dim; stacked beside countdown |
+
+Motif: Coffee · v3 cup (`WaitMotifCoffeeV3` ← `icons/motif-coffee-v3.png`). Geometry: `waitR = 9.0`, `waitStroke = 0.8`, crown in `clearanceAbove = 1.6`, motif fit `1.18` × scale `1.0` / nudge X `1.0` · Y `−0.55`. Beside stack: `hh` / `:mm` (≥1h) or `mm` / `:ss` (else), 9 pt light grey (`#9aa3b5`), step 7, right-aligned. Layer stack (front→back): coffee → red/gray cover → Codex → green/clear.
+
+HTML proto mirrors the punch with an SVG luminance mask (white keep / black silhouette). Coffee X/Y sliders remain for tuning; defaults match the locked native nudge.
+
+## Proto notes
 
 ```sh
 open .scratch/quotai/window-prototypes/experiments/codex-5h-lockout-reveal/index.html
 ```
 
-Native shipping Rings menu bar and Panel Preview (`make preview`, Codex → Exhausted) use **F · Live rings + icon** (white pie + dark mark; red countdown).
+Earlier modes A–F remain in the HTML for lineage. Assets under `icons/` (see `icons/README.md`).

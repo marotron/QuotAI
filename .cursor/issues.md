@@ -1,5 +1,21 @@
 # QuotAI issues
 
+## ISSUE-20261202-001
+
+- status: open
+- title: Quota history icons, solid curves, compacted label, hide notices
+- reported: 2026-12-02
+- related_to: []
+- summary: >
+  History quota picker filled avatar holes (wrong icons), previous/archived
+  curves defaulted to dashed/dotted, compact rows said “Archived · 100×100”,
+  and discrepancy / mid-window-reset notices still showed under History.
+- fix_summary: >
+  Body-cutout template avatars at 12 pt; default curve pattern solid; label
+  “Archived · compacted”; hide panel notices while History is open. Candidate
+  0.26.1-rc.24; History mode shows chart+controls only.
+- resolved_confirmation: >
+
 ## ISSUE-20261201-002
 
 - status: open

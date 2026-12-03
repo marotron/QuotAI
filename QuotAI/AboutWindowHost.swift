@@ -90,7 +90,7 @@ final class AboutWindowHost {
         if window.isMiniaturized {
             window.deminiaturize(nil)
         }
-        NSApp.setActivationPolicy(.regular)
+        MenuBarActivationPolicy.preferRegular()
         NSApp.activate(ignoringOtherApps: true)
         window.collectionBehavior.insert(.moveToActiveSpace)
         window.makeKeyAndOrderFront(nil)

@@ -66,7 +66,7 @@ struct MenuPinsView: View {
                         .padding(columnGutter(for: index))
                 }
             }
-            .padding(.horizontal, 5)
+            .padding(.horizontal, PanelChrome.edgeInset)
             .overlay(alignment: .center) {
                 if metrics.columns > 1 {
                     PanelColumnDivider()
@@ -259,8 +259,8 @@ struct MenuRowMetrics: Equatable {
     var columns: Int { density.columnCount }
     var fontSize: CGFloat { density == .compact ? 11 : 13 }
     var rowHeight: CGFloat { density == .compact ? 22 : 26 }
-    /// Horizontal padding inside each row, so labels line up with the panel's rules and meters.
-    var inset: CGFloat { density == .compact ? 9 : 14 }
+    /// Label inset inside the highlight, separate from the window's edge clearance.
+    var inset: CGFloat { density == .compact ? 9 : 11 }
     var pickerWidth: CGFloat { density == .compact ? 120 : 180 }
     var switchSize: ControlSize { density == .compact ? .mini : .small }
 }
@@ -321,7 +321,7 @@ struct PanelRule: View {
             }
         }
         .padding(.vertical, title == nil ? 5 : 6)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, PanelChrome.contentInset)
     }
 
     private var line: some View {

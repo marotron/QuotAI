@@ -1,5 +1,18 @@
 # QuotAI fixes log
 
+## Quota history polish (icons, solid curves, compacted, notices)
+
+- Issue ID: ISSUE-20261202-001
+- Status: open (awaiting user confirmation)
+- Symptom: History picker icons looked filled/wrong; previous windows drew dashed; compact rows said 100×100; discrepancy notices appeared under History.
+- Cause: Full-asset template images filled cutout holes; defaultPattern encoded previous/compact as dashed/dotted; label hard-coded grid size; noticeStack stayed visible when showsHistory.
+- Fix:
+  - `BarIcon.templateAvatar` body cutouts at 12 pt for `QuotaName`.
+  - `defaultPattern` always solid.
+  - Compact rows: “Archived · compacted”.
+  - Hide `noticeStack` while History is open.
+- Prevention: Prefer body cutouts for template menu icons; do not surface panel notices inside History.
+
 ## Reading discs off the pace curve
 
 - Issue ID: ISSUE-20261201-002
