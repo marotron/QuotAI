@@ -34,10 +34,6 @@ struct MenuBarWindowPanel: View {
 
     private var now: Date { store.displayClock }
 
-    private var quotaTextInset: CGFloat {
-        PanelChrome.quotaTextInset(for: quotaView)
-    }
-
     var body: some View {
         Group {
             if historyBrowser.showsHistory {
@@ -109,7 +105,7 @@ struct MenuBarWindowPanel: View {
 
             if showsNoticeStack {
                 noticeStack
-                    .padding(.horizontal, quotaTextInset)
+                    .padding(.horizontal, PanelChrome.warningInset)
                     .padding(.bottom, 6)
             }
 
@@ -724,7 +720,7 @@ struct MenuBarWindowPanel: View {
 
     @ViewBuilder
     private var noticeStack: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             if let auth = store.authError {
                 panelNotice(
                     title: auth,
@@ -767,7 +763,7 @@ struct MenuBarWindowPanel: View {
     }
 
     private func panelNotice(title: String, when: String, body: String) -> some View {
-        HStack(alignment: .top, spacing: 7) {
+        HStack(alignment: .top, spacing: 6) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(.orange)
                 .padding(.top, 1)
@@ -1260,7 +1256,8 @@ enum PanelChrome {
     static let windowRadius: CGFloat = 12
     static let edgeInset: CGFloat = 5
     static let contentInset: CGFloat = 7
-    static let cardPadding: CGFloat = 10
+    static let cardPadding: CGFloat = 8
+    static let warningInset: CGFloat = 14
 
     static let buttonRadius: CGFloat = 8
     static let headerButtonRadius: CGFloat = 6

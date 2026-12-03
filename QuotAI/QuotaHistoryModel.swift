@@ -158,6 +158,7 @@ final class QuotaHistoryModel: ObservableObject {
     @Published private(set) var windows: [HistoryWindow] = []
     @Published var mode: Mode = .history
     @Published private(set) var browsedWindow: HistoryWindow.ID?
+    @Published private(set) var browsingAllSeries = false
     private let historyCurveID = UUID()
     @Published var curves: [PlottedCurve] = []
     @Published var showsHistory = false
@@ -214,7 +215,12 @@ final class QuotaHistoryModel: ObservableObject {
     }
 
     func browseMeter(_ meter: PaceHistoryMeterId) {
+        browsingAllSeries = false
         if let first = windows(for: meter).first { browse(first.id) }
+    }
+
+    func browseAllSeries() {
+        browsingAllSeries = true
     }
 
     func addToComparison(_ id: HistoryWindow.ID) {

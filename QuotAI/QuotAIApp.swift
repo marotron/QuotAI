@@ -131,6 +131,7 @@ struct QuotAIApp: App {
         }
         .defaultSize(width: 650, height: 500)
         .windowResizability(.contentSize)
+        .windowToolbarStyle(.unifiedCompact)
 
         Settings {
             SettingsView(store: store)

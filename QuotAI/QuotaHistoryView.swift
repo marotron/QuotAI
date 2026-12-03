@@ -45,7 +45,6 @@ struct QuotaName: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: 12, height: 12)
-                .foregroundStyle(.primary)
                 .accessibilityHidden(true)
             if let kind, !kind.isEmpty {
                 Text(kind)
@@ -59,13 +58,10 @@ struct QuotaName: View {
 struct HistoryChartWell: View {
     @ObservedObject var history: QuotaHistoryModel
     let detached: Bool
-    @Environment(\.dismissWindow) private var dismissWindow
-    @Environment(\.returnToOwnedMenu) private var returnToOwnedMenu
     @Environment(\.colorScheme) private var colorScheme
     @State private var editing: UUID?
     @State private var selectedElapsed: Double?
     @State private var idealPaceHovered = false
-    @State private var returnHovered = false
     @State private var addCurveHovered = false
     @State private var modeHover: QuotaHistoryModel.Mode?
 
@@ -85,26 +81,6 @@ struct HistoryChartWell: View {
         VStack(alignment: .leading, spacing: 8) {
             chart
             HStack(spacing: 6) {
-                if detached {
-                    Button {
-                        history.reattachToMenu()
-                        dismissWindow(id: QuotaHistoryModel.detachedWindowID)
-                        DispatchQueue.main.async { returnToOwnedMenu() }
-                    } label: {
-                        Label("Return to menu", systemImage: "rectangle.portrait.and.arrow.right")
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 3)
-                    }
-                    .buttonStyle(PanelActionButtonStyle(isHovered: returnHovered))
-                    .onContinuousHover { phase in
-                        switch phase {
-                        case .active: returnHovered = true
-                        case .ended: returnHovered = false
-                        }
-                    }
-                    .help("Close this window and show History in the menu panel")
-                    .accessibilityIdentifier("reattachQuotaHistory")
-                }
                 historyModeSwitcher
                 Spacer(minLength: 0)
                 Button {
@@ -192,12 +168,12 @@ struct HistoryChartWell: View {
         }
         .padding(2)
         .background {
-            PanelChrome.fill(Color.primary.opacity(0.035), minimum: PanelChrome.trackMinimum)
+            PanelChrome.fill(Color.primary.opacity(0.035), minimum: PanelChrome.buttonRadius + 2)
                 .overlay {
-                    PanelChrome.strokeBorder(Color.secondary.opacity(0.25), lineWidth: 0.5, minimum: PanelChrome.trackMinimum)
+                    PanelChrome.strokeBorder(Color.secondary.opacity(0.25), lineWidth: 0.5, minimum: PanelChrome.buttonRadius + 2)
                 }
         }
-        .containerShape(PanelChrome.continuous(minimum: PanelChrome.trackMinimum))
+        .containerShape(PanelChrome.continuous(minimum: PanelChrome.buttonRadius + 2))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Quota history")
     }
@@ -266,8 +242,10 @@ struct HistoryChartWell: View {
             }
         }
         .chartPlotStyle { plotArea in
-            plotArea.overlay(
-                Rectangle()
+            plotArea
+                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                .overlay(
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
                     .strokeBorder(chartBoxBorder.opacity(0.8), lineWidth: 0.5)
             )
         }
@@ -330,18 +308,8 @@ struct HistoryChartWell: View {
             HStack(spacing: 6) {
                 Text("Browse by quota")
                     .foregroundStyle(.secondary)
-                Picker("Browse by quota", selection: Binding(get: { meter }, set: history.browseMeter)) {
-                    ForEach(history.meterIDs, id: \.self) { id in
-                        let sample = history.windows(for: id).first
-                        QuotaName(
-                            meter: id,
-                            name: sample?.meterName ?? id.rawValue,
-                            kind: sample?.kindLabel
-                        ).tag(id)
-                    }
-                }
-                .pickerStyle(.menu)
-                .labelsHidden()
+                HistoryQuotaMenu(meter: meter, history: history)
+                    .frame(width: 92, height: 20)
                 Spacer(minLength: 0)
                 if let selectedElapsed {
                     Text("\(Int(selectedElapsed.rounded()))% elapsed")
@@ -350,15 +318,23 @@ struct HistoryChartWell: View {
                 usedReadout(window)
             }
             .accessibilityElement(children: .contain)
-            let windows = history.windows(for: meter)
+            let windows = history.browsingAllSeries
+                ? history.windows.sorted { $0.id.start > $1.id.start }
+                : history.windows(for: meter)
             if windows.count <= 5 {
                 VStack(spacing: 0) {
-                    ForEach(windows) { historyRow($0) }
+                    ForEach(windows) { item in
+                        historyRow(item)
+                        if item.id != windows.last?.id { Divider() }
+                    }
                 }
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(windows) { historyRow($0) }
+                        ForEach(windows) { item in
+                            historyRow(item)
+                            if item.id != windows.last?.id { Divider() }
+                        }
                     }
                 }
                 .frame(height: 170)
@@ -378,6 +354,10 @@ struct HistoryChartWell: View {
                 HStack(spacing: 6) {
                     Circle().fill(item.id == history.browsedWindow ? Color.accentColor : .clear)
                         .frame(width: 5, height: 5)
+                    if history.browsingAllSeries {
+                        QuotaName(meter: item.id.meter, name: item.meterName, kind: item.kindLabel)
+                            .frame(width: 70, alignment: .leading)
+                    }
                     Text(item.dateLabel).lineLimit(1)
                     Spacer(minLength: 2)
                     Text(item.compact ? "Archived · compacted" : item.periodLabel)
@@ -394,13 +374,13 @@ struct HistoryChartWell: View {
                 Image(systemName: inComparison ? "checkmark" : "plus")
                     .frame(width: 13)
             }
-            .buttonStyle(CompactPlotChromeButtonStyle(horizontalPadding: 6))
+            .buttonStyle(CompactPlotChromeButtonStyle(horizontalPadding: 6, selected: inComparison))
             .disabled(inComparison)
+            .accessibilityAddTraits(inComparison ? .isSelected : [])
             .help(inComparison ? "Added to Compare" : "Add to Compare")
             .accessibilityLabel((inComparison ? "Already in Compare: " : "Add to Compare: ") + item.dateLabel)
         }
         .frame(minHeight: 33)
-        Divider()
     }
 
     private var plottedRows: some View {
@@ -553,27 +533,11 @@ struct HistoryChartWell: View {
 
     private func curvePickers(_ curve: Binding<PlottedCurve>, window: HistoryWindow) -> some View {
         HStack(spacing: 4) {
-            Picker("Quota", selection: Binding(get: { curve.wrappedValue.window.meter }, set: { meter in
-                if let choice = history.windows(for: meter).first(where: { !history.contains($0.id) }) {
-                    curve.wrappedValue.window = choice.id
-                }
-            })) {
-                ForEach(history.meterIDs, id: \.self) { meter in
-                    if let first = history.windows(for: meter).first {
-                        QuotaName(meter: meter, name: first.meterName, kind: first.kindLabel).tag(meter)
-                            .disabled(meter != window.id.meter && history.windows(for: meter).allSatisfy { history.contains($0.id) })
-                    }
-                }
-            }
-            Picker("Window", selection: curve.window) {
-                ForEach(history.windows(for: window.id.meter)) { choice in
-                    Text(choice.periodLabel + " · " + choice.dateLabel).tag(choice.id)
-                        .disabled(choice.id != window.id && history.contains(choice.id))
-                }
-            }
+            CompareQuotaMenu(curve: curve, window: window, history: history)
+                .frame(width: 94, height: 20)
+            CompareWindowMenu(curve: curve, window: window, history: history)
+                .frame(width: 117, height: 20)
         }
-        .pickerStyle(.menu)
-        .labelsHidden()
     }
 
     private func palette(_ curve: Binding<PlottedCurve>, window: HistoryWindow) -> some View {
@@ -665,22 +629,229 @@ struct HistoryToolbarRow: View {
     }
 }
 
+/// AppKit owns the menu button and its tracking area so hover chrome survives native menu rendering.
+private struct HistoryQuotaMenu: NSViewRepresentable {
+    let meter: PaceHistoryMeterId
+    @ObservedObject var history: QuotaHistoryModel
+
+    func makeNSView(context: Context) -> HistoryQuotaMenuButton {
+        let button = HistoryQuotaMenuButton()
+        button.setAccessibilityLabel("Browse by quota")
+        return button
+    }
+
+    func updateNSView(_ button: HistoryQuotaMenuButton, context: Context) {
+        let selected = history.windows(for: meter).first
+        button.titleText = history.browsingAllSeries ? "All series" : (selected?.kindLabel ?? meter.rawValue)
+        button.avatar = history.browsingAllSeries ? nil : Self.avatar(for: meter)
+        button.choices = [CompactMenuChoice(title: "All series", avatar: nil, enabled: true, action: { history.browseAllSeries() })] + history.meterIDs.map { id in
+            let sample = history.windows(for: id).first
+            return CompactMenuChoice(title: sample?.kindLabel ?? id.rawValue, avatar: Self.avatar(for: id), enabled: true, action: { history.browseMeter(id) })
+        }
+        button.refreshAppearance()
+    }
+
+    static func avatar(for meter: PaceHistoryMeterId) -> BarIcon.Avatar {
+        switch meter {
+        case .cursor, .other: return .cursor
+        case .grok: return .grok
+        case .codex: return .codex
+        }
+    }
+}
+
+private struct CompactMenuChoice {
+    let title: String
+    let avatar: BarIcon.Avatar?
+    let enabled: Bool
+    let action: () -> Void
+}
+
+private struct CompareQuotaMenu: NSViewRepresentable {
+    let curve: Binding<PlottedCurve>
+    let window: HistoryWindow
+    @ObservedObject var history: QuotaHistoryModel
+
+    func makeNSView(context: Context) -> HistoryQuotaMenuButton {
+        let button = HistoryQuotaMenuButton()
+        button.setAccessibilityLabel("Quota")
+        return button
+    }
+
+    func updateNSView(_ button: HistoryQuotaMenuButton, context: Context) {
+        button.titleText = window.kindLabel ?? window.id.meter.rawValue
+        button.avatar = HistoryQuotaMenu.avatar(for: window.id.meter)
+        button.choices = history.meterIDs.compactMap { meter in
+            guard let first = history.windows(for: meter).first else { return nil }
+            let enabled = meter == window.id.meter || history.windows(for: meter).contains { !history.contains($0.id) }
+            return CompactMenuChoice(title: first.kindLabel ?? meter.rawValue, avatar: HistoryQuotaMenu.avatar(for: meter), enabled: enabled) {
+                if let choice = history.windows(for: meter).first(where: { !history.contains($0.id) }) {
+                    curve.wrappedValue.window = choice.id
+                }
+            }
+        }
+        button.refreshAppearance()
+    }
+}
+
+private struct CompareWindowMenu: NSViewRepresentable {
+    let curve: Binding<PlottedCurve>
+    let window: HistoryWindow
+    @ObservedObject var history: QuotaHistoryModel
+
+    func makeNSView(context: Context) -> HistoryQuotaMenuButton {
+        let button = HistoryQuotaMenuButton()
+        button.setAccessibilityLabel("Window")
+        return button
+    }
+
+    func updateNSView(_ button: HistoryQuotaMenuButton, context: Context) {
+        button.titleText = window.periodLabel + " · " + window.dateLabel
+        button.avatar = nil
+        button.choices = history.windows(for: window.id.meter).map { choice in
+            CompactMenuChoice(title: choice.periodLabel + " · " + choice.dateLabel, avatar: nil, enabled: choice.id == window.id || !history.contains(choice.id)) {
+                curve.wrappedValue.window = choice.id
+            }
+        }
+        button.refreshAppearance()
+    }
+}
+
+private final class HistoryQuotaMenuButton: NSButton {
+    var titleText = ""
+    var avatar: BarIcon.Avatar?
+    var choices: [CompactMenuChoice] = []
+    private var tracking: NSTrackingArea?
+    private var hovered = false
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        isBordered = false
+        wantsLayer = true
+        layer?.cornerRadius = PanelChrome.buttonRadius
+        layer?.cornerCurve = .continuous
+        target = self
+        action = #selector(showMenu)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
+        addTrackingArea(area)
+        tracking = area
+    }
+
+    override func mouseEntered(with event: NSEvent) { hovered = true; refreshAppearance() }
+    override func mouseExited(with event: NSEvent) { hovered = false; refreshAppearance() }
+
+    func refreshAppearance() {
+        setAccessibilityValue(titleText)
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            let background = hovered ? NSColor(srgbRed: 0x0a / 255, green: 0x82 / 255, blue: 1, alpha: 1) : NSColor.labelColor.withAlphaComponent(0.08)
+            layer?.backgroundColor = background.cgColor
+        }
+        needsDisplay = true
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        refreshAppearance()
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let ink: NSColor = hovered ? .white : .labelColor
+        if let avatar {
+            let icon = BarIcon.tintedAvatar(avatar, ink: ink, pointSize: 12)
+            icon.draw(in: NSRect(x: 7, y: (bounds.height - 12) / 2, width: 12, height: 12))
+        }
+
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byTruncatingTail
+        let attributes: [NSAttributedString.Key: Any] = [.foregroundColor: ink, .font: NSFont.systemFont(ofSize: 10), .paragraphStyle: paragraph]
+        let text = NSAttributedString(string: titleText, attributes: attributes)
+        let textX: CGFloat = avatar == nil ? 7 : 23
+        text.draw(in: NSRect(x: textX, y: (bounds.height - text.size().height) / 2, width: bounds.width - textX - 17, height: text.size().height))
+
+        if let chevron = NSImage(systemSymbolName: "chevron.up.chevron.down", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 8, weight: .semibold).applying(.init(paletteColors: [ink]))) {
+            chevron.draw(in: NSRect(x: bounds.width - 14, y: (bounds.height - 10) / 2, width: 8, height: 10))
+        }
+    }
+
+    @objc private func showMenu() {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        for (index, choice) in choices.enumerated() {
+            let item = NSMenuItem(title: choice.title, action: #selector(selectChoice(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = index
+            item.isEnabled = choice.enabled
+            if let avatar = choice.avatar {
+                item.image = BarIcon.templateAvatar(avatar, pointSize: 12)
+                // macOS 27 can hide menu images by default; these distinguish quota providers.
+                #if compiler(>=6.4)
+                if #available(macOS 27.0, *) { item.preferredImageVisibility = .visible }
+                #else
+                // Keep builds made with older SDKs working on macOS 27 too.
+                if item.responds(to: NSSelectorFromString("setPreferredImageVisibility:")) {
+                    item.setValue(1, forKey: "preferredImageVisibility") // NSMenuItemImageVisibility.visible
+                }
+                #endif
+            }
+            menu.addItem(item)
+        }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: bounds.height), in: self)
+    }
+
+    @objc private func selectChoice(_ sender: NSMenuItem) {
+        guard choices.indices.contains(sender.tag) else { return }
+        choices[sender.tag].action()
+    }
+}
+
 /// Bordered chrome with controllable horizontal inset; compact height near small menu pickers.
 private struct CompactPlotChromeButtonStyle: ButtonStyle {
     var horizontalPadding: CGFloat
     var height: CGFloat = 20
+    var selected = false
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        CompactPlotChromeLabel(label: configuration.label, pressed: configuration.isPressed, horizontalPadding: horizontalPadding, height: height, selected: selected)
+    }
+
+    private struct CompactPlotChromeLabel: View {
+        let label: ButtonStyleConfiguration.Label
+        let pressed: Bool
+        let horizontalPadding: CGFloat
+        let height: CGFloat
+        let selected: Bool
+        @State private var hovered = false
+        @Environment(\.isEnabled) private var enabled
+
+        var body: some View {
+            let highlighted = enabled && (hovered || pressed)
+            label
             .frame(maxHeight: .infinity)
             .padding(.horizontal, horizontalPadding)
             .frame(height: height)
+            .foregroundStyle(highlighted ? Color.white : (selected ? Color.accentColor : Color.primary))
             .background {
                 PanelChrome.fill(
-                    .quaternary.opacity(configuration.isPressed ? 0.9 : 0.55),
+                    highlighted ? Color(red: 0x0a / 255, green: 0x82 / 255, blue: 1) : Color.primary.opacity(0.08),
                     minimum: PanelChrome.buttonRadius
                 )
             }
+            .overlay {
+                if selected {
+                    PanelChrome.strokeBorder(Color.accentColor, lineWidth: 1.5, minimum: PanelChrome.buttonRadius)
+                }
+            }
+            .contentShape(Rectangle())
+            .onHover { hovered = $0 }
+        }
     }
 }
 

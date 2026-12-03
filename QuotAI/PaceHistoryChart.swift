@@ -154,7 +154,7 @@ struct PaceHistoryChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             chartBody
-                .frame(width: plotW, height: plotH + axisPadBottom)
+                .frame(width: plotW, height: plotH + axisPadBottom, alignment: .top)
                 .frame(maxWidth: .infinity)
                 // Keep Charts out of any residual layout animation on hide.
                 .geometryGroup()
@@ -220,10 +220,11 @@ struct PaceHistoryChart: View {
         .chartPlotStyle { plotArea in
             plotArea
                 .frame(width: plotW, height: plotH)
+                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                 // Same hairline as the chart card border in MenuBarWindowPanel
                 // (`divider` 0.8 / 0.5pt) — lighter than the old secondary 0.45.
                 .overlay(
-                    Rectangle()
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
                         .strokeBorder(chartBoxBorder.opacity(0.8), lineWidth: 0.5)
                 )
         }
@@ -816,6 +817,8 @@ struct PaceHistoryChart: View {
                     Label("Focus chart", systemImage: "clock.arrow.circlepath")
                         .labelStyle(.titleAndIcon)
                         .font(.system(size: 11, weight: .medium))
+                        .padding(.horizontal, 5)
+                        .frame(height: 20)
                 }
                 .buttonStyle(ChartToolbarButtonStyle())
                 .help("Bring the Quota Chart window to the front")
@@ -849,6 +852,7 @@ struct PaceHistoryChart: View {
                     ink: .secondaryLabelColor,
                     pointSize: 10
                 ))
+                .renderingMode(.template)
                 .frame(width: 10, height: 10)
             }
             chipDivider
@@ -863,6 +867,7 @@ struct PaceHistoryChart: View {
                     ink: .secondaryLabelColor,
                     pointSize: 10
                 ))
+                .renderingMode(.template)
                 .frame(width: 10, height: 10)
             }
             chipDivider
@@ -903,13 +908,13 @@ struct PaceHistoryChart: View {
             legendChip(.readings, title: "Readings", titleVisibility: .never) {
                 ZStack {
                     Circle()
-                        .fill(Color.secondary.opacity(0.35))
+                        .fill(Color.primary.opacity(0.18))
                         .frame(width: 10, height: 10)
                     Circle()
-                        .strokeBorder(Color.secondary, lineWidth: 0.85)
+                        .strokeBorder(.foreground, lineWidth: 0.85)
                         .frame(width: 9.2, height: 9.2)
                     Circle()
-                        .fill(Color.secondary)
+                        .fill(.foreground)
                         .frame(width: 3.6, height: 3.6)
                 }
                 .frame(width: 12, height: 10)
@@ -1294,12 +1299,12 @@ struct PaceHistoryChart: View {
             content()
         }
         .background {
-            PanelChrome.fill(Color.primary.opacity(0.035), minimum: PanelChrome.headerButtonRadius)
+            PanelChrome.fill(Color.primary.opacity(0.035), minimum: PanelChrome.headerButtonRadius + 2)
                 .overlay {
-                    PanelChrome.strokeBorder(Color.secondary.opacity(0.25), lineWidth: 0.5, minimum: PanelChrome.headerButtonRadius)
+                    PanelChrome.strokeBorder(Color.secondary.opacity(0.25), lineWidth: 0.5, minimum: PanelChrome.headerButtonRadius + 2)
                 }
         }
-        .containerShape(PanelChrome.continuous(minimum: PanelChrome.headerButtonRadius))
+        .containerShape(PanelChrome.continuous(minimum: PanelChrome.headerButtonRadius + 2))
     }
 
     private func legendChip<Swatch: View>(
@@ -1334,6 +1339,14 @@ struct PaceHistoryChart: View {
         return Button(action: toggle) {
             HStack(spacing: expanded ? 5 : 0) {
                 swatch()
+                    .padding(.horizontal, hoveredLegendChip == title ? 2 : 0)
+                    .padding(.vertical, hoveredLegendChip == title ? 2 : 0)
+                    .background {
+                        if hoveredLegendChip == title && (title == "Over burn" || title == "Under burn" || title == "Ideal pace") {
+                            RoundedRectangle(cornerRadius: 2)
+                                .fill(colorScheme == .dark ? Color(white: 0.22) : Color(white: 0.90))
+                        }
+                    }
                 Text(title)
                     .strikethrough(!isOn)
                     .lineLimit(1)
@@ -1346,16 +1359,15 @@ struct PaceHistoryChart: View {
             }
             .padding(.horizontal, 5)
             .frame(height: 20)
-            .opacity(isOn ? 1 : 0.38)
+            .opacity(isOn || hoveredLegendChip == title ? 1 : 0.38)
             .fixedSize(horizontal: true, vertical: false)
         }
-        .buttonStyle(ChartToolbarButtonStyle())
+        .buttonStyle(ChartToolbarButtonStyle(enabled: isOn))
         .help(title)
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .accessibilityLabel(title)
         .accessibilityValue(isOn ? "Shown" : "Hidden")
         .onHover { hovering in
-            guard titleVisibility == .onHover else { return }
             withAnimation(.easeInOut(duration: 0.16)) {
                 if hovering {
                     hoveredLegendChip = title
@@ -2336,21 +2348,23 @@ struct PaceHistoryChart: View {
 
 private struct ChartToolbarButtonStyle: ButtonStyle {
     var selected = false
+    var enabled = true
 
     func makeBody(configuration: Configuration) -> some View {
-        ChartToolbarButtonLabel(label: configuration.label, pressed: configuration.isPressed, selected: selected)
+        ChartToolbarButtonLabel(label: configuration.label, pressed: configuration.isPressed, selected: selected, enabled: enabled)
     }
 
     private struct ChartToolbarButtonLabel: View {
         let label: ButtonStyleConfiguration.Label
         let pressed: Bool
         let selected: Bool
+        let enabled: Bool
         @State private var hovered = false
 
         var body: some View {
             let highlighted = pressed || hovered
             label
-                .foregroundStyle(highlighted ? Color.white : Color.secondary)
+                .foregroundStyle(highlighted ? (enabled ? Color.white : Color(white: 0.72)) : Color.secondary)
                 .background {
                     PanelChrome.fill(
                         highlighted ? Color(red: 0x0a / 255, green: 0x82 / 255, blue: 1)
