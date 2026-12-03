@@ -68,6 +68,7 @@ struct PaceAlertBandChart: View {
         .chartXAxisLabel("Elapsed %", position: .bottom, alignment: .center)
         .chartPlotStyle { plotArea in
             plotArea.frame(width: plotSide, height: plotSide)
+                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
         }
         .chartOverlay { proxy in
             GeometryReader { geo in

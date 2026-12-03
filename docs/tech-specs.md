@@ -93,7 +93,7 @@ Read with [product requirements](pr.md). The [Cursor discrepancy contract](curso
 
 `QuotaStore` coordinates fetch application, history writes, rescheduling, alerts, and background reconciliation. RunLoop timers/wake handling drive polling; clock updates retune schedules without themselves fetching. `RefreshPlanner` tracks Cursor and Grok separately; fixed mode refreshes both.
 
-The header refresh and version button bounds share the 7 pt panel content inset with the card borders. Warning rows in Cards add the 10 pt card padding to align with the card text. List uses the panel content inset for its warnings (updated 2026-12-03).
+The header refresh and version button bounds share the 7 pt panel content inset with the card borders. Warnings have 14 pt left and right insets, a 6 pt icon gap, and an 8 pt gap between rows in both Cards and List layouts (updated 2026-12-03).
 
 Default dynamic schedule: reset strictly under 1 h → every 1 min; under 3 h → 5 min; under 6 h → 10 min; under 12 h → 15 min; under 24 h → 30 min; otherwise 60 min. Invalid stored schedules revert to defaults.
 

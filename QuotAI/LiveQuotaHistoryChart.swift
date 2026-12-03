@@ -31,6 +31,9 @@ struct LiveQuotaHistoryChart: View {
 struct DetachedQuotaHistoryChart: View {
     @ObservedObject var store: QuotaStore
     @ObservedObject var history: QuotaHistoryModel
+    @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.returnToOwnedMenu) private var returnToOwnedMenu
+    @State private var returnHovered = false
 
     var body: some View {
         FittedHistoryScroll {
@@ -39,6 +42,18 @@ struct DetachedQuotaHistoryChart: View {
         }
         .frame(minWidth: 430, idealWidth: 650, maxWidth: 900)
         .background(DetachedQuotaChartWindowObserver(history: history))
+        .toolbar {
+            #if compiler(>=6.2)
+            if #available(macOS 26.0, *) {
+                ToolbarItem(placement: .primaryAction) { returnButton }
+                    .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .primaryAction) { returnButton }
+            }
+            #else
+            ToolbarItem(placement: .primaryAction) { returnButton }
+            #endif
+        }
         .onAppear {
             history.detachToWindow()
             MenuBarActivationPolicy.preferRegular()
@@ -52,6 +67,30 @@ struct DetachedQuotaHistoryChart: View {
             }
             MenuBarActivationPolicy.restoreAccessoryIfIdle()
         }
+    }
+
+    private var returnButton: some View {
+                Button {
+                    history.reattachToMenu()
+                    dismissWindow(id: QuotaHistoryModel.detachedWindowID)
+                    DispatchQueue.main.async { returnToOwnedMenu() }
+                } label: {
+                    Label("Return to menu", systemImage: "rectangle.portrait.and.arrow.right")
+                        .labelStyle(.titleAndIcon)
+                        .font(.system(size: 11))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                }
+                .buttonStyle(PanelActionButtonStyle(isHovered: returnHovered))
+                .onContinuousHover { phase in
+                    switch phase {
+                    case .active: returnHovered = true
+                    case .ended: returnHovered = false
+                    }
+                }
+                .help("Close this window and show History in the menu panel")
+                .accessibilityIdentifier("reattachQuotaHistory")
+                .padding(.trailing, 10)
     }
 }
 

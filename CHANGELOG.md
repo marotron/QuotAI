@@ -2,6 +2,34 @@
 
 ## [Unreleased]
 
+## 0.26.2 — 2026-12-03
+
+### Changed
+
+- Remove the extra toolbar background around Return to menu to preserve its continuous corners.
+- Give Return to menu more space from the window's right edge.
+
+### Fixed
+
+- Match the Return to menu button's hover styling to Open chart window.
+- Make History records already added to Compare clearer with the existing accent outline and checkmark.
+
+### Added
+
+- Browse History records from all quota series together.
+- Keep quota provider icons visible in the History and Compare menus on macOS 27.
+- Remove the extra separator after the final History record.
+- Match the Compare quota and window selectors to the 8-point continuous button corners.
+- Match the History quota selector's 8-point continuous corners to the other buttons.
+- Correct the History quota selector icon, label, and chevron spacing.
+- Place Return to menu on the right side of the Quota Chart window title bar.
+- Keep the Quota Chart title bar compact around its return control.
+- Make the History quota selector visibly highlight on hover.
+- Give History controls blue hover states and round chart plot corners to 4 points.
+- Match chart toolbar hover states and grouped control corners to the approved preview, with contrast backgrounds for the pace swatches.
+- Align the chart plot 8 points from the top of its card.
+- Reduce card padding to 8 points, add space around the Focus chart button label, and set warning insets to 14 points with a 6-point icon gap and 8-point row gap.
+
 ## 0.26.1 — 2026-12-03
 
 ### Added
