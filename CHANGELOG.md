@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## 0.26.2 — 2026-12-03
+
+### Changed
+
 - Remove the extra toolbar background around Return to menu to preserve its continuous corners.
 - Give Return to menu more space from the window's right edge.
 
