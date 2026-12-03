@@ -90,6 +90,7 @@ struct DetachedQuotaHistoryChart: View {
                 }
                 .help("Close this window and show History in the menu panel")
                 .accessibilityIdentifier("reattachQuotaHistory")
+                .padding(.trailing, 10)
     }
 }
 
