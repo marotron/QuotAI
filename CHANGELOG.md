@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## 0.26.3 — 2026-12-03
+
 ### Changed
 
 - Pace chart Readings marks start hidden for new preferences; existing preferences are preserved.
