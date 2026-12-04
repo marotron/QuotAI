@@ -20,7 +20,7 @@ struct LiveQuotaHistoryChart: View {
             accountID: includesCodex ? store.codex.activeAccountID : nil,
             includesCodex: includesCodex
         )
-        HistoryChartWell(history: history, detached: detached)
+        HistoryChartWell(store: store, history: history, detached: detached)
             .onChange(of: source, initial: true) { _, source in
                 history.reload(from: store.paceHistoryStore, accountID: source.accountID,
                                includesCodex: source.includesCodex)

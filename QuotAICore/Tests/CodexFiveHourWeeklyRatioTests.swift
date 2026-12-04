@@ -280,6 +280,26 @@ final class CodexFiveHourWeeklyRatioTests: XCTestCase {
         XCTAssertEqual(closed.weeklyEstimate, 16)
     }
 
+    func testMeanWeeklyShareAveragesAvailableEstimates() {
+        func sample(estimate: Double?, complete: Bool = true) -> CodexFiveHourWeeklyRatioRecord {
+            CodexFiveHourWeeklyRatioRecord(
+                closedAt: t0, accountID: "acct", peak5h: 100,
+                weeklyStart: estimate.map { _ in 0 }, weeklyEnd: estimate,
+                weeklyDelta: estimate, impliedWeeklyPctForFull5h: estimate,
+                shortResetsAt: t0.addingTimeInterval(shortDuration),
+                longResetsAt: t0.addingTimeInterval(longDuration),
+                sampleComplete: complete,
+                incompleteReason: complete ? nil : .missingWeeklyBaseline
+            )
+        }
+        XCTAssertNil(CodexFiveHourWeeklyRatioRecord.meanWeeklyShare(of: []))
+        XCTAssertNil(CodexFiveHourWeeklyRatioRecord.meanWeeklyShare(of: [sample(estimate: nil, complete: false)]))
+        let mean = CodexFiveHourWeeklyRatioRecord.meanWeeklyShare(of: [
+            sample(estimate: 16), sample(estimate: 15), sample(estimate: 16),
+        ])
+        XCTAssertEqual(mean ?? -1, (16.0 + 15.0 + 16.0) / 3.0, accuracy: 0.0001)
+    }
+
     // MARK: - Implied % skip rules
 
     func testSkipsImpliedPercentWhenWeeklyResetChangesMidPeriod() {
@@ -449,7 +469,7 @@ final class CodexFiveHourWeeklyRatioTests: XCTestCase {
         XCTAssertEqual(record?.sampleComplete, true)
     }
 
-    func testMissingBaselineRejectsStaleAndOtherCycleReadings() {
+    func testMissingBaselineRejectsStaleOtherCycleAndLateAfterReadings() {
         let weekEnd = t0.addingTimeInterval(longDuration - 86_400)
         let shortEnd = t0.addingTimeInterval(shortDuration)
         let weekly = window(id: "codex.secondary", slot: "secondary", used: 60, duration: longDuration, resetsAt: weekEnd)
@@ -458,7 +478,8 @@ final class CodexFiveHourWeeklyRatioTests: XCTestCase {
         let history = [
             weeklySample(44, at: t0.addingTimeInterval(-4_000)),
             weeklySample(44, at: t0.addingTimeInterval(-180), periodStart: t0.addingTimeInterval(-200_000)),
-            weeklySample(59, at: t0.addingTimeInterval(600)),
+            // First after start, but older than the 65-minute near-start window.
+            weeklySample(59, at: t0.addingTimeInterval(4_000)),
         ]
         _ = tracker.observe(windows: [short, weekly], accountID: "acct",
             at: t0.addingTimeInterval(1_000), weeklyHistory: history)
@@ -467,6 +488,39 @@ final class CodexFiveHourWeeklyRatioTests: XCTestCase {
         let record = tracker.observe(windows: [short, weekly], accountID: "acct", at: shortEnd.addingTimeInterval(60))
         XCTAssertEqual(record?.incompleteReason, .missingWeeklyBaseline)
         XCTAssertNil(record?.impliedWeeklyPctForFull5h)
+    }
+
+    func testUsesFirstWeeklyReadingAfterStartWhenNoPriorBaseline() {
+        let shortEnd = t0.addingTimeInterval(shortDuration)
+        let weekEnd = t0.addingTimeInterval(longDuration - 86_400)
+        let tracker = CodexFiveHourWeeklyRatioTracker()
+
+        func read(short: Double, weekly: Double, reset: Date) -> [CodexQuotaWindow] {
+            [
+                window(id: "codex.primary", slot: "primary", used: short, duration: shortDuration, resetsAt: reset),
+                window(id: "codex.secondary", slot: "secondary", used: weekly, duration: longDuration, resetsAt: weekEnd),
+            ]
+        }
+
+        // No pre-window sample; earliest same-cycle reading is a few minutes after short start at 0%.
+        let history = [
+            weeklySample(0, at: t0.addingTimeInterval(300)),
+            weeklySample(16, at: t0.addingTimeInterval(17_640)),
+        ]
+        XCTAssertNil(tracker.observe(windows: read(short: 92, weekly: 8, reset: shortEnd), accountID: "acct",
+            at: t0.addingTimeInterval(3_600), weeklyHistory: history))
+        XCTAssertNil(tracker.observe(windows: read(short: 100, weekly: 16, reset: shortEnd),
+            accountID: "acct", at: t0.addingTimeInterval(17_640), weeklyHistory: history))
+        let record = tracker.observe(
+            windows: read(short: 1, weekly: 16, reset: shortEnd.addingTimeInterval(shortDuration)),
+            accountID: "acct", at: shortEnd.addingTimeInterval(600), weeklyHistory: history
+        )
+        XCTAssertEqual(record?.weeklyStart, 0)
+        XCTAssertEqual(record?.weeklyEnd, 16)
+        XCTAssertEqual(record?.weeklyDelta, 16)
+        XCTAssertEqual(record?.impliedWeeklyPctForFull5h, 16)
+        XCTAssertEqual(record?.sampleComplete, true)
+        XCTAssertNil(record?.incompleteReason)
     }
 
     func testOfflineGapLeavesWeeklyEstimateUnavailableButKeepsShortUsage() {
@@ -552,6 +606,38 @@ final class CodexFiveHourWeeklyRatioTests: XCTestCase {
         XCTAssertEqual(repaired.weeklyEnd, 60)
         XCTAssertEqual(repaired.weeklyDelta, 16)
         XCTAssertEqual(repaired.impliedWeeklyPctForFull5h, 16)
+    }
+
+    func testRepairsMissingBaselineFromFirstAfterStartReading() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("quotai-ratio-\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = CodexFiveHourWeeklyRatioStore(fileURL: url)
+        let weekEnd = t0.addingTimeInterval(longDuration - 86_400)
+        let shortEnd = t0.addingTimeInterval(shortDuration)
+        let original = CodexFiveHourWeeklyRatioRecord(
+            closedAt: shortEnd.addingTimeInterval(60), accountID: "acct", peak5h: 100,
+            weeklyStart: nil, weeklyEnd: 16, weeklyDelta: nil, impliedWeeklyPctForFull5h: nil,
+            shortResetsAt: shortEnd, longResetsAt: weekEnd, shortDurationSeconds: shortDuration,
+            sampleComplete: false, incompleteReason: .missingWeeklyBaseline
+        )
+        try store.append(original)
+        let weekly = window(id: "codex.secondary", slot: "secondary", used: 16, duration: longDuration, resetsAt: weekEnd)
+        let history = [
+            weeklySample(0, at: t0.addingTimeInterval(300)),
+            weeklySample(16, at: shortEnd.addingTimeInterval(-360)),
+        ]
+        let observation = CodexWindowObservationRecord(accountID: "acct", windowID: "codex.primary", bucketName: "Codex",
+            durationSeconds: shortDuration, resetsAt: shortEnd, usedPercent: 100,
+            observedAt: shortEnd.addingTimeInterval(-360), transition: .stableUpdate, coverage: .dated)
+        XCTAssertEqual(try store.repairWeeklyBaselines(accountID: "acct", weeklyWindow: weekly,
+            weeklyHistory: history, observations: [observation]), 1)
+        let repaired = try XCTUnwrap(CodexFiveHourWeeklyRatioStore(fileURL: url).records.first)
+        XCTAssertEqual(repaired.weeklyStart, 0)
+        XCTAssertEqual(repaired.weeklyEnd, 16)
+        XCTAssertEqual(repaired.weeklyDelta, 16)
+        XCTAssertEqual(repaired.impliedWeeklyPctForFull5h, 16)
+        XCTAssertEqual(repaired.sampleComplete, true)
+        XCTAssertNil(repaired.incompleteReason)
     }
 
     // MARK: - Append-only store

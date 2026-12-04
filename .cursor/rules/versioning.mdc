@@ -17,3 +17,9 @@ Read `~/.cursor/skills/release-versioning/SKILL.md` for the shared RC-first life
 - Preserve QuotAI's existing release channel; do not add MailGent alpha branding or prerelease policy.
 - Use feature/fix/hotfix branches and PRs. Keep changes uncommitted until authorized; “ship it” supplies authorization. Signed final tags only: `git tag -s vX.Y.Z -m "X.Y.Z"`, then `git verify-tag` before push. Prefer one-shot SSH signing options; do not change global Git settings or retag old releases unless asked.
 - After each version/RC/build bump run `python3 ~/dev/scripts/update-dev-index.py` if that script exists.
+
+## Turn gate (candidate open)
+
+When `INFOPLIST_KEY_QuotAIReleaseCandidate` > 0, any turn that edits `QuotAI/**`, product tests, or Unreleased notes is incomplete until version identity is updated in `project.yml`, Unreleased is updated, and `make project` has run. “Surgical / UI-only / polish” framing never skips this. Rules, scratch, and docs/chore-only turns may skip.
+
+Before bumping, classify per the skill’s **Classify each candidate bump** section (`RC-only` / `PATCH` / `MINOR` / `MAJOR`). Apply that class: RC-only keeps `MARKETING_VERSION` and increments candidate; PATCH/MINOR/MAJOR retargets `MARKETING_VERSION` and resets candidate to 1. Always increment build. Do not stack RC on a marketing version that no longer matches the work (e.g. patch-sized follow-ups after a ship should open the next patch, not ride an unrelated minor). State the classification in closeout.

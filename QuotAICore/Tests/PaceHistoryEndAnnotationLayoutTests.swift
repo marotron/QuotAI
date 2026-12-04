@@ -76,6 +76,47 @@ final class PaceHistoryEndAnnotationLayoutTests: XCTestCase {
         XCTAssertTrue(offsets.isEmpty)
     }
 
+    func testZeroUsedTipPullsAnnotationUpInsidePlot() {
+        // Live clip: Other Models tip on the floor → trailing icon was half cut off.
+        let ends = [
+            PaceHistoryEndAnnotationLayout.End(id: .other, elapsedPct: 50, usedPct: 0),
+        ]
+        let inset = PaceHistoryEndAnnotationLayout.defaultEdgeInset
+        let offsets = PaceHistoryEndAnnotationLayout.offsetsY(
+            ends: ends,
+            plotWidth: plotW,
+            plotHeight: plotH,
+            edgeInset: inset
+        )
+        XCTAssertEqual(offsets[.other] ?? 0, -inset, accuracy: 0.001)
+    }
+
+    func testFullUsedTipPushesAnnotationDownInsidePlot() {
+        let ends = [
+            PaceHistoryEndAnnotationLayout.End(id: .other, elapsedPct: 50, usedPct: 100),
+        ]
+        let inset = PaceHistoryEndAnnotationLayout.defaultEdgeInset
+        let offsets = PaceHistoryEndAnnotationLayout.offsetsY(
+            ends: ends,
+            plotWidth: plotW,
+            plotHeight: plotH,
+            edgeInset: inset
+        )
+        XCTAssertEqual(offsets[.other] ?? 0, inset, accuracy: 0.001)
+    }
+
+    func testMidPlotTipKeepsZeroOffsetWithoutCollision() {
+        let ends = [
+            PaceHistoryEndAnnotationLayout.End(id: .cursor, elapsedPct: 50, usedPct: 50),
+        ]
+        let offsets = PaceHistoryEndAnnotationLayout.offsetsY(
+            ends: ends,
+            plotWidth: plotW,
+            plotHeight: plotH
+        )
+        XCTAssertEqual(offsets[.cursor] ?? -1, 0, accuracy: 0.001)
+    }
+
     private func separation(
         _ a: PaceHistoryEndAnnotationLayout.End,
         _ b: PaceHistoryEndAnnotationLayout.End,

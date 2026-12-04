@@ -8,15 +8,12 @@ struct PaceHistoryChart: View {
     var grokThresholds: PaceAlertThresholds
     var series: [PaceHistoryMeterId: [PaceHistorySample]]
     var showOtherModels: Bool
-    /// Precomputed discrepancy clusters for soft grey bands + advanced strip.
+    /// Precomputed discrepancy clusters (hover tip only; bands live in History → Events).
     var discrepancyClusters: [CursorDiscrepancyCluster] = []
-    /// Mid-window used-% cliffs for the currently plotted meters.
-    var midWindowQuotaResets: [MidWindowQuotaResetEvent] = []
     var cursorPeriod: ClosedRange<Date>? = nil
-    var openQuotaHistory: (() -> Void)? = nil
-    /// When the Quota Chart window is open but not key, replace History with a focus control.
+    /// When the Quota Chart window is open but not key, show a focus control.
     var focusDetachedQuotaHistory: (() -> Void)? = nil
-    /// Closed Codex 5h→7d ratio records; sorted by close date in Advanced.
+    /// Closed Codex 5h→7d ratio records; enrich current-week 5-hour rows.
     var fiveHourWeeklyRatioRecords: [CodexFiveHourWeeklyRatioRecord] = []
     /// When off, suppress ratio rows and details even when old records exist.
     var fiveHourWeeklyRatioTrackingEnabled: Bool = false
@@ -29,6 +26,8 @@ struct PaceHistoryChart: View {
     var seriesFilter: PaceHistorySeriesFilter = .all
     /// X (elapsed %) domain. Held by the panel so remounts via `.id(paceHistoryEpoch)` keep zoom.
     @Binding var xDomain: ClosedRange<Double>
+    /// Current-week 5-hour windows disclosure — panel-owned so remounts keep it and Live can hide notices.
+    @Binding var fiveHourOpen: Bool
 
     /// Persisted, not `@State`: the chart is remounted on every history write (`.id(paceHistoryEpoch)`),
     /// which would reset `@State`. Default hides Readings; other layers start visible.
@@ -41,30 +40,9 @@ struct PaceHistoryChart: View {
     @State private var hoverElapsed: Double?
     /// Live brush while dragging (session-only; cleared on release).
     @State private var brush: BrushSelection?
-    /// Advanced disclosure only — not persisted across launches / chart remounts.
-    @State private var advancedOpen = false
-    @State private var advancedTab: AdvancedTab? = .discrepancies
-    @State private var stripBodyOpen = false
-    @State private var selectedClusterID: String?
     @State private var selectedCodexWindowID: CodexAdvancedWindow.ID?
-    @State private var selectedDiscrepancyEventID: CursorDiscrepancyEvent.ID?
-    @State private var selectedQuotaResetID: MidWindowQuotaResetEvent.ID?
     /// Hover-expanding legend chip title (Over / Under / Ideal).
     @State private var hoveredLegendChip: String?
-
-    private enum AdvancedTab: String, Hashable {
-        case discrepancies
-        case codex
-        case resets
-
-        var chartLayer: PaceHistoryChartLayer {
-            switch self {
-            case .discrepancies: return .disc
-            case .codex: return .codexWindows
-            case .resets: return .quotaResets
-            }
-        }
-    }
     /// Zoom badge hover — "Reset" turns blue while the pointer is over the capsule.
     @State private var zoomBadgeHovered = false
     @Environment(\.colorScheme) private var colorScheme
@@ -101,8 +79,8 @@ struct PaceHistoryChart: View {
         Set(PaceHistoryChartLayer.allCases).subtracting(hiddenLayers)
     }
 
-    private func showsAdvancedLayer(_ layer: PaceHistoryChartLayer) -> Bool {
-        advancedOpen && visibleLayers.contains(layer)
+    private var showsFiveHourBands: Bool {
+        fiveHourOpen && visibleLayers.contains(.codexWindows)
     }
 
     private func toggleLayer(_ layer: PaceHistoryChartLayer) {
@@ -133,9 +111,7 @@ struct PaceHistoryChart: View {
     private static let overFill = Color(red: 1, green: 0x9f / 255, blue: 0x0a / 255)
     private static let underFill = Color(red: 0x0a / 255, green: 0x84 / 255, blue: 1)
     private static let tertiary = Color(red: 0x8e / 255, green: 0x8e / 255, blue: 0x93 / 255)
-    private static let discColor = Color(red: 0x7c / 255, green: 0x3a / 255, blue: 0xed / 255)
     private static let codexBandColor = Color(red: 0x14 / 255, green: 0xb8 / 255, blue: 0xa6 / 255)
-    private static let quotaResetColor = Color(red: 0xf5 / 255, green: 0x9e / 255, blue: 0x0b / 255)
     /// ~1.5pt min band width in elapsed-% space at `plotW`.
     private var discMinElapsedSpan: Double { Double(1.5 / plotW * 100) }
 
@@ -168,19 +144,17 @@ struct PaceHistoryChart: View {
                 // `.ended`; clear so the dashed RuleMark does not stick on the right.
                 .onHover { if $0 { hoverElapsed = nil } }
 
-            if advancedOpen { advancedContent.padding(.top, 6) }
+            if fiveHourOpen { fiveHourContent.padding(.top, 6) }
         }
     }
 
     private var chartBody: some View {
         Chart {
-            discBandMarks
             codexShortWindowMarks
-            quotaResetBandMarks
             overMarks
             underMarks
             evenMarks
-            advancedSelectionMarks
+            fiveHourSelectionMarks
             seriesMarks
             hoverMarks
         }
@@ -269,12 +243,6 @@ struct PaceHistoryChart: View {
                         .simultaneousGesture(brushDragGesture(proxy: proxy, plotRect: plotRect))
                         .onTapGesture(count: 2) {
                             resetZoom()
-                        }
-                        .onTapGesture { location in
-                            guard brush == nil, plotRect.contains(location) else { return }
-                            let localX = location.x - plotOrigin
-                            guard let elapsed: Double = proxy.value(atX: localX) else { return }
-                            selectCluster(atElapsed: clampToDomain(elapsed))
                         }
                         .focusable()
                         .focusEffectDisabled()
@@ -445,25 +413,8 @@ struct PaceHistoryChart: View {
     // MARK: - Chart content builders
 
     @ChartContentBuilder
-    private var discBandMarks: some ChartContent {
-        if showsAdvancedLayer(.disc) {
-            ForEach(discrepancyClusters) { cluster in
-                if let span = clippedToDomain(paintedDiscSpan(for: cluster)) {
-                    RectangleMark(
-                        xStart: .value("DiscStart", span.lo),
-                        xEnd: .value("DiscEnd", span.hi),
-                        yStart: .value("Bottom", 0.0),
-                        yEnd: .value("Top", 100.0)
-                    )
-                    .foregroundStyle(Self.discColor.opacity(0.13))
-                }
-            }
-        }
-    }
-
-    @ChartContentBuilder
     private var codexShortWindowMarks: some ChartContent {
-        if showsAdvancedLayer(.codexWindows), weeklySeriesVisible,
+        if showsFiveHourBands, weeklySeriesVisible,
            let week = displayedCodexWeek {
             ForEach(codexWeeklyShortWindows.filter { $0.start < week.end && $0.end > week.start }) { window in
                 if let span = CodexFiveHourWeeklyRatioChartSpan.elapsedPercentSpan(
@@ -482,62 +433,13 @@ struct PaceHistoryChart: View {
     }
 
     @ChartContentBuilder
-    private var quotaResetBandMarks: some ChartContent {
-        if showsAdvancedLayer(.quotaResets) {
-            ForEach(midWindowQuotaResets) { event in
-                if let span = clippedToDomain(paintedQuotaResetSpan(for: event)) {
-                    RectangleMark(
-                        xStart: .value("ResetStart", span.lo),
-                        xEnd: .value("ResetEnd", span.hi),
-                        yStart: .value("Bottom", 0.0),
-                        yEnd: .value("Top", 100.0)
-                    )
-                    .foregroundStyle(Self.quotaResetColor.opacity(0.13))
-                }
-            }
-        }
-    }
-
-    @ChartContentBuilder
-    private var advancedSelectionMarks: some ChartContent {
-        if showsAdvancedLayer(.codexWindows),
+    private var fiveHourSelectionMarks: some ChartContent {
+        if showsFiveHourBands,
            let id = selectedCodexWindowID,
            let row = codexAdvancedRows.first(where: { $0.id == id }),
            let span = chartSpan(for: row), let clipped = clippedToDomain(span) {
             selectedBand(clipped, color: Self.codexBandColor)
         }
-        if showsAdvancedLayer(.quotaResets), advancedTab == .resets,
-           let resetID = selectedQuotaResetID,
-           let event = midWindowQuotaResets.first(where: { $0.id == resetID }),
-           let clipped = clippedToDomain(paintedQuotaResetSpan(for: event)) {
-            // No single RuleMark: the exact reset moment is unknown; only the before→after gap is known.
-            selectedBand(clipped, color: Self.quotaResetColor)
-        }
-        if showsAdvancedLayer(.disc), advancedTab == .discrepancies,
-           let eventID = selectedDiscrepancyEventID,
-           let event = selectedCluster?.events.first(where: { $0.id == eventID }),
-           let elapsed = elapsed(for: event) {
-            // Keep a point event visible at any zoom. The rule marks its actual timestamp.
-            let halfWidth = (xDomain.upperBound - xDomain.lowerBound) * 3 / plotW
-            if let clipped = clippedToDomain((lo: elapsed - halfWidth, hi: elapsed + halfWidth)) {
-                selectedBand(clipped, color: Self.discColor)
-            }
-            if xDomain.contains(elapsed) {
-                RuleMark(x: .value("Discrepancy event", elapsed))
-                    .foregroundStyle(Self.discColor.opacity(0.8))
-                    .lineStyle(StrokeStyle(lineWidth: 1))
-            }
-        } else if showsAdvancedLayer(.disc), advancedTab == .discrepancies,
-                  stripBodyOpen, let cluster = selectedCluster,
-                  let clipped = clippedToDomain(paintedDiscSpan(for: cluster)) {
-            selectedBand(clipped, color: Self.discColor)
-        }
-    }
-
-    private func paintedQuotaResetSpan(for event: MidWindowQuotaResetEvent) -> (lo: Double, hi: Double) {
-        let span = event.uncertaintyElapsedSpan
-        let hi = max(span.hi, span.lo + discMinElapsedSpan)
-        return (span.lo, min(hi, 100))
     }
 
     private func selectedBand(_ span: (lo: Double, hi: Double), color: Color) -> some ChartContent {
@@ -810,7 +712,7 @@ struct PaceHistoryChart: View {
             visibilityGroup
             if let focusDetachedQuotaHistory {
                 Button(action: focusDetachedQuotaHistory) {
-                    Label("Focus chart", systemImage: "clock.arrow.circlepath")
+                    Label("Focus chart", systemImage: "arrow.up.forward.app")
                         .labelStyle(.titleAndIcon)
                         .font(.system(size: 11, weight: .medium))
                         .padding(.horizontal, 5)
@@ -820,18 +722,8 @@ struct PaceHistoryChart: View {
                 .help("Bring the Quota Chart window to the front")
                 .accessibilityLabel("Focus Quota Chart")
                 .accessibilityIdentifier("focusDetachedQuotaHistory")
-            } else if let openQuotaHistory {
-                Button(action: openQuotaHistory) {
-                    Image(systemName: "clock.arrow.circlepath")
-                        .font(.system(size: 13, weight: .light))
-                        .frame(width: 20, height: 20)
-                }
-                .buttonStyle(ChartToolbarButtonStyle())
-                .help("Quota history")
-                .accessibilityLabel("Quota history")
-                .accessibilityIdentifier("openQuotaHistory")
             }
-            advancedToggle
+            fiveHourToggle
         }
     }
 
@@ -918,200 +810,92 @@ struct PaceHistoryChart: View {
         }
     }
 
-    private var advancedToggle: some View {
-        let discCount = discrepancyEventCount
+    private var fiveHourToggle: some View {
         let shortCount = codexAdvancedRows.count
-        let resetCount = midWindowQuotaResets.count
         return Button {
-            setAdvancedOpen(!advancedOpen)
+            setFiveHourOpen(!fiveHourOpen)
         } label: {
             Image(systemName: "ellipsis.circle")
                 .font(.system(size: 13, weight: .light))
                 .frame(width: 20, height: 20)
         }
-        .buttonStyle(ChartToolbarButtonStyle(selected: advancedOpen))
-        .help(advancedOpen ? "Hide advanced" : "Advanced")
+        .buttonStyle(ChartToolbarButtonStyle(selected: fiveHourOpen))
+        .help(fiveHourOpen ? "Hide 5-hour windows" : "5-hour windows")
         .accessibilityLabel(
-            advancedOpen
-                ? "Advanced, \(discCount) discrepancies, \(shortCount) Codex 5-hour windows, \(resetCount) mid-window resets"
-                : "Show advanced, \(discCount) discrepancies, \(shortCount) Codex 5-hour windows, \(resetCount) mid-window resets"
+            fiveHourOpen
+                ? "5-hour windows, \(shortCount) Codex windows this week"
+                : "Show 5-hour windows, \(shortCount) Codex windows this week"
         )
-        .accessibilityAddTraits(advancedOpen ? .isSelected : [])
-    }
-
-    private var discrepancyEventCount: Int {
-        discrepancyClusters.reduce(0) { $0 + $1.events.count }
+        .accessibilityAddTraits(fiveHourOpen ? .isSelected : [])
     }
 
     private var codexAdvancedRows: [CodexAdvancedWindow] {
-        CodexAdvancedWindow.rows(
+        let rows = CodexAdvancedWindow.rows(
             windows: codexWeeklyShortWindows,
             ratios: fiveHourWeeklyRatioTrackingEnabled ? fiveHourWeeklyRatioRecords : []
         )
+        guard let week = codexCurrentWeek else { return rows }
+        return CodexAdvancedWindow.intersecting(weekStart: week.start, weekEnd: week.end, rows: rows)
     }
 
-    private var advancedContent: some View {
+    private var fiveHourContent: some View {
         let codexRows = codexAdvancedRows
+        let bandsShown = visibleLayers.contains(.codexWindows)
+        let averageShare = CodexFiveHourWeeklyRatioRecord.meanWeeklyShare(
+            of: codexRows.compactMap(\.ratio)
+        )
         return VStack(alignment: .leading, spacing: 8) {
-            advancedTabBar(codexCount: codexRows.count, resetCount: midWindowQuotaResets.count)
-            Group {
-                switch advancedTab {
-                case .discrepancies:
-                    if discrepancyClusters.isEmpty {
-                        Text("No discrepancies")
-                            .foregroundStyle(Self.tertiary)
-                            .padding(.vertical, 4)
-                    } else {
-                        discrepancyStrip
-                            .onHover { if $0 { hoverElapsed = nil } }
+            HStack(spacing: 8) {
+                Image(nsImage: BarIcon.tintedAvatar(.codex, ink: .secondaryLabelColor, pointSize: 11))
+                    .frame(width: 11, height: 11)
+                    .accessibilityHidden(true)
+                Text("5-hour windows")
+                    .fontWeight(.semibold)
+                Text("\(codexRows.count)")
+                    .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(bandsShown ? Self.codexBandColor : Color.secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1)
+                    .background {
+                        Capsule().fill(Self.codexBandColor.opacity(bandsShown ? 0.18 : 0.08))
                     }
-                case .codex:
-                    if let previousCodexWeek {
-                        Toggle("Show previous Codex week on chart", isOn: Binding(
-                            get: { previousCodexSamples != nil },
-                            set: { showPrevious in
-                                previousCodexSamples = showPrevious ? codexWeeklySamples(previousCodexWeek) : nil
-                                resetZoom()
-                            }
-                        ))
-                        .toggleStyle(.checkbox)
-                    }
-                    if previousCodexSamples?.isEmpty == true {
-                        Text("No saved readings for the previous Codex week.")
-                            .foregroundStyle(Self.tertiary)
-                    }
-                    codexWindowsList(codexRows)
-                case .resets:
-                    quotaResetsList
-                case nil:
-                    EmptyView()
+                    .onTapGesture { toggleLayer(.codexWindows) }
+                    .accessibilityLabel("5-hour window chart regions, \(codexRows.count) records")
+                    .accessibilityValue(bandsShown ? "Shown" : "Hidden")
+                    .help(bandsShown ? "Hide 5-hour regions on chart" : "Show 5-hour regions on chart")
+                Spacer(minLength: 0)
+                if let averageShare {
+                    Text("≈\(formatRatioPercent(averageShare))% of 7d")
+                        .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(Self.codexBandColor)
+                        .help("Average 5h→7d share from windows with an estimate")
+                        .accessibilityLabel(
+                            "Average weekly share, about \(formatRatioPercent(averageShare)) percent of 7 day"
+                        )
                 }
             }
+            if let previousCodexWeek {
+                Toggle("Show previous Codex week on chart", isOn: Binding(
+                    get: { previousCodexSamples != nil },
+                    set: { showPrevious in
+                        previousCodexSamples = showPrevious ? codexWeeklySamples(previousCodexWeek) : nil
+                        resetZoom()
+                    }
+                ))
+                .toggleStyle(.checkbox)
+            }
+            if previousCodexSamples?.isEmpty == true {
+                Text("No saved readings for the previous Codex week.")
+                    .foregroundStyle(Self.tertiary)
+            }
+            codexWindowsList(codexRows)
         }
         .font(.system(size: 11))
         .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 4)
-        .onChange(of: advancedTab) { _, tab in
-            if tab != .codex, previousCodexSamples != nil {
-                previousCodexSamples = nil
-                resetZoom()
-            }
-        }
-    }
-
-    private func advancedTabBar(codexCount: Int, resetCount: Int) -> some View {
-        HStack(spacing: 0) {
-            advancedTabButton(
-                .discrepancies,
-                title: "Discrepancies",
-                count: discrepancyEventCount,
-                color: Self.discColor
-            )
-            advancedTabButton(
-                .codex,
-                title: "5-hour windows",
-                count: codexCount,
-                color: Self.codexBandColor,
-                accessibilityTitle: "Codex 5-hour windows",
-                avatar: .codex
-            )
-            advancedTabButton(
-                .resets,
-                title: "Resets",
-                count: resetCount,
-                color: Self.quotaResetColor
-            )
-        }
-        .padding(2)
-        .background {
-            PanelChrome.fill(Color.primary.opacity(0.035), minimum: PanelChrome.trackMinimum)
-                .overlay {
-                    PanelChrome.strokeBorder(Color.secondary.opacity(0.25), lineWidth: 0.5, minimum: PanelChrome.trackMinimum)
-                }
-        }
-        .containerShape(PanelChrome.continuous(minimum: PanelChrome.trackMinimum))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Advanced")
-    }
-
-    private func setAdvancedTab(_ tab: AdvancedTab?) {
-        guard advancedTab != tab else { return }
-        selectedCodexWindowID = nil
-        selectedDiscrepancyEventID = nil
-        selectedQuotaResetID = nil
-        if tab == .discrepancies { selectedClusterID = nil }
-        advancedTab = tab
-    }
-
-    private func advancedTabButton(
-        _ tab: AdvancedTab,
-        title: String,
-        count: Int,
-        color: Color,
-        accessibilityTitle: String? = nil,
-        avatar: BarIcon.Avatar? = nil
-    ) -> some View {
-        let expanded = advancedTab == tab
-        let shown = visibleLayers.contains(tab.chartLayer)
-        let a11y = accessibilityTitle ?? title
-        let labelInk = expanded ? Color.primary : Color.secondary
-
-        return HStack(spacing: 0) {
-            Button {
-                setAdvancedTab(expanded ? nil : tab)
-            } label: {
-                HStack(spacing: 4) {
-                    if let avatar {
-                        Image(nsImage: BarIcon.tintedAvatar(
-                            avatar,
-                            ink: NSColor(labelInk),
-                            pointSize: 11
-                        ))
-                        .frame(width: 11, height: 11)
-                        .accessibilityHidden(true)
-                    }
-                    Text(title)
-                        .fontWeight(expanded ? .semibold : .regular)
-                        .foregroundStyle(labelInk)
-                }
-                .padding(.leading, 9)
-                .padding(.trailing, 4)
-                .frame(minHeight: 22)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(expanded ? "Collapse \(a11y)" : "Expand \(a11y)")
-            .accessibilityLabel(a11y)
-            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
-
-            Button {
-                toggleLayer(tab.chartLayer)
-                if !shown { setAdvancedTab(tab) }
-            } label: {
-                Text("\(count)")
-                    .font(.system(size: 10, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(shown ? Color.primary : Color.secondary)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 1)
-                    .background(
-                        Capsule().fill(shown ? color.opacity(0.28) : Color.primary.opacity(0.08))
-                    )
-                    .padding(.trailing, 6)
-                    .frame(minHeight: 22)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(shown ? "Hide \(a11y) regions on chart" : "Show \(a11y) regions on chart and expand list")
-            .accessibilityLabel("\(a11y) chart regions, \(count) records")
-            .accessibilityValue(shown ? "Shown" : "Hidden")
-        }
-        .background {
-            PanelChrome.fill(
-                expanded ? Color.primary.opacity(0.10) : Color.clear,
-                minimum: PanelChrome.buttonRadius
-            )
-        }
+        .accessibilityLabel("5-hour windows")
     }
 
     private func codexWindowsList(_ rows: [CodexAdvancedWindow]) -> some View {
@@ -1233,7 +1017,7 @@ struct PaceHistoryChart: View {
             return
         }
         selectedCodexWindowID = row.id
-        if showsAdvancedLayer(.codexWindows), let span = chartSpan(for: row),
+        if showsFiveHourBands, let span = chartSpan(for: row),
            clippedToDomain(span) == nil {
             resetZoom()
         }
@@ -1263,7 +1047,7 @@ struct PaceHistoryChart: View {
         case .weeklyResetMidPeriod: reason = "7d reset mid-period"
         case .peakZero: reason = "peak 0%"
         case .missingUsage: reason = "missing usage"
-        case .missingWeeklyBaseline: reason = "no weekly reading before the window"
+        case .missingWeeklyBaseline: reason = "no weekly reading near the window start"
         case .missingWeeklyEnd: reason = "no reliable weekly reading near the end"
         case .noMeasurableWeeklyChange: reason = "no measurable weekly change"
         case .none: reason = "not enough weekly data for an estimate"
@@ -1397,176 +1181,10 @@ struct PaceHistoryChart: View {
         }
     }
 
-    // MARK: - Discrepancy strip
-
-    private var discrepancyStrip: some View {
-        Group {
-            if let cluster = selectedCluster {
-                discrepancyStripBody(cluster: cluster, index: selectedClusterIndex)
-            } else {
-                Text("No discrepancies")
-                    .foregroundStyle(Self.tertiary)
-                    .padding(.vertical, 4)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func discrepancyStripBody(
-        cluster: CursorDiscrepancyCluster,
-        index: Int
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button {
-                stripBodyOpen.toggle()
-                if !stripBodyOpen { selectedDiscrepancyEventID = nil }
-            } label: {
-                HStack(spacing: 6) {
-                    Text("\(cluster.events.count)")
-                        .font(.system(size: 10, weight: .semibold).monospacedDigit())
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(
-                            Capsule().fill(Self.discColor.opacity(0.18))
-                        )
-                    (
-                        Text("Discrepancies").fontWeight(.semibold)
-                            + Text(" · \(clusterPeriodRangeLabel(cluster))")
-                    )
-                    .lineLimit(1)
-                    Spacer(minLength: 4)
-                    Text(
-                        "\(Int(cluster.elapsedLo.rounded()))–\(Int(cluster.elapsedHi.rounded()))% elapsed"
-                    )
-                    .foregroundStyle(Self.tertiary)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .semibold))
-                        .rotationEffect(.degrees(stripBodyOpen ? 90 : 0))
-                        .foregroundStyle(Self.tertiary)
-                }
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Discrepancy cluster details")
-
-            if stripBodyOpen {
-                HStack(spacing: 8) {
-                    Button("←") { stepCluster(by: -1) }
-                        .buttonStyle(.plain)
-                    Text("Cluster \(index + 1) of \(discrepancyClusters.count)")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                    Button("→") { stepCluster(by: 1) }
-                        .buttonStyle(.plain)
-                    Spacer(minLength: 0)
-                    Text(kindMixLabel(for: cluster))
-                        .font(.system(size: 11))
-                        .foregroundStyle(Self.tertiary)
-                }
-                .padding(.top, 6)
-
-                advancedHistoryList(count: cluster.events.count) {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(cluster.events.enumerated()), id: \.element.id) { offset, event in
-                            if offset > 0 {
-                                Divider().opacity(0.35)
-                            }
-                            discrepancyEventRow(event)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .id(cluster.id)
-                .padding(.top, 4)
-            }
-        }
-        .padding(.horizontal, 2)
-        .padding(.vertical, 4)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func discrepancyEventRow(_ event: CursorDiscrepancyEvent) -> some View {
-        let selected = selectedDiscrepancyEventID == event.id
-        return Button {
-            toggleDiscrepancyEvent(event)
-        } label: {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(meterDotColor(event.meter))
-                    .frame(width: 6, height: 6)
-                Text("\(kindLabel(event.kind)) · \(meterLabel(event.meter))")
-                    .fontWeight(selected ? .semibold : .regular)
-                    .lineLimit(1)
-                Text(event.displayModelLabel)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                Text(discEventTimeLabel(event.timestamp))
-                    .foregroundStyle(selected ? Self.discColor : Self.tertiary)
-                    .monospacedDigit()
-            }
-            .font(.system(size: 11))
-            .padding(.horizontal, 3)
-            .padding(.vertical, 4)
-            .background {
-                if selected {
-                    PanelChrome.fill(Self.discColor.opacity(0.13), minimum: PanelChrome.buttonRadius)
-                }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? [.isSelected] : [])
-        .accessibilityHint(selected ? "Clear highlight" : "Highlight this time on the chart")
-    }
-
-    private func toggleDiscrepancyEvent(_ event: CursorDiscrepancyEvent) {
-        hoverElapsed = nil
-        if selectedDiscrepancyEventID == event.id {
-            selectedDiscrepancyEventID = nil
-            return
-        }
-        selectedDiscrepancyEventID = event.id
-        if showsAdvancedLayer(.disc), let elapsed = elapsed(for: event),
-           !xDomain.contains(elapsed) {
-            resetZoom()
-        }
-    }
-
-    /// Never indexes an empty cluster list — 0.23.0 crashed Advanced on `discrepancyClusters[0]`.
-    private var selectedCluster: CursorDiscrepancyCluster? {
-        if let id = resolvedSelectedClusterID,
-           let match = discrepancyClusters.first(where: { $0.id == id }) {
-            return match
-        }
-        return discrepancyClusters.last
-    }
-
-    private var selectedClusterIndex: Int {
-        guard let selected = selectedCluster else { return 0 }
-        return discrepancyClusters.firstIndex(where: { $0.id == selected.id }) ?? 0
-    }
-
-    private var resolvedSelectedClusterID: String? {
-        if let selectedClusterID,
-           discrepancyClusters.contains(where: { $0.id == selectedClusterID }) {
-            return selectedClusterID
-        }
-        return discrepancyClusters.last?.id
-    }
-
     private func paintedDiscSpan(for cluster: CursorDiscrepancyCluster) -> (lo: Double, hi: Double) {
         let lo = cluster.elapsedLo
         let hi = max(cluster.elapsedHi, lo + discMinElapsedSpan)
         return (lo, min(hi, 100))
-    }
-
-    private func elapsed(for event: CursorDiscrepancyEvent) -> Double? {
-        guard let cursorPeriod else { return nil }
-        return CursorDiscrepancyElapsed.percent(at: event.timestamp,
-            periodStart: cursorPeriod.lowerBound, periodEnd: cursorPeriod.upperBound)
     }
 
     private func chartSpan(for row: CodexAdvancedWindow) -> (lo: Double, hi: Double)? {
@@ -1586,120 +1204,18 @@ struct PaceHistoryChart: View {
         displayedCodexWeek.map { plottedMeterIds.contains(.codex($0.windowID)) } ?? false
     }
 
-    private func setAdvancedOpen(_ open: Bool) {
+    private func setFiveHourOpen(_ open: Bool) {
         hoverElapsed = nil
-        advancedOpen = open
+        fiveHourOpen = open
         if !open {
             previousCodexSamples = nil
-            stripBodyOpen = false
             selectedCodexWindowID = nil
-            selectedDiscrepancyEventID = nil
-            selectedQuotaResetID = nil
-            selectedClusterID = nil
         }
     }
 
-    private var quotaResetsList: some View {
-        Group {
-            if midWindowQuotaResets.isEmpty {
-                Text("No mid-window quota resets")
-                    .foregroundStyle(Self.tertiary)
-                    .padding(.vertical, 4)
-            } else {
-                ScrollViewReader { proxy in
-                    advancedHistoryList(count: midWindowQuotaResets.count) {
-                        LazyVStack(alignment: .leading, spacing: 0) {
-                            ForEach(midWindowQuotaResets) { event in
-                                quotaResetRow(event)
-                                    .id(event.id)
-                            }
-                        }
-                    }
-                    .task(id: selectedQuotaResetID) {
-                        guard let id = selectedQuotaResetID else { return }
-                        await Task.yield()
-                        if !Task.isCancelled { proxy.scrollTo(id) }
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func quotaResetRow(_ event: MidWindowQuotaResetEvent) -> some View {
-        let selected = selectedQuotaResetID == event.id
-        return Button {
-            toggleQuotaReset(event)
-        } label: {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(Self.quotaResetColor.opacity(selected ? 0.9 : 0.55))
-                    .frame(width: 6, height: 6)
-                Text(quotaResetDateLabel(event))
-                    .fontWeight(selected ? .semibold : .regular)
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                Text(quotaResetSummary(event))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            .padding(.vertical, 4)
-            .padding(.horizontal, 4)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .background {
-                PanelChrome.fill(
-                    selected ? Self.quotaResetColor.opacity(0.12) : Color.clear,
-                    minimum: PanelChrome.buttonRadius
-                )
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(quotaResetDateLabel(event)). \(quotaResetSummary(event))")
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    private func toggleQuotaReset(_ event: MidWindowQuotaResetEvent) {
-        if selectedQuotaResetID == event.id {
-            selectedQuotaResetID = nil
-        } else {
-            selectedQuotaResetID = event.id
-            selectedCodexWindowID = nil
-            selectedDiscrepancyEventID = nil
-            selectedClusterID = nil
-            if !showsAdvancedLayer(.quotaResets) {
-                toggleLayer(.quotaResets)
-            }
-        }
-    }
-
-    private func quotaResetDateLabel(_ event: MidWindowQuotaResetEvent) -> String {
-        event.afterTimestamp.formatted(
-            .dateTime.month(.abbreviated).day().hour().minute()
-        )
-    }
-
-    private func quotaResetSummary(_ event: MidWindowQuotaResetEvent) -> String {
-        let meter = endLabel(for: event.meterId)
-        let before = String(format: "%.1f", event.beforeUsedPct)
-        let after = String(format: "%.1f", event.afterUsedPct)
-        return "\(meter) \(before)→\(after)%"
-    }
-
-    private func selectCluster(atElapsed elapsed: Double) {
-        guard let cluster = hoverDiscCluster(at: elapsed) else { return }
-        hoverElapsed = nil
-        selectedClusterID = cluster.id
-        selectedCodexWindowID = nil
-        selectedDiscrepancyEventID = nil
-        advancedTab = .discrepancies
-        advancedOpen = true
-        stripBodyOpen = true
-    }
-
-    /// Cluster under the cursor when the Discrepancies layer is visible.
+    /// Cluster under the cursor for the hover tip (bands live in History → Events).
     private func hoverDiscCluster(at elapsed: Double) -> CursorDiscrepancyCluster? {
-        guard showsAdvancedLayer(.disc) else { return nil }
+        guard !discrepancyClusters.isEmpty else { return nil }
         let pad = 0.4
         return discrepancyClusters.first(where: {
             let span = paintedDiscSpan(for: $0)
@@ -1707,70 +1223,6 @@ struct PaceHistoryChart: View {
         })
     }
 
-    private func stepCluster(by delta: Int) {
-        guard !discrepancyClusters.isEmpty else { return }
-        let next = (selectedClusterIndex + delta + discrepancyClusters.count) % discrepancyClusters.count
-        selectedClusterID = discrepancyClusters[next].id
-        selectedDiscrepancyEventID = nil
-        stripBodyOpen = true
-    }
-
-    /// First→last event clock span for the strip title (no "this period" / density labels).
-    private func clusterPeriodRangeLabel(_ cluster: CursorDiscrepancyCluster) -> String {
-        guard let first = cluster.events.map(\.timestamp).min(),
-              let last = cluster.events.map(\.timestamp).max() else {
-            return "—"
-        }
-        let firstDay = first.formatted(.dateTime.month(.abbreviated).day())
-        let lastDay = last.formatted(.dateTime.month(.abbreviated).day())
-        let firstTime = first.formatted(.dateTime.hour().minute())
-        let lastTime = last.formatted(.dateTime.hour().minute())
-        if Calendar.current.isDate(first, inSameDayAs: last) {
-            if firstTime == lastTime {
-                return "\(firstDay) \(firstTime)"
-            }
-            return "\(firstDay) \(firstTime)–\(lastTime)"
-        }
-        return "\(firstDay) \(firstTime) – \(lastDay) \(lastTime)"
-    }
-
-    private func discEventTimeLabel(_ date: Date) -> String {
-        let day = date.formatted(.dateTime.month(.abbreviated).day())
-        let time = date.formatted(.dateTime.hour().minute())
-        return "\(day) \(time)"
-    }
-
-    private func kindLabel(_ kind: CursorDiscrepancyEvent.Kind) -> String {
-        switch kind {
-        case .unbilledActivity: return "Unbilled"
-        case .unattributedQuotaChange: return "Unattributed"
-        }
-    }
-
-    private func meterLabel(_ meter: CursorMeterClassification) -> String {
-        switch meter {
-        case .cursorModels: return "Cursor Models"
-        case .otherModels: return "Other Models"
-        }
-    }
-
-    private func meterDotColor(_ meter: CursorMeterClassification) -> Color {
-        switch meter {
-        case .cursorModels: return Self.cursorColor
-        case .otherModels: return Self.otherColor
-        }
-    }
-
-    private func kindMixLabel(for cluster: CursorDiscrepancyCluster) -> String {
-        var counts: [CursorDiscrepancyEvent.Kind: Int] = [:]
-        for event in cluster.events {
-            counts[event.kind, default: 0] += 1
-        }
-        return CursorDiscrepancyEvent.Kind.allCases.compactMap { kind in
-            guard let n = counts[kind], n > 0 else { return nil }
-            return "\(n) \(kindLabel(kind))"
-        }.joined(separator: " · ")
-    }
 
     private static let advancedHistoryMaxHeight: CGFloat = 120
     private static let advancedHistoryRowHeight: CGFloat = 26
@@ -2468,7 +1920,8 @@ private struct HoverTipSurface: ViewModifier {
         grokThresholds: .grokDefault,
         series: [.cursor: cursor, .other: other, .grok: grok],
         showOtherModels: true,
-        xDomain: .constant(PaceHistoryChartZoom.fullDomain)
+        xDomain: .constant(PaceHistoryChartZoom.fullDomain),
+        fiveHourOpen: .constant(false)
     )
     .padding()
     .frame(width: 470)

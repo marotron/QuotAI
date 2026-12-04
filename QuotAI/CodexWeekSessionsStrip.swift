@@ -8,6 +8,8 @@ struct CodexWeekSessionsStrip: View {
     var weeklyEnd: Date
     var sessions: [(start: Date, end: Date, usedPercent: Double)]
     var now: Date
+    /// Mean 5h→7d share for windows in this week (nil when tracking off / no estimates).
+    var averageWeeklyShare: Double? = nil
 
     @AppStorage(CardsBarMarkerMetrics.showCurrentElapsedKey) private var showCurrentElapsed = false
     @Environment(\.colorScheme) private var colorScheme
@@ -64,6 +66,15 @@ struct CodexWeekSessionsStrip: View {
                     .foregroundStyle(titleColor)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .allowsHitTesting(false)
+                if let averageWeeklyShare {
+                    Text("≈\(Self.formatSharePercent(averageWeeklyShare))%")
+                        .font(.system(size: 9, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(titleColor)
+                        .padding(.trailing, 5)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
             }
             .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
             .overlay(alignment: .topLeading) {
@@ -74,7 +85,18 @@ struct CodexWeekSessionsStrip: View {
         }
         // Same height/radius as labeled usage bars; title sits on the bar midpoint.
         .frame(height: 14)
-        .accessibilityLabel("5-hour in weekly")
+        .accessibilityLabel(accessibilityTitle)
+    }
+
+    private var accessibilityTitle: String {
+        if let averageWeeklyShare {
+            return "5-hour in weekly, average about \(Self.formatSharePercent(averageWeeklyShare)) percent of 7 day"
+        }
+        return "5-hour in weekly"
+    }
+
+    private static func formatSharePercent(_ value: Double) -> String {
+        String(format: "%g", (value * 10).rounded() / 10)
     }
 
     /// Vertical bar from the track floor; height encodes used % (proto `--window-used`).

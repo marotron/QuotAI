@@ -56,25 +56,84 @@ struct QuotaName: View {
 }
 
 struct HistoryChartWell: View {
+    /// Live panel / detached chart pass the shared store so Events can list archives.
+    var store: QuotaStore? = nil
     @ObservedObject var history: QuotaHistoryModel
     let detached: Bool
     @Environment(\.colorScheme) private var colorScheme
     @State private var editing: UUID?
     @State private var selectedElapsed: Double?
+    @State private var zoomDomain: ClosedRange<Double> = PaceHistoryChartZoom.fullDomain
+    @State private var zoomBrush: ZoomBrushSelection?
+    @State private var hoverElapsed: Double?
+    @State private var zoomBadgeHovered = false
     @State private var idealPaceHovered = false
+    @State private var readingsHovered = false
     @State private var addCurveHovered = false
     @State private var modeHover: QuotaHistoryModel.Mode?
+    /// Same Live pace preference: Readings marks default hidden.
+    @AppStorage("paceHistoryHiddenLayers") private var hiddenLayersRaw =
+        PaceHistoryChartLayer.defaultHiddenLayersRaw
 
     /// Same Y ticks as live pace chart; 87.5 hosts the rotated "Used" title.
     private let axisTicksY: [Double] = [0, 25, 50, 75, 87.5, 100]
-    private var axisTicksX: [Double] { PaceHistoryChartZoom.fullAxisTickValues }
+    private var axisTicksX: [Double] { PaceHistoryChartZoom.xAxisTickValues(domain: zoomDomain) }
+    private static let historyMaxZoom: Double = 20
     private static let axisTertiary = Color(red: 0x8e / 255, green: 0x8e / 255, blue: 0x93 / 255)
     /// Same grey as live pace Ideal diagonal / legend swatch.
     private static let idealPaceColor = Color(red: 0x86 / 255, green: 0x86 / 255, blue: 0x8b / 255)
+    /// Match live pace `PaceHistoryChart.codexBandColor` (#14b8a6).
+    private static let fiveHourColor = Color(red: 0x14 / 255, green: 0xb8 / 255, blue: 0xa6 / 255)
+    private static let discColor = Color(red: 0x7c / 255, green: 0x3a / 255, blue: 0xed / 255)
+    private static let resetColor = Color(red: 0xf5 / 255, green: 0x9e / 255, blue: 0x0b / 255)
+    /// Soft / selected band opacities match live `codexShortWindowMarks` / `selectedBand`.
+    private static let fiveHourSoftOpacity = 0.12
+    private static let fiveHourSelectedOpacity = 0.34
+    private static let discSoftOpacity = 0.12
+    private static let discSelectedOpacity = 0.34
+    private static let resetSoftOpacity = 0.12
+    private static let resetSelectedOpacity = 0.34
+    /// Live disc min band width (~1.5pt) floored as elapsed-% for History (no plotW).
+    private static let discMinElapsedSpan = 1.5
+    private struct ZoomBrushSelection: Equatable {
+        var a: Double
+        var b: Double
+        var lo: Double { min(a, b) }
+        var hi: Double { max(a, b) }
+        var span: Double { hi - lo }
+        var isValid: Bool { PaceHistoryChartZoom.isValidSelection(span: span, maxZoom: Self.maxZoom) }
+
+        private static let maxZoom = HistoryChartWell.historyMaxZoom
+    }
+    @State private var fiveHourExpandedOverrides: [String: Bool] = [:]
+    @State private var discWindowExpandedOverrides: [String: Bool] = [:]
+    @State private var discClusterExpandedOverrides: [String: Bool] = [:]
     private var chartBoxBorder: Color {
         colorScheme == .dark
             ? Color(red: 0x3a / 255, green: 0x3a / 255, blue: 0x3c / 255)
             : Color(red: 0xd2 / 255, green: 0xd2 / 255, blue: 0xd7 / 255)
+    }
+
+    private var showReadingMarks: Bool {
+        !hiddenLayersRaw.split(separator: ",")
+            .compactMap { PaceHistoryChartLayer(rawValue: String($0)) }
+            .contains(.readings)
+    }
+
+    /// Match hover snap widths used elsewhere in this chart.
+    private var historyPlotWidth: Double { detached ? 620 : 420 }
+
+    private func toggleReadingMarks() {
+        var hidden = Set(
+            hiddenLayersRaw.split(separator: ",")
+                .compactMap { PaceHistoryChartLayer(rawValue: String($0)) }
+        )
+        if hidden.contains(.readings) {
+            hidden.remove(.readings)
+        } else {
+            hidden.insert(.readings)
+        }
+        hiddenLayersRaw = hidden.map(\.rawValue).sorted().joined(separator: ",")
     }
 
     var body: some View {
@@ -83,6 +142,44 @@ struct HistoryChartWell: View {
             HStack(spacing: 6) {
                 historyModeSwitcher
                 Spacer(minLength: 0)
+                Button {
+                    toggleReadingMarks()
+                } label: {
+                    Label {
+                        Text("Readings")
+                    } icon: {
+                        // Match Live pace Readings legend swatch.
+                        ZStack {
+                            Circle()
+                                .fill(Color.primary.opacity(0.18))
+                                .frame(width: 10, height: 10)
+                            Circle()
+                                .strokeBorder(.foreground, lineWidth: 0.85)
+                                .frame(width: 9.2, height: 9.2)
+                            Circle()
+                                .fill(.foreground)
+                                .frame(width: 3.6, height: 3.6)
+                        }
+                        .frame(width: 12, height: 10)
+                    }
+                    .opacity(showReadingMarks ? 1 : 0.4)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                }
+                .buttonStyle(PanelActionButtonStyle(
+                    isHovered: readingsHovered,
+                    idleBackground: showReadingMarks ? Color.primary.opacity(0.06) : .clear
+                ))
+                .onContinuousHover { phase in
+                    switch phase {
+                    case .active: readingsHovered = true
+                    case .ended: readingsHovered = false
+                    }
+                }
+                .help(showReadingMarks ? "Hide Readings" : "Show Readings")
+                .accessibilityLabel("Readings")
+                .accessibilityValue(showReadingMarks ? "Shown" : "Hidden")
+                .accessibilityAddTraits(showReadingMarks ? .isSelected : [])
                 Button {
                     history.idealPace.toggle()
                 } label: {
@@ -121,12 +218,16 @@ struct HistoryChartWell: View {
                 .accessibilityAddTraits(history.idealPace ? .isSelected : [])
             }
             Divider()
-            if history.mode == .history { browser }
-            else { plottedRows }
+            switch history.mode {
+            case .history: browser
+            case .compare: plottedRows
+            case .events: eventsBrowser
+            }
         }
-        .onChange(of: history.mode) { _, _ in
+        .onChange(of: history.mode) { _, mode in
             selectedElapsed = nil
             editing = nil
+            if mode != .events { history.clearEventsSelection() }
         }
         .onChange(of: history.browsedWindow) { _, _ in selectedElapsed = nil }
         .controlSize(.small)
@@ -187,6 +288,61 @@ struct HistoryChartWell: View {
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                 }
             }
+            if history.mode == .events {
+                switch history.eventsTab {
+                case .fiveHour:
+                    ForEach(eventsSoftFiveHourSpans, id: \.id) { span in
+                        RectangleMark(
+                            xStart: .value("Window start", span.lo),
+                            xEnd: .value("Window end", span.hi),
+                            yStart: .value("Bottom", 0.0),
+                            yEnd: .value("Top", 100.0)
+                        )
+                        .foregroundStyle(Self.fiveHourColor.opacity(Self.fiveHourSoftOpacity))
+                    }
+                case .discrepancies:
+                    ForEach(eventsSoftDiscrepancySpans, id: \.id) { span in
+                        RectangleMark(
+                            xStart: .value("Cluster start", span.lo),
+                            xEnd: .value("Cluster end", span.hi),
+                            yStart: .value("Bottom", 0.0),
+                            yEnd: .value("Top", 100.0)
+                        )
+                        .foregroundStyle(Self.discColor.opacity(Self.discSoftOpacity))
+                    }
+                case .resets:
+                    ForEach(eventsSoftResetSpans, id: \.id) { span in
+                        RectangleMark(
+                            xStart: .value("Reset start", span.lo),
+                            xEnd: .value("Reset end", span.hi),
+                            yStart: .value("Bottom", 0.0),
+                            yEnd: .value("Top", 100.0)
+                        )
+                        .foregroundStyle(Self.resetColor.opacity(Self.resetSoftOpacity))
+                    }
+                }
+                if let highlight = history.eventsHighlight {
+                    let fillOpacity: Double = {
+                        switch highlight.kind {
+                        case .fiveHour: return Self.fiveHourSelectedOpacity
+                        case .discrepancy: return Self.discSelectedOpacity
+                        case .reset: return Self.resetSelectedOpacity
+                        }
+                    }()
+                    RectangleMark(
+                        xStart: .value("Event start", highlight.lo),
+                        xEnd: .value("Event end", highlight.hi),
+                        yStart: .value("Bottom", 0.0),
+                        yEnd: .value("Top", 100.0)
+                    )
+                    .foregroundStyle(eventsHighlightColor(highlight.kind).opacity(fillOpacity))
+                    if let rule = highlight.ruleElapsed {
+                        RuleMark(x: .value("Event", rule))
+                            .foregroundStyle(eventsHighlightColor(highlight.kind).opacity(0.85))
+                            .lineStyle(StrokeStyle(lineWidth: 1))
+                    }
+                }
+            }
             ForEach(history.displayedCurves) { curve in
                 if let window = history.window(curve.window), let trace = window.trace {
                     let readings = trace.plottedReadings
@@ -194,10 +350,18 @@ struct HistoryChartWell: View {
                     let pattern = curve.pattern == .automatic ? window.defaultPattern : curve.pattern
                     ForEach(Array(readings.enumerated()), id: \.offset) { _, reading in
                         if readings.count == 1 {
-                            PointMark(x: .value("Elapsed", reading.elapsedPct),
-                                      y: .value("Used", reading.usedPct))
-                                .foregroundStyle(color)
-                                .symbolSize(16)
+                            if showReadingMarks {
+                                historyReadingPointMarks(
+                                    elapsedPct: reading.elapsedPct,
+                                    usedPct: reading.usedPct,
+                                    ink: color
+                                )
+                            } else {
+                                PointMark(x: .value("Elapsed", reading.elapsedPct),
+                                          y: .value("Used", reading.usedPct))
+                                    .foregroundStyle(color)
+                                    .symbolSize(16)
+                            }
                         } else {
                             LineMark(x: .value("Elapsed", reading.elapsedPct),
                                      y: .value("Used", reading.usedPct),
@@ -207,13 +371,40 @@ struct HistoryChartWell: View {
                                 .interpolationMethod(.linear)
                         }
                     }
+                    // Spaced target discs on the drawn (downsampled) stroke — same Live mark style.
+                    if showReadingMarks, readings.count > 1 {
+                        ForEach(
+                            Array(historyReadingMarkPoints(readings).enumerated()),
+                            id: \.offset
+                        ) { _, mark in
+                            historyReadingPointMarks(
+                                elapsedPct: mark.elapsedPct,
+                                usedPct: mark.usedPct,
+                                ink: color
+                            )
+                        }
+                    }
                 }
             }
             if let selectedElapsed {
                 RuleMark(x: .value("Elapsed", selectedElapsed)).foregroundStyle(.secondary)
             }
+            if let hoverElapsed {
+                RuleMark(x: .value("Hover", hoverElapsed))
+                    .foregroundStyle(Color.primary.opacity(0.28))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+
+                ForEach(hoverReadings(at: hoverElapsed)) { row in
+                    PointMark(
+                        x: .value("Elapsed", row.elapsed),
+                        y: .value("Used", row.used)
+                    )
+                    .symbolSize(50)
+                    .foregroundStyle(curveColor(for: row.curve).opacity(0.25))
+                }
+            }
         }
-        .chartXScale(domain: 0...100)
+        .chartXScale(domain: zoomDomain)
         .chartYScale(domain: 0...100)
         .chartXAxis {
             AxisMarks(values: axisTicksX) { value in
@@ -249,10 +440,447 @@ struct HistoryChartWell: View {
                     .strokeBorder(chartBoxBorder.opacity(0.8), lineWidth: 0.5)
             )
         }
+        .chartOverlay { proxy in
+            GeometryReader { geo in
+                let plotRect: CGRect = {
+                    if let anchor = proxy.plotFrame {
+                        return geo[anchor]
+                    }
+                    return CGRect(origin: .zero, size: geo.size)
+                }()
+                ZStack(alignment: .topLeading) {
+                    historyZoomOverlay(proxy: proxy, plotRect: plotRect)
+
+                    Rectangle()
+                        .fill(Color.clear)
+                        .contentShape(Rectangle())
+                        .onContinuousHover { phase in
+                            guard zoomBrush == nil else {
+                                hoverElapsed = nil
+                                return
+                            }
+                            switch phase {
+                            case .active(let location):
+                                guard plotRect.contains(location) else {
+                                    hoverElapsed = nil
+                                    return
+                                }
+                                let localX = location.x - plotRect.origin.x
+                                if let elapsed: Double = proxy.value(atX: localX) {
+                                    hoverElapsed = clampToHistoryDomain(elapsed)
+                                }
+                            case .ended:
+                                hoverElapsed = nil
+                            }
+                        }
+                        .simultaneousGesture(historyZoomDrag(proxy: proxy, plotRect: plotRect))
+                        .onTapGesture(count: 2) {
+                            resetHistoryZoom()
+                        }
+                        .focusable()
+                        .focusEffectDisabled()
+                        .onExitCommand {
+                            resetHistoryZoom()
+                        }
+
+                    historyZoomBadge
+                        .padding(.leading, plotRect.minX + 8)
+                        .padding(.top, plotRect.minY + 8)
+
+                    if let hoverElapsed, zoomBrush == nil,
+                       !hoverReadings(at: hoverElapsed).isEmpty {
+                        placedHistoryTipView(
+                            in: geo.size,
+                            plotRect: plotRect,
+                            elapsed: hoverElapsed
+                        )
+                    }
+                }
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                .allowsHitTesting(true)
+            }
+        }
         .chartXSelection(value: $selectedElapsed)
         .chartLegend(.hidden)
         .frame(height: detached ? 255 : 180)
         .accessibilityLabel("Quota used versus percentage of each window elapsed")
+    }
+
+    // MARK: - History zoom
+
+    @ViewBuilder
+    private func historyZoomOverlay(proxy: ChartProxy, plotRect: CGRect) -> some View {
+        if let zoomBrush,
+           let xLo = proxy.position(forX: zoomBrush.lo),
+           let xHi = proxy.position(forX: zoomBrush.hi) {
+            let left = plotRect.minX + min(xLo, xHi)
+            let right = plotRect.minX + max(xLo, xHi)
+            let ok = zoomBrush.isValid
+            let fill = ok
+                ? Color(red: 0x34 / 255, green: 0xc7 / 255, blue: 0x59 / 255).opacity(0.22)
+                : Color(red: 0xff / 255, green: 0x3b / 255, blue: 0x30 / 255).opacity(0.18)
+            let stroke = ok
+                ? Color(red: 0x34 / 255, green: 0xc7 / 255, blue: 0x59 / 255).opacity(0.75)
+                : Color(red: 0xff / 255, green: 0x3b / 255, blue: 0x30 / 255).opacity(0.70)
+
+            Rectangle()
+                .fill(Color.primary.opacity(0.08))
+                .frame(width: max(0, left - plotRect.minX), height: plotRect.height)
+                .offset(x: plotRect.minX, y: plotRect.minY)
+                .allowsHitTesting(false)
+            Rectangle()
+                .fill(Color.primary.opacity(0.08))
+                .frame(width: max(0, plotRect.maxX - right), height: plotRect.height)
+                .offset(x: right, y: plotRect.minY)
+                .allowsHitTesting(false)
+            Rectangle()
+                .fill(fill)
+                .overlay(Rectangle().strokeBorder(stroke, lineWidth: 1))
+                .frame(width: max(1, right - left), height: plotRect.height)
+                .offset(x: left, y: plotRect.minY)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func historyZoomDrag(proxy: ChartProxy, plotRect: CGRect) -> some Gesture {
+        DragGesture(minimumDistance: 4)
+            .onChanged { value in
+                guard plotRect.contains(value.startLocation) else { return }
+                let startLocal = value.startLocation.x - plotRect.origin.x
+                let currentLocal = value.location.x - plotRect.origin.x
+                guard let a: Double = proxy.value(atX: startLocal),
+                      let b: Double = proxy.value(atX: currentLocal) else { return }
+                let next = ZoomBrushSelection(a: clampToHistoryDomain(a), b: clampToHistoryDomain(b))
+                if let zoomBrush,
+                   abs(zoomBrush.a - next.a) < 0.05,
+                   abs(zoomBrush.b - next.b) < 0.05 {
+                    return
+                }
+                zoomBrush = next
+            }
+            .onEnded { _ in
+                defer { zoomBrush = nil }
+                guard let zoomBrush, zoomBrush.isValid else { return }
+                zoomDomain = PaceHistoryChartZoom.clamp(
+                    zoomBrush.lo...zoomBrush.hi,
+                    maxZoom: Self.historyMaxZoom
+                )
+            }
+    }
+
+    @ViewBuilder
+    private var historyZoomBadge: some View {
+        let preview = zoomBrush
+        let zoomed = PaceHistoryChartZoom.isZoomed(zoomDomain)
+        if let preview {
+            historyZoomBadgeLabel(
+                text: String(format: "×%.1f", min(PaceHistoryChartZoom.zoomFactor(preview.lo...preview.hi), 99.9)),
+                showsReset: false,
+                previewOK: preview.isValid,
+                resetHovered: false
+            )
+        } else if zoomed {
+            Button(action: resetHistoryZoom) {
+                historyZoomBadgeLabel(
+                    text: String(format: "×%.1f", PaceHistoryChartZoom.zoomFactor(zoomDomain)),
+                    showsReset: true,
+                    previewOK: nil,
+                    resetHovered: zoomBadgeHovered
+                )
+            }
+            .buttonStyle(.plain)
+            .onHover { hovering in
+                zoomBadgeHovered = hovering
+            }
+            .onDisappear { zoomBadgeHovered = false }
+            .help("Reset zoom to full elapsed range")
+            .accessibilityLabel("Reset zoom")
+        }
+    }
+
+    private func historyZoomBadgeLabel(
+        text: String,
+        showsReset: Bool,
+        previewOK: Bool?,
+        resetHovered: Bool
+    ) -> some View {
+        let ink: Color = {
+            guard let previewOK else { return Color.secondary }
+            if previewOK {
+                return colorScheme == .dark
+                    ? Color(red: 0x30 / 255, green: 0xd1 / 255, blue: 0x58 / 255)
+                    : Color(red: 0x24 / 255, green: 0x8a / 255, blue: 0x3d / 255)
+            }
+            return colorScheme == .dark
+                ? Color(red: 0xff / 255, green: 0x69 / 255, blue: 0x61 / 255)
+                : Color(red: 0xd7 / 255, green: 0x00 / 255, blue: 0x15 / 255)
+        }()
+        let resetInk: Color = resetHovered ? Color.accentColor : ink.opacity(0.55)
+
+        return HStack(spacing: 6) {
+            Text(text)
+                .monospacedDigit()
+                .foregroundStyle(ink)
+            if showsReset {
+                Text("Reset")
+                    .foregroundStyle(resetInk)
+            }
+        }
+        .font(.system(size: 11))
+        .padding(.horizontal, 9)
+        .frame(height: 22)
+        .background(
+            Capsule()
+                .fill(Color(nsColor: .windowBackgroundColor).opacity(0.92))
+                .shadow(color: .black.opacity(0.10), radius: 5, y: 2)
+        )
+        .overlay(
+            Capsule()
+                .strokeBorder(Color.secondary.opacity(0.25), lineWidth: 0.5)
+        )
+        .contentShape(Capsule())
+    }
+
+    private func resetHistoryZoom() {
+        zoomBrush = nil
+        zoomBadgeHovered = false
+        zoomDomain = PaceHistoryChartZoom.fullDomain
+    }
+
+    private func clampToHistoryDomain(_ elapsed: Double) -> Double {
+        min(max(elapsed, zoomDomain.lowerBound), zoomDomain.upperBound)
+    }
+
+    private struct HoverCurveReading: Identifiable {
+        let curve: PlottedCurve
+        let window: HistoryWindow
+        let reading: PaceHistoryReadingPresentation.Reading
+        let pointerElapsed: Double
+
+        var id: UUID { curve.id }
+
+        var elapsed: Double {
+            if case .saved(let sample) = reading { return sample.elapsedPct }
+            return pointerElapsed
+        }
+
+        var used: Double {
+            switch reading {
+            case .saved(let sample): return sample.usedPct
+            case .estimated(let used): return used
+            }
+        }
+
+        var approximate: Bool {
+            if case .estimated = reading { return true }
+            return false
+        }
+    }
+
+    private func hoverReadings(at elapsed: Double) -> [HoverCurveReading] {
+        let span = max(zoomDomain.upperBound - zoomDomain.lowerBound, 1e-9)
+        let snap = span * 1.5 / (detached ? 620 : 420)
+        return history.displayedCurves.compactMap { curve in
+            guard let window = history.window(curve.window),
+                  let trace = window.trace,
+                  let reading = PaceHistoryReadingPresentation.reading(
+                    trace.readings, at: elapsed, snap: snap
+                  ) else { return nil }
+            return HoverCurveReading(
+                curve: curve,
+                window: window,
+                reading: reading,
+                pointerElapsed: elapsed
+            )
+        }
+    }
+
+    private func curveColor(for curve: PlottedCurve) -> Color {
+        guard let window = history.window(curve.window) else { return .secondary }
+        return curve.color.resolved(for: window)
+    }
+
+    /// Target discs for History curves — matches Live `readingPointMarks`.
+    @ChartContentBuilder
+    private func historyReadingPointMarks(
+        elapsedPct: Double,
+        usedPct: Double,
+        ink: Color
+    ) -> some ChartContent {
+        PointMark(x: .value("Elapsed", elapsedPct), y: .value("Used", usedPct))
+            .symbol {
+                ZStack {
+                    Circle()
+                        .fill(Color(nsColor: .windowBackgroundColor))
+                        .frame(width: 5.6, height: 5.6)
+                    Circle()
+                        .fill(ink.opacity(0.55))
+                        .frame(width: 5.3, height: 5.3)
+                    Circle()
+                        .strokeBorder(ink, lineWidth: 0.25)
+                        .frame(width: 5.0, height: 5.0)
+                    Circle()
+                        .fill(ink)
+                        .frame(width: 2.0, height: 2.0)
+                }
+            }
+    }
+
+    /// Spaced mark candidates from the plotted stroke (~5 pt), keeping peaks/valleys.
+    private func historyReadingMarkPoints(
+        _ readings: [PaceHistorySample]
+    ) -> [PaceHistorySample] {
+        let spacing = PaceHistoryChartModel.readingMarkSpacing(
+            domain: zoomDomain,
+            plotWidth: historyPlotWidth
+        )
+        let markableXs = PaceHistoryChartModel.markableElapsedPercents(
+            points: readings.map { (elapsed: $0.elapsedPct, used: $0.usedPct) },
+            domain: zoomDomain,
+            spacing: spacing,
+            includeExtrema: true
+        )
+        return readings.filter { markableXs.contains($0.elapsedPct) }
+    }
+
+    private func tipView(elapsed: Double) -> some View {
+        let values = hoverReadings(at: elapsed)
+        let readings = tipWhenReadings(atElapsed: elapsed, meterIDs: values.map(\.window.id.meter))
+
+        return VStack(alignment: .leading, spacing: 0) {
+            Text("Elapsed \(Int(elapsed.rounded()))%")
+                .foregroundStyle(.secondary.opacity(0.85))
+                .padding(.bottom, 4)
+
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Array(readings.enumerated()), id: \.offset) { _, reading in
+                    Text(formatWhenReading(reading))
+                }
+            }
+            .foregroundStyle(.secondary)
+            .padding(.bottom, 4)
+
+            ForEach(values) { row in
+                let usage = String(format: row.approximate ? "%.1f%%" : "%.2f%%", row.used)
+                HStack(spacing: 6) {
+                    Image(nsImage: BarIcon.tintedAvatar(
+                        avatar(for: row.window.id.meter),
+                        ink: nsColor(for: row.window.id.meter),
+                        pointSize: 12
+                    ))
+                    .frame(width: 12, height: 12)
+                    Text(shortName(for: row.window))
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(row.approximate ? "\(usage)* used" : "\(usage) used")
+                        .monospacedDigit()
+                        .fixedSize()
+                }
+                .foregroundStyle(.secondary)
+                .padding(.top, 2)
+            }
+
+            if values.contains(where: \.approximate) {
+                Text("* Estimated")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+                    .accessibilityHidden(true)
+            }
+        }
+        .font(.system(size: 10))
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .frame(minWidth: 148, alignment: .leading)
+        .fixedSize(horizontal: true, vertical: true)
+        .modifier(HistoryHoverTipSurface())
+        .allowsHitTesting(false)
+    }
+
+    private func tipWhenReadings(
+        atElapsed elapsed: Double,
+        meterIDs: [PaceHistoryMeterId]
+    ) -> [PaceHistoryTipPresentation.WhenReading] {
+        var anchors: [PaceHistoryTipPresentation.BillingFamily: PaceHistoryTipPresentation.PeriodAnchor] = [:]
+        for curve in history.displayedCurves {
+            guard let window = history.window(curve.window),
+                  let trace = window.trace else { continue }
+            let id = window.id.meter
+            let family = PaceHistoryTipPresentation.billingFamily(for: id)
+            guard anchors[family] == nil,
+                  let anchor = PaceHistoryTipPresentation.periodAnchor(from: trace.readings) else {
+                continue
+            }
+            anchors[family] = anchor
+        }
+        return PaceHistoryTipPresentation.whenReadings(
+            elapsedPct: elapsed,
+            visibleMeterIds: Array(Set(meterIDs)),
+            anchorsByFamily: anchors
+        )
+    }
+
+    private func formatWhenReading(_ reading: PaceHistoryTipPresentation.WhenReading) -> String {
+        let day = reading.at.formatted(.dateTime.month(.abbreviated).day())
+        let time = reading.at.formatted(.dateTime.hour().minute())
+        let date = "\(day) \(time)"
+        let ago = PaceHistoryTipPresentation.relativeAgo(from: reading.at, to: Date())
+        let body = "\(date) · \(ago)"
+        if let family = reading.family {
+            if case .codex = family { return "Codex \(body)" }
+            return "\(family.tipPrefix) \(body)"
+        }
+        return body
+    }
+
+    private func shortName(for window: HistoryWindow) -> String {
+        switch window.id.meter {
+        case .cursor: return "Cursor"
+        case .other: return "Other"
+        case .grok: return "Grok"
+        case .codex: return window.meterName
+        }
+    }
+
+    private func avatar(for id: PaceHistoryMeterId) -> BarIcon.Avatar {
+        switch id {
+        case .cursor, .other: return .cursor
+        case .grok: return .grok
+        case .codex: return .codex
+        }
+    }
+
+    private func nsColor(for id: PaceHistoryMeterId) -> NSColor {
+        switch id {
+        case .cursor:
+            return NSColor(calibratedRed: 0x8b / 255, green: 0x5c / 255, blue: 0xf6 / 255, alpha: 1)
+        case .other:
+            return NSColor(calibratedRed: 0xd9 / 255, green: 0x46 / 255, blue: 0xef / 255, alpha: 1)
+        case .grok:
+            return NSColor(calibratedRed: 0xc0 / 255, green: 0x84 / 255, blue: 0xfc / 255, alpha: 1)
+        case .codex(let meterID):
+            return meterID.hasSuffix(".primary")
+                ? NSColor(calibratedRed: 0x14 / 255, green: 0xb8 / 255, blue: 0xa6 / 255, alpha: 1)
+                : NSColor(calibratedRed: 0x38 / 255, green: 0xbd / 255, blue: 0xf8 / 255, alpha: 1)
+        }
+    }
+
+    private func placedHistoryTipView(in size: CGSize, plotRect: CGRect, elapsed: Double) -> some View {
+        let gap: CGFloat = 38
+        let span = max(zoomDomain.upperBound - zoomDomain.lowerBound, 1e-9)
+        let frac = (elapsed - zoomDomain.lowerBound) / span
+        let guide = plotRect.minX + CGFloat(frac) * plotRect.width
+        let mid = (zoomDomain.lowerBound + zoomDomain.upperBound) / 2
+        let tipOnLeft = elapsed >= mid
+        return tipView(elapsed: elapsed)
+            .padding(.leading, tipOnLeft ? 0 : guide + gap)
+            .padding(.trailing, tipOnLeft ? size.width - guide + gap : 0)
+            .padding(.top, 8)
+            .frame(
+                width: size.width,
+                height: size.height,
+                alignment: tipOnLeft ? .topTrailing : .topLeading
+            )
     }
 
     private func isPlotPerimeterTick(_ n: Double) -> Bool {
@@ -300,6 +928,782 @@ struct HistoryChartWell: View {
 
     private func historyTickText(_ n: Double) -> String {
         String(Int(n.rounded())) + "%"
+    }
+
+    private func eventsHighlightColor(_ kind: QuotaHistoryModel.EventsHighlight.Kind) -> Color {
+        switch kind {
+        case .fiveHour: return Self.fiveHourColor
+        case .discrepancy: return Self.discColor
+        case .reset: return Self.resetColor
+        }
+    }
+
+    private var eventsFiveHourRows: [CodexAdvancedWindow] {
+        guard let store else { return [] }
+        let accountID = store.codex.activeAccountID
+        let shortWindows = CodexWeeklyShortWindow.history(
+            records: store.codexHistoryObservations,
+            live: CodexFiveHourWeeklyRatioWindows.selectPair(from: store.codex.windows)?.short,
+            liveAccountID: accountID
+        )
+        let ratios = store.codex.enabled && !store.codex.requiresSignIn && store.codex.trackFiveHourWeeklyRatio
+            ? store.fiveHourWeeklyRatioRecords.filter { $0.accountID == nil || $0.accountID == accountID }
+            : []
+        return CodexAdvancedWindow.rows(windows: shortWindows, ratios: ratios).reversed()
+    }
+
+    /// Soft teal bands for 5h rows listed under the browsed weekly header (not every geometric intersect).
+    private var eventsSoftFiveHourSpans: [(id: String, lo: Double, hi: Double)] {
+        guard history.eventsTab == .fiveHour,
+              let week = history.browsedCodexWeekly,
+              let rows = eventsFiveHourGroups.first(where: { $0.week?.id == week.id })?.rows
+        else { return [] }
+        let end = week.end ?? week.id.start.addingTimeInterval(7 * 24 * 3600)
+        return rows.compactMap { row in
+            guard let interval = row.interval,
+                  let span = CodexFiveHourWeeklyRatioChartSpan.elapsedPercentSpan(
+                    start: interval.start, end: interval.end,
+                    periodStart: week.id.start, periodEnd: end
+                  ), span.lo < span.hi
+            else { return nil }
+            let id: String = {
+                switch row.id {
+                case .observed(let date): return "obs-\(date.timeIntervalSince1970)"
+                case .ratio(let uuid): return "ratio-\(uuid.uuidString)"
+                }
+            }()
+            return (id, span.lo, span.hi)
+        }
+    }
+
+    /// Soft purple bands for discrepancy clusters on the browsed Cursor/Other period.
+    private var eventsSoftDiscrepancySpans: [(id: String, lo: Double, hi: Double)] {
+        guard history.eventsTab == .discrepancies,
+              let window = history.browsedCursorFamily,
+              let end = window.end ?? window.trace?.last.timestamp,
+              end > window.id.start
+        else { return [] }
+        let meter: CursorMeterClassification = window.id.meter == .cursor ? .cursorModels : .otherModels
+        let events = eventsDiscrepancies.filter { $0.meter == meter }
+        return CursorDiscrepancyClusterer.cluster(
+            events: events,
+            periodStart: window.id.start,
+            periodEnd: end
+        ).map { cluster in
+            (
+                cluster.id,
+                cluster.elapsedLo,
+                max(cluster.elapsedHi, cluster.elapsedLo + Self.discMinElapsedSpan)
+            )
+        }
+    }
+
+    /// Soft amber bands for mid-window resets whose period matches the browsed curve.
+    private var eventsSoftResetSpans: [(id: String, lo: Double, hi: Double)] {
+        guard history.eventsTab == .resets,
+              let window = history.browsedWindow.flatMap({ history.window($0) })
+        else { return [] }
+        return eventsResets.compactMap { event in
+            guard event.meterId == window.id.meter,
+                  history.windowMatching(periodStart: event.periodStart, meter: event.meterId)?.id == window.id
+            else { return nil }
+            let span = event.uncertaintyElapsedSpan
+            return (event.id, span.lo, max(span.hi, span.lo + Self.discMinElapsedSpan))
+        }
+    }
+
+    private var browsedHostsResets: Bool {
+        guard let window = history.browsedWindow.flatMap({ history.window($0) }) else { return false }
+        return eventsResets.contains { event in
+            event.meterId == window.id.meter
+                && history.windowMatching(periodStart: event.periodStart, meter: event.meterId)?.id == window.id
+        }
+    }
+
+    private struct EventsFiveHourGroup: Identifiable {
+        let id: String
+        let week: HistoryWindow?
+        let title: String
+        let subtitle: String
+        let rows: [CodexAdvancedWindow]
+    }
+
+    private var eventsFiveHourGroups: [EventsFiveHourGroup] {
+        let rows = eventsFiveHourRows
+        guard !rows.isEmpty else { return [] }
+        var buckets: [HistoryWindow.ID: [CodexAdvancedWindow]] = [:]
+        var orphans: [CodexAdvancedWindow] = []
+        for row in rows {
+            guard let interval = row.interval,
+                  let week = history.weeklyWindowOverlapping(interval)
+            else {
+                orphans.append(row)
+                continue
+            }
+            buckets[week.id, default: []].append(row)
+        }
+        var groups: [EventsFiveHourGroup] = []
+        for week in history.codexWeeklyWindows() {
+            guard let weekRows = buckets[week.id], !weekRows.isEmpty else { continue }
+            let subtitle = week.current ? "This week" : week.periodLabel
+            groups.append(EventsFiveHourGroup(
+                id: "\(week.id.meter.rawValue)|\(week.id.start.timeIntervalSince1970)",
+                week: week,
+                title: week.dateLabel,
+                subtitle: "\(weekRows.count) · \(subtitle)",
+                rows: weekRows
+            ))
+        }
+        if !orphans.isEmpty {
+            groups.append(EventsFiveHourGroup(
+                id: "unmatched",
+                week: nil,
+                title: "No saved weekly curve",
+                subtitle: "\(orphans.count)",
+                rows: orphans
+            ))
+        }
+        return groups
+    }
+
+    private var preferredExpandedFiveHourGroupID: String? {
+        if case .fiveHour(let id) = history.eventsSelection {
+            if let match = eventsFiveHourGroups.first(where: { $0.rows.contains { $0.id == id } }) {
+                return match.id
+            }
+        }
+        if let browsed = history.browsedWindow,
+           let match = eventsFiveHourGroups.first(where: { $0.week?.id == browsed }) {
+            return match.id
+        }
+        return eventsFiveHourGroups.first?.id
+    }
+
+    private func isFiveHourGroupExpanded(_ id: String) -> Bool {
+        if let override = fiveHourExpandedOverrides[id] { return override }
+        return id == preferredExpandedFiveHourGroupID
+    }
+
+    private func activateFiveHourGroup(_ group: EventsFiveHourGroup) {
+        if isFiveHourGroupExpanded(group.id) {
+            fiveHourExpandedOverrides[group.id] = false
+            return
+        }
+        if let week = group.week {
+            history.browseFiveHourWeek(week.id)
+        } else {
+            history.clearEventsSelection()
+        }
+        fiveHourExpandedOverrides[group.id] = true
+    }
+
+    private var eventsDiscrepancies: [CursorDiscrepancyEvent] {
+        guard let store, store.discrepancyDetectionEnabled else { return [] }
+        return store.cursorDiscrepancyEvents.reversed()
+    }
+
+    private var eventsResets: [MidWindowQuotaResetEvent] {
+        store?.midWindowQuotaResetEvents.reversed() ?? []
+    }
+
+    @ViewBuilder private var eventsBrowser: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            eventsTabBar
+            if let caption = history.eventsCaption {
+                Text(caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel("Plotted event: \(caption)")
+            }
+            switch history.eventsTab {
+            case .fiveHour:
+                eventsFiveHourList
+            case .discrepancies:
+                eventsDiscrepancyList
+            case .resets:
+                eventsResetList
+            }
+        }
+    }
+
+    private var eventsTabBar: some View {
+        HStack(spacing: 0) {
+            eventsTabButton(.fiveHour, count: eventsFiveHourRows.count, color: Self.fiveHourColor, avatar: .codex)
+            eventsTabButton(.discrepancies, count: eventsDiscrepancies.count, color: Self.discColor, avatar: .cursor)
+            eventsTabButton(.resets, count: eventsResets.count, color: Self.resetColor)
+        }
+        .padding(2)
+        .background {
+            PanelChrome.fill(Color.primary.opacity(0.035), minimum: PanelChrome.trackMinimum)
+                .overlay {
+                    PanelChrome.strokeBorder(Color.secondary.opacity(0.25), lineWidth: 0.5, minimum: PanelChrome.trackMinimum)
+                }
+        }
+        .containerShape(PanelChrome.continuous(minimum: PanelChrome.trackMinimum))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Events")
+    }
+
+    private func eventsTabButton(
+        _ tab: QuotaHistoryModel.EventsTab,
+        count: Int,
+        color: Color,
+        avatar: BarIcon.Avatar? = nil
+    ) -> some View {
+        let selected = history.eventsTab == tab
+        let labelInk = selected ? Color.primary : Color.secondary
+        return Button {
+            history.selectEventsTab(tab, browsedHostsResets: browsedHostsResets)
+        } label: {
+            HStack(spacing: 4) {
+                if let avatar {
+                    Image(nsImage: BarIcon.tintedAvatar(avatar, ink: NSColor(labelInk), pointSize: 11))
+                        .frame(width: 11, height: 11)
+                        .accessibilityHidden(true)
+                }
+                Text(tab.rawValue)
+                    .fontWeight(selected ? .semibold : .regular)
+                    .foregroundStyle(labelInk)
+                Text("\(count)")
+                    .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(selected ? color : Color.secondary)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .background(Capsule().fill(color.opacity(selected ? 0.22 : 0.08)))
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background {
+            PanelChrome.fill(selected ? Color.primary.opacity(0.10) : Color.clear, minimum: PanelChrome.buttonRadius)
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    @ViewBuilder private var eventsFiveHourList: some View {
+        let groups = eventsFiveHourGroups
+        if groups.isEmpty {
+            Text("No Codex 5-hour windows recorded.")
+                .foregroundStyle(.secondary)
+        } else {
+            eventsScrollList(count: groups.reduce(0) { $0 + $1.rows.count } + groups.count) {
+                ForEach(groups) { group in
+                    eventsFiveHourGroup(group)
+                }
+            }
+            .onChange(of: history.eventsSelection) { _, selection in
+                guard case .fiveHour(let id) = selection,
+                      let groupID = eventsFiveHourGroups.first(where: { $0.rows.contains { $0.id == id } })?.id
+                else { return }
+                fiveHourExpandedOverrides[groupID] = true
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func eventsFiveHourGroup(_ group: EventsFiveHourGroup) -> some View {
+        let expanded = isFiveHourGroupExpanded(group.id)
+        let averageShare = CodexFiveHourWeeklyRatioRecord.meanWeeklyShare(
+            of: group.rows.compactMap(\.ratio)
+        )
+        let averageLabel = averageShare.map { "≈\(eventsFormatRatioPercent($0))% of 7d" }
+        VStack(alignment: .leading, spacing: 0) {
+            Button { activateFiveHourGroup(group) } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 10, alignment: .center)
+                    Text(group.title)
+                        .fontWeight(.semibold)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    if let averageLabel {
+                        Text(averageLabel)
+                            .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(Self.fiveHourColor)
+                            .fixedSize()
+                    }
+                    Text(group.subtitle)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+                .padding(.vertical, 5)
+                .padding(.horizontal, 4)
+                .background {
+                    PanelChrome.fill(Color.primary.opacity(0.04), minimum: PanelChrome.buttonRadius)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(group.title)
+            .accessibilityValue(
+                averageLabel.map { "\($0), \(group.subtitle)" } ?? group.subtitle
+            )
+            .accessibilityHint(
+                expanded
+                    ? "Collapse week"
+                    : (group.week == nil
+                        ? "Expand week"
+                        : "Expand week and plot its 5-hour windows")
+            )
+            .accessibilityAddTraits(.isHeader)
+
+            if expanded {
+                ForEach(group.rows) { row in
+                    eventsFiveHourRow(row)
+                }
+            }
+        }
+        .padding(.bottom, 2)
+    }
+
+    @ViewBuilder
+    private func eventsFiveHourRow(_ row: CodexAdvancedWindow) -> some View {
+        let selected = history.eventsSelection == .fiveHour(row.id)
+        VStack(alignment: .leading, spacing: 0) {
+            Button { history.selectFiveHour(row) } label: {
+                HStack(spacing: 6) {
+                    Circle().fill(Self.fiveHourColor.opacity(selected ? 0.9 : 0.55)).frame(width: 6, height: 6)
+                    Text(eventsFiveHourLabel(row)).fontWeight(selected ? .semibold : .regular).lineLimit(1)
+                    Spacer(minLength: 4)
+                    if !selected, let implied = row.ratio?.weeklyEstimate {
+                        Text("≈\(eventsFormatRatioPercent(implied))% of 7d")
+                            .foregroundStyle(.secondary)
+                            .fixedSize()
+                        eventsChipDivider
+                            .accessibilityHidden(true)
+                    }
+                    if let used = row.observed?.usedPercent {
+                        Text("\(QuotaPercent.format(used)) used")
+                    } else if let peak = row.ratio?.peak5h {
+                        Text("\(eventsFormatRatioPercent(peak))% peak")
+                    }
+                }
+                .monospacedDigit()
+                .padding(.vertical, 5)
+                .padding(.leading, 16)
+                .padding(.trailing, 4)
+                .background {
+                    if selected {
+                        PanelChrome.fill(Self.fiveHourColor.opacity(0.12), minimum: PanelChrome.buttonRadius)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+
+            if selected, let ratio = row.ratio {
+                Text("5h→7d · \(eventsRatioDetailLabel(ratio))")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 28)
+                    .padding(.trailing, 4)
+                    .padding(.bottom, 5)
+                    .accessibilityLabel("5 hour to 7 day, \(eventsRatioDetailLabel(ratio))")
+            }
+        }
+    }
+
+    private var eventsChipDivider: some View {
+        Rectangle()
+            .fill(Color.secondary.opacity(0.35))
+            .frame(width: 1, height: 10)
+    }
+
+    private func eventsRatioDetailLabel(_ record: CodexFiveHourWeeklyRatioRecord) -> String {
+        if let implied = record.weeklyEstimate, let delta = record.weeklyDelta {
+            let peak = eventsFormatRatioPercent(record.peak5h)
+            let deltaText = eventsFormatSignedRatioPercent(delta)
+            let impliedText = eventsFormatRatioPercent(implied)
+            return "peak \(peak)% · Δ7d \(deltaText)% · ≈\(impliedText)% of 7d"
+        }
+        let reason: String
+        switch record.incompleteReason {
+        case .weeklyResetMidPeriod: reason = "7d reset mid-period"
+        case .peakZero: reason = "peak 0%"
+        case .missingUsage: reason = "missing usage"
+        case .missingWeeklyBaseline: reason = "no weekly reading near the window start"
+        case .missingWeeklyEnd: reason = "no reliable weekly reading near the end"
+        case .noMeasurableWeeklyChange: reason = "no measurable weekly change"
+        case .none: reason = "not enough weekly data for an estimate"
+        }
+        return "Weekly estimate unavailable · \(reason)"
+    }
+
+    private func eventsFormatSignedRatioPercent(_ value: Double) -> String {
+        let body = eventsFormatRatioPercent(abs(value))
+        if value > 0 { return "+\(body)" }
+        if value < 0 { return "−\(body)" }
+        return body
+    }
+
+    private struct EventsDiscrepancyClusterGroup: Identifiable {
+        let id: String
+        let cluster: CursorDiscrepancyCluster
+        var title: String {
+            let count = cluster.events.count
+            let countLabel = count == 1 ? "1 event" : "\(count) events"
+            let span = String(format: "%.1f–%.1f%%", cluster.elapsedLo, cluster.elapsedHi)
+            return "Cluster · \(countLabel) · \(span)"
+        }
+    }
+
+    private struct EventsDiscrepancyWindowGroup: Identifiable {
+        let id: String
+        let window: HistoryWindow?
+        let title: String
+        let subtitle: String
+        let clusters: [EventsDiscrepancyClusterGroup]
+        var eventCount: Int { clusters.reduce(0) { $0 + $1.cluster.events.count } }
+    }
+
+    private var eventsDiscrepancyGroups: [EventsDiscrepancyWindowGroup] {
+        let rows = eventsDiscrepancies
+        guard !rows.isEmpty else { return [] }
+        var buckets: [HistoryWindow.ID: [CursorDiscrepancyEvent]] = [:]
+        var orphans: [CursorDiscrepancyEvent] = []
+        for event in rows {
+            let meter: PaceHistoryMeterId = event.meter == .cursorModels ? .cursor : .other
+            if let match = history.windowContaining(event.timestamp, meter: meter) {
+                buckets[match.id, default: []].append(event)
+            } else {
+                orphans.append(event)
+            }
+        }
+        var groups: [EventsDiscrepancyWindowGroup] = []
+        for window in history.cursorFamilyWindows() {
+            guard let events = buckets[window.id], !events.isEmpty else { continue }
+            let end = window.end ?? window.trace?.last.timestamp ?? window.id.start.addingTimeInterval(30 * 24 * 3600)
+            let clusters = CursorDiscrepancyClusterer.cluster(
+                events: events,
+                periodStart: window.id.start,
+                periodEnd: max(end, window.id.start.addingTimeInterval(1))
+            ).map { EventsDiscrepancyClusterGroup(id: $0.id, cluster: $0) }
+            let subtitle = window.current ? "Current" : window.periodLabel
+            groups.append(EventsDiscrepancyWindowGroup(
+                id: "\(window.id.meter.rawValue)|\(window.id.start.timeIntervalSince1970)",
+                window: window,
+                title: "\(window.meterName) · \(window.dateLabel)",
+                subtitle: "\(events.count) · \(subtitle)",
+                clusters: clusters
+            ))
+        }
+        if !orphans.isEmpty {
+            let synthetic = CursorDiscrepancyClusterer.cluster(
+                events: orphans,
+                periodStart: orphans.map(\.timestamp).min() ?? .distantPast,
+                periodEnd: (orphans.map(\.timestamp).max() ?? .distantPast).addingTimeInterval(1)
+            ).map { EventsDiscrepancyClusterGroup(id: $0.id, cluster: $0) }
+            groups.append(EventsDiscrepancyWindowGroup(
+                id: "unmatched",
+                window: nil,
+                title: "No saved curve",
+                subtitle: "\(orphans.count)",
+                clusters: synthetic.isEmpty
+                    ? [EventsDiscrepancyClusterGroup(
+                        id: "orphan-flat",
+                        cluster: CursorDiscrepancyCluster(
+                            elapsedLo: 0, elapsedHi: 0, centerElapsed: 0, events: orphans
+                        )
+                    )]
+                    : synthetic
+            ))
+        }
+        return groups
+    }
+
+    private var preferredExpandedDiscWindowID: String? {
+        switch history.eventsSelection {
+        case .discrepancy(let id):
+            if let match = eventsDiscrepancyGroups.first(where: {
+                $0.clusters.contains { $0.cluster.events.contains { $0.id == id } }
+            }) { return match.id }
+        case .discrepancyCluster(let clusterID):
+            if let match = eventsDiscrepancyGroups.first(where: {
+                $0.clusters.contains { $0.id == clusterID }
+            }) { return match.id }
+        default: break
+        }
+        if let browsed = history.browsedWindow,
+           let match = eventsDiscrepancyGroups.first(where: { $0.window?.id == browsed }) {
+            return match.id
+        }
+        return eventsDiscrepancyGroups.first?.id
+    }
+
+    /// Child event selection reveals its cluster; cluster-row selection does not expand.
+    private var preferredExpandedDiscClusterID: String? {
+        guard case .discrepancy(let id) = history.eventsSelection else { return nil }
+        return eventsDiscrepancyGroups
+            .flatMap(\.clusters)
+            .first { $0.cluster.events.contains { $0.id == id } }?
+            .id
+    }
+
+    private func isDiscWindowExpanded(_ id: String) -> Bool {
+        if let override = discWindowExpandedOverrides[id] { return override }
+        return id == preferredExpandedDiscWindowID
+    }
+
+    private func isDiscClusterExpanded(_ id: String) -> Bool {
+        if let override = discClusterExpandedOverrides[id] { return override }
+        return id == preferredExpandedDiscClusterID
+    }
+
+    private func toggleDiscWindow(_ id: String) {
+        discWindowExpandedOverrides[id] = !isDiscWindowExpanded(id)
+    }
+
+    private func toggleDiscCluster(_ id: String) {
+        discClusterExpandedOverrides[id] = !isDiscClusterExpanded(id)
+    }
+
+    @ViewBuilder private var eventsDiscrepancyList: some View {
+        let groups = eventsDiscrepancyGroups
+        if groups.isEmpty {
+            Text(store?.discrepancyDetectionEnabled == true ? "No discrepancies recorded." : "Discrepancy detection is off.")
+                .foregroundStyle(.secondary)
+        } else {
+            eventsScrollList(count: groups.reduce(0) { $0 + $1.eventCount } + groups.count) {
+                ForEach(groups) { group in
+                    eventsDiscrepancyWindowGroup(group)
+                }
+            }
+            .onChange(of: history.eventsSelection) { _, selection in
+                switch selection {
+                case .discrepancy(let id):
+                    if let group = eventsDiscrepancyGroups.first(where: {
+                        $0.clusters.contains { $0.cluster.events.contains { $0.id == id } }
+                    }) {
+                        discWindowExpandedOverrides[group.id] = true
+                        if let cluster = group.clusters.first(where: {
+                            $0.cluster.events.contains { $0.id == id }
+                        }) {
+                            discClusterExpandedOverrides[cluster.id] = true
+                        }
+                    }
+                case .discrepancyCluster(let clusterID):
+                    if let group = eventsDiscrepancyGroups.first(where: {
+                        $0.clusters.contains { $0.id == clusterID }
+                    }) {
+                        discWindowExpandedOverrides[group.id] = true
+                    }
+                default: break
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func eventsDiscrepancyWindowGroup(_ group: EventsDiscrepancyWindowGroup) -> some View {
+        let expanded = isDiscWindowExpanded(group.id)
+        VStack(alignment: .leading, spacing: 0) {
+            Button { toggleDiscWindow(group.id) } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 10, alignment: .center)
+                    Text(group.title)
+                        .fontWeight(.semibold)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(group.subtitle)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+                .padding(.vertical, 5)
+                .padding(.horizontal, 4)
+                .background {
+                    PanelChrome.fill(Color.primary.opacity(0.04), minimum: PanelChrome.buttonRadius)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(group.title)
+            .accessibilityValue(group.subtitle)
+            .accessibilityHint(expanded ? "Collapse window" : "Expand window")
+            .accessibilityAddTraits(.isHeader)
+
+            if expanded {
+                ForEach(group.clusters) { clusterGroup in
+                    eventsDiscrepancyClusterGroup(clusterGroup, window: group.window)
+                }
+            }
+        }
+        .padding(.bottom, 2)
+    }
+
+    @ViewBuilder
+    private func eventsDiscrepancyClusterGroup(
+        _ group: EventsDiscrepancyClusterGroup,
+        window: HistoryWindow?
+    ) -> some View {
+        let expanded = isDiscClusterExpanded(group.id)
+        let selected = history.eventsSelection == .discrepancyCluster(group.id)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Button { toggleDiscCluster(group.id) } label: {
+                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 10, alignment: .center)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(expanded ? "Collapse cluster" : "Expand cluster")
+
+                Button {
+                    if let window {
+                        history.selectDiscrepancyCluster(group.cluster, in: window)
+                    } else if let first = group.cluster.events.first {
+                        history.selectDiscrepancy(first)
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Circle().fill(Self.discColor.opacity(selected ? 0.9 : 0.55)).frame(width: 6, height: 6)
+                        Text(group.title)
+                            .fontWeight(selected ? .semibold : .regular)
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+            .padding(.vertical, 5)
+            .padding(.leading, 16)
+            .padding(.trailing, 4)
+            .background {
+                if selected {
+                    PanelChrome.fill(Self.discColor.opacity(0.12), minimum: PanelChrome.buttonRadius)
+                }
+            }
+
+            if expanded {
+                ForEach(group.cluster.events) { event in
+                    eventsDiscrepancyRow(event)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func eventsDiscrepancyRow(_ event: CursorDiscrepancyEvent) -> some View {
+        let selected = history.eventsSelection == .discrepancy(event.id)
+        Button { history.selectDiscrepancy(event) } label: {
+            HStack(spacing: 6) {
+                Circle().fill(Self.discColor.opacity(selected ? 0.9 : 0.55)).frame(width: 6, height: 6)
+                Text(eventsDiscrepancyLabel(event)).fontWeight(selected ? .semibold : .regular).lineLimit(1)
+                Spacer(minLength: 4)
+                Text(event.timestamp.formatted(.dateTime.month(.abbreviated).day().hour().minute()))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+            .padding(.vertical, 5)
+            .padding(.leading, 32)
+            .padding(.trailing, 4)
+            .background {
+                if selected {
+                    PanelChrome.fill(Self.discColor.opacity(0.12), minimum: PanelChrome.buttonRadius)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    @ViewBuilder private var eventsResetList: some View {
+        let rows = eventsResets
+        if rows.isEmpty {
+            Text("No mid-window quota resets recorded.")
+                .foregroundStyle(.secondary)
+        } else {
+            eventsScrollList(count: rows.count) {
+                ForEach(rows) { event in
+                    let selected = history.eventsSelection == .reset(event.id)
+                    Button { history.selectReset(event) } label: {
+                        HStack(spacing: 6) {
+                            Circle().fill(Self.resetColor.opacity(selected ? 0.9 : 0.55)).frame(width: 6, height: 6)
+                            Text(eventsResetLabel(event)).fontWeight(selected ? .semibold : .regular).lineLimit(1)
+                            Spacer(minLength: 4)
+                            Text(event.afterTimestamp.formatted(.dateTime.month(.abbreviated).day().hour().minute()))
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                        .padding(.vertical, 5)
+                        .padding(.horizontal, 4)
+                        .background {
+                            if selected {
+                                PanelChrome.fill(Self.resetColor.opacity(0.12), minimum: PanelChrome.buttonRadius)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func eventsScrollList<Content: View>(count: Int, @ViewBuilder content: () -> Content) -> some View {
+        if count <= 6 {
+            VStack(spacing: 0) { content() }
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 0) { content() }
+            }
+            .frame(height: 170)
+        }
+    }
+
+    private func eventsFiveHourLabel(_ row: CodexAdvancedWindow) -> String {
+        if let interval = row.interval {
+            let format = Date.FormatStyle.dateTime.day().month(.abbreviated).hour().minute()
+            return "\(interval.start.formatted(format)) – \(interval.end.formatted(format))"
+        }
+        if let closed = row.ratio?.closedAt {
+            return "Closed \(closed.formatted(.dateTime.day().month(.abbreviated).hour().minute()))"
+        }
+        return "5-hour window"
+    }
+
+    private func eventsFormatRatioPercent(_ value: Double) -> String {
+        String(format: "%g", (value * 10).rounded() / 10)
+    }
+
+    private func eventsDiscrepancyLabel(_ event: CursorDiscrepancyEvent) -> String {
+        let meter = event.meter == .cursorModels ? "Cursor" : "Other"
+        let kind: String = {
+            switch event.kind {
+            case .unbilledActivity: return "Unbilled"
+            case .unattributedQuotaChange: return "Unattributed"
+            }
+        }()
+        let models = event.displayModelLabel
+        return models == "—" ? "\(kind) · \(meter)" : "\(kind) · \(meter) · \(models)"
+    }
+
+    private func eventsResetLabel(_ event: MidWindowQuotaResetEvent) -> String {
+        let meter: String
+        switch event.meterId {
+        case .cursor: meter = "Cursor"
+        case .other: meter = "Other"
+        case .grok: meter = "Grok"
+        case .codex(let id):
+            meter = id == "codex.primary" ? "Codex 5h" : id == "codex.secondary" ? "Codex 7d" : id
+        }
+        return "\(meter) \(String(format: "%.1f→%.1f%%", event.beforeUsedPct, event.afterUsedPct))"
     }
 
     @ViewBuilder private var browser: some View {
@@ -584,6 +1988,36 @@ struct HistoryChartWell: View {
             ForEach(CurvePattern.allCases) { Text($0.rawValue).tag($0) }
         }
         .fixedSize()
+    }
+}
+
+/// Hover tip chrome to match the live chart tip surface.
+private struct HistoryHoverTipSurface: ViewModifier {
+    private static let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            content.glassEffect(.clear, in: Self.shape)
+        } else {
+            tinted(content)
+        }
+        #else
+        tinted(content)
+        #endif
+    }
+
+    private func tinted(_ content: Content) -> some View {
+        content
+            .background(
+                Self.shape
+                    .fill(.regularMaterial.opacity(0.75))
+                    .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
+            )
+            .overlay(
+                Self.shape
+                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
+            )
     }
 }
 

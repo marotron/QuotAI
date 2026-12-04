@@ -1,5 +1,17 @@
 # QuotAI fixes log
 
+## Live panel warnings only for live quota windows
+
+- Issue ID: ISSUE-20261204-001
+- Status: open (awaiting user confirmation)
+- Symptom: Mid-window reset notice (and potentially discrepancy) stayed under Live pace after the quota window rolled; e.g. Dec 1 Grok cliff while Cards showed a newer Grok week.
+- Cause: Notice selection used latest event for any plotted meter / global last discrepancy, while stores retain prior full-resolution periods.
+- Fix:
+  - `LiveQuotaPanelNotices.latestDiscrepancy` → timestamp inside live Cursor period.
+  - `LiveQuotaPanelNotices.latestMidWindowReset` → meter + periodStart match live windows (same jitter as detector).
+  - Panel notice stack consumes those helpers only.
+- Prevention: Do not surface retained prior-period archives as Live notices; History → Events remains the archive.
+
 ## Quota history polish (icons, solid curves, compacted, notices)
 
 - Issue ID: ISSUE-20261202-001

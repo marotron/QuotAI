@@ -153,7 +153,31 @@ enum QuotaHistoryWindowID {
 @MainActor
 final class QuotaHistoryModel: ObservableObject {
     static let detachedWindowID = QuotaHistoryWindowID.detached
-    enum Mode: String, CaseIterable { case history = "History", compare = "Compare" }
+    enum Mode: String, CaseIterable { case history = "History", compare = "Compare", events = "Events" }
+
+    enum EventsTab: String, CaseIterable, Identifiable {
+        case fiveHour = "5-hour windows"
+        case discrepancies = "Discrepancies"
+        case resets = "Resets"
+        var id: Self { self }
+    }
+
+    enum EventsSelection: Equatable {
+        case fiveHour(CodexAdvancedWindow.ID)
+        case discrepancy(CursorDiscrepancyEvent.ID)
+        case discrepancyCluster(String)
+        case reset(MidWindowQuotaResetEvent.ID)
+    }
+
+    /// Elapsed-% highlight for the browsed Events curve (History chart well).
+    struct EventsHighlight: Equatable {
+        enum Kind: Equatable { case fiveHour, discrepancy, reset }
+        var lo: Double
+        var hi: Double
+        var kind: Kind
+        /// Point events also draw a rule at the true timestamp elapsed %.
+        var ruleElapsed: Double? = nil
+    }
 
     @Published private(set) var windows: [HistoryWindow] = []
     @Published var mode: Mode = .history
@@ -166,9 +190,15 @@ final class QuotaHistoryModel: ObservableObject {
     /// True while the detached Quota Chart window is key (for the live-chart focus control).
     @Published private(set) var detachedWindowIsKey = false
     @Published var idealPace = true
+    @Published var eventsTab: EventsTab = .fiveHour
+    @Published private(set) var eventsSelection: EventsSelection?
+    @Published private(set) var eventsCaption: String?
+    @Published private(set) var eventsHighlight: EventsHighlight?
 
     private var windowsByMeter: [PaceHistoryMeterId: [HistoryWindow]] = [:]
     private var windowsByID: [HistoryWindow.ID: HistoryWindow] = [:]
+    /// Re-apply after `reload` — History mounts/reloads after Live notice deep-links.
+    private var pendingEventsApply: (() -> Void)?
 
     private(set) var meterIDs: [PaceHistoryMeterId] = []
 
@@ -204,6 +234,81 @@ final class QuotaHistoryModel: ObservableObject {
         return [PlottedCurve(id: historyCurveID, window: browsedWindow)]
     }
 
+    func clearEventsSelection() {
+        eventsSelection = nil
+        eventsCaption = nil
+        eventsHighlight = nil
+        pendingEventsApply = nil
+    }
+
+    /// Events tab bar: clear row/cluster selection, resolve the browsed curve for that tab, then soft-plot overview.
+    func selectEventsTab(_ tab: EventsTab, browsedHostsResets: Bool = false) {
+        eventsTab = tab
+        eventsSelection = nil
+        eventsHighlight = nil
+        eventsCaption = nil
+        pendingEventsApply = nil
+        switch tab {
+        case .fiveHour:
+            ensureCodexWeeklyBrowsed()
+        case .discrepancies:
+            ensureCursorFamilyBrowsed()
+        case .resets:
+            ensureResetBrowsed(hostsResets: browsedHostsResets)
+        }
+    }
+
+    /// Prefer current Codex Weekly when the browsed curve cannot host 5-hour bands.
+    func ensureCodexWeeklyBrowsed() {
+        if let id = browsedWindow, let window = window(id), isCodexWeekly(window) { return }
+        if let current = codexWeeklyWindows().first(where: \.current) {
+            browse(current.id)
+        } else if let first = codexWeeklyWindows().first {
+            browse(first.id)
+        }
+    }
+
+    /// Events 5-hour week header expand: browse that weekly curve and soft-plot its rows (no row highlight).
+    func browseFiveHourWeek(_ id: HistoryWindow.ID) {
+        eventsSelection = nil
+        eventsHighlight = nil
+        eventsCaption = nil
+        pendingEventsApply = nil
+        browse(id)
+    }
+
+    /// Prefer current Cursor Models when browsed is not Cursor Models / Other.
+    func ensureCursorFamilyBrowsed() {
+        if let id = browsedWindow, let window = window(id),
+           window.id.meter == .cursor || window.id.meter == .other {
+            return
+        }
+        let cursor = windows(for: .cursor)
+        if let current = cursor.first(where: \.current) {
+            browse(current.id)
+        } else if let first = cursor.first {
+            browse(first.id)
+        }
+    }
+
+    /// Keep Cursor/Other/Codex (or any window that already hosts resets); else current Cursor Models.
+    func ensureResetBrowsed(hostsResets: Bool) {
+        if let id = browsedWindow, let window = window(id) {
+            switch window.id.meter {
+            case .cursor, .other, .codex:
+                return
+            case .grok:
+                if hostsResets { return }
+            }
+        }
+        let cursor = windows(for: .cursor)
+        if let current = cursor.first(where: \.current) {
+            browse(current.id)
+        } else if let first = cursor.first {
+            browse(first.id)
+        }
+    }
+
     func toggleCurveVisibility(_ id: UUID) {
         guard let index = curves.firstIndex(where: { $0.id == id }) else { return }
         curves[index].isVisible.toggle()
@@ -230,6 +335,235 @@ final class QuotaHistoryModel: ObservableObject {
 
     func removeFromComparison(_ id: UUID) {
         curves.removeAll { $0.id == id }
+    }
+
+    /// Live notice / Events list → History Events with matching selection and curve when available.
+    func openEvents(discrepancy event: CursorDiscrepancyEvent) {
+        showsHistory = true
+        mode = .events
+        eventsTab = .discrepancies
+        pendingEventsApply = { [weak self] in self?.applyDiscrepancy(event) }
+        applyDiscrepancy(event)
+    }
+
+    func openEvents(reset event: MidWindowQuotaResetEvent) {
+        showsHistory = true
+        mode = .events
+        eventsTab = .resets
+        pendingEventsApply = { [weak self] in self?.applyReset(event) }
+        applyReset(event)
+    }
+
+    func openEvents(fiveHour row: CodexAdvancedWindow) {
+        showsHistory = true
+        mode = .events
+        eventsTab = .fiveHour
+        pendingEventsApply = { [weak self] in self?.applyFiveHour(row) }
+        applyFiveHour(row)
+    }
+
+    func selectDiscrepancy(_ event: CursorDiscrepancyEvent) {
+        if eventsSelection == .discrepancy(event.id) {
+            clearEventsSelection()
+            return
+        }
+        pendingEventsApply = { [weak self] in self?.applyDiscrepancy(event) }
+        applyDiscrepancy(event)
+    }
+
+    /// Cluster header: highlight the full cluster span on the browsed Cursor/Other curve.
+    func selectDiscrepancyCluster(_ cluster: CursorDiscrepancyCluster, in window: HistoryWindow) {
+        if eventsSelection == .discrepancyCluster(cluster.id) {
+            clearEventsSelection()
+            return
+        }
+        pendingEventsApply = nil
+        eventsSelection = .discrepancyCluster(cluster.id)
+        browse(window.id)
+        let minWidth = 1.5
+        eventsHighlight = EventsHighlight(
+            lo: cluster.elapsedLo,
+            hi: max(cluster.elapsedHi, cluster.elapsedLo + minWidth),
+            kind: .discrepancy
+        )
+        let span = String(format: "%.1f–%.1f%%", cluster.elapsedLo, cluster.elapsedHi)
+        let count = cluster.events.count
+        let countLabel = count == 1 ? "1 event" : "\(count) events"
+        eventsCaption = "\(window.meterName) · \(window.dateLabel) · Cluster · \(countLabel) · \(span) elapsed"
+    }
+
+    func selectReset(_ event: MidWindowQuotaResetEvent) {
+        if eventsSelection == .reset(event.id) {
+            clearEventsSelection()
+            return
+        }
+        pendingEventsApply = { [weak self] in self?.applyReset(event) }
+        applyReset(event)
+    }
+
+    func selectFiveHour(_ row: CodexAdvancedWindow) {
+        if eventsSelection == .fiveHour(row.id) {
+            clearEventsSelection()
+            return
+        }
+        pendingEventsApply = { [weak self] in self?.applyFiveHour(row) }
+        applyFiveHour(row)
+    }
+
+    private func applyDiscrepancy(_ event: CursorDiscrepancyEvent) {
+        eventsSelection = .discrepancy(event.id)
+        let meter: PaceHistoryMeterId = event.meter == .cursorModels ? .cursor : .other
+        let meterName = event.meter == .cursorModels ? "Cursor Models" : "Other Models"
+        let kind: String = {
+            switch event.kind {
+            case .unbilledActivity: return "Unbilled activity"
+            case .unattributedQuotaChange: return "Unattributed quota change"
+            }
+        }()
+        let when = event.timestamp.formatted(.dateTime.day().month(.abbreviated).hour().minute())
+        let models = event.displayModelLabel
+        let modelsSuffix = models == "—" ? "" : " · \(models)"
+        if let match = windowContaining(event.timestamp, meter: meter) {
+            browse(match.id)
+            if let elapsed = elapsedPercent(at: event.timestamp, in: match) {
+                let half = 1.2
+                eventsHighlight = EventsHighlight(
+                    lo: max(0, elapsed - half),
+                    hi: min(100, elapsed + half),
+                    kind: .discrepancy,
+                    ruleElapsed: elapsed
+                )
+            } else {
+                eventsHighlight = nil
+            }
+            eventsCaption = "\(meterName) · \(match.dateLabel) · \(kind)\(modelsSuffix) · \(when)"
+        } else {
+            eventsHighlight = nil
+            eventsCaption = "\(meterName) · \(kind)\(modelsSuffix) · \(when) · No saved curve for this window"
+        }
+    }
+
+    private func applyReset(_ event: MidWindowQuotaResetEvent) {
+        eventsSelection = .reset(event.id)
+        let meterName = meterDisplayName(event.meterId)
+        let when = event.afterTimestamp.formatted(.dateTime.day().month(.abbreviated).hour().minute())
+        let drop = String(format: "%.1f→%.1f%%", event.beforeUsedPct, event.afterUsedPct)
+        if let match = windowMatching(periodStart: event.periodStart, meter: event.meterId) {
+            browse(match.id)
+            let span = event.uncertaintyElapsedSpan
+            eventsHighlight = EventsHighlight(
+                lo: span.lo,
+                hi: max(span.hi, span.lo + 1.5),
+                kind: .reset
+            )
+            eventsCaption = "\(meterName) · \(match.dateLabel) · Mid-window reset \(drop) · \(when)"
+        } else {
+            eventsHighlight = nil
+            eventsCaption = "\(meterName) · Mid-window reset \(drop) · \(when) · No saved curve for this window"
+        }
+    }
+
+    private func applyFiveHour(_ row: CodexAdvancedWindow) {
+        eventsSelection = .fiveHour(row.id)
+        let when: String = {
+            if let interval = row.interval {
+                let format = Date.FormatStyle.dateTime.day().month(.abbreviated).hour().minute()
+                return "\(interval.start.formatted(format)) – \(interval.end.formatted(format))"
+            }
+            if let closed = row.ratio?.closedAt {
+                return "Closed \(closed.formatted(.dateTime.day().month(.abbreviated).hour().minute()))"
+            }
+            return "5-hour window"
+        }()
+        if let interval = row.interval, let match = weeklyWindowOverlapping(interval) {
+            browse(match.id)
+            if let span = CodexFiveHourWeeklyRatioChartSpan.elapsedPercentSpan(
+                start: interval.start,
+                end: interval.end,
+                periodStart: match.id.start,
+                periodEnd: match.end ?? match.id.start.addingTimeInterval(7 * 24 * 3600)
+            ) {
+                eventsHighlight = EventsHighlight(lo: span.lo, hi: span.hi, kind: .fiveHour)
+            } else {
+                eventsHighlight = nil
+            }
+            let used = row.observed.map { " · \(QuotaPercent.format($0.usedPercent)) used" } ?? ""
+            eventsCaption = "Codex · Weekly · \(match.dateLabel) · 5-hour \(when)\(used)"
+        } else {
+            eventsHighlight = nil
+            eventsCaption = "Codex · 5-hour \(when) · No saved weekly curve for this window"
+        }
+    }
+
+    func windowContaining(_ date: Date, meter: PaceHistoryMeterId) -> HistoryWindow? {
+        windows(for: meter).first { window in
+            let end = window.end ?? .distantFuture
+            return window.id.start <= date && date <= end
+        }
+    }
+
+    func windowMatching(periodStart: Date, meter: PaceHistoryMeterId) -> HistoryWindow? {
+        windows(for: meter).first {
+            CodexWindowObservationClassifier.anchorsMatch($0.id.start, periodStart)
+        } ?? windows(for: meter).first {
+            abs($0.id.start.timeIntervalSince(periodStart)) < 120
+        }
+    }
+
+    /// Codex weekly history windows newest-first (Events 5h grouping + soft bands).
+    func codexWeeklyWindows() -> [HistoryWindow] {
+        windows.filter { isCodexWeekly($0) }
+    }
+
+    func weeklyWindowOverlapping(_ interval: DateInterval) -> HistoryWindow? {
+        codexWeeklyWindows().first { window in
+            let end = window.end ?? .distantFuture
+            return window.id.start < interval.end && end > interval.start
+        }
+    }
+
+    private func isCodexWeekly(_ window: HistoryWindow) -> Bool {
+        guard case .codex = window.id.meter else { return false }
+        return window.kindLabel == "Weekly" || window.meterName.contains("Weekly")
+    }
+
+    /// True when the browsed Events curve is a Codex weekly period that can host 5h bands.
+    var browsedCodexWeekly: HistoryWindow? {
+        guard mode == .events, let id = browsedWindow, let window = window(id) else { return nil }
+        return isCodexWeekly(window) ? window : nil
+    }
+
+    /// Cursor Models / Other window under Events (discrepancy soft bands + grouping).
+    var browsedCursorFamily: HistoryWindow? {
+        guard mode == .events, let id = browsedWindow, let window = window(id) else { return nil }
+        switch window.id.meter {
+        case .cursor, .other: return window
+        default: return nil
+        }
+    }
+
+    /// Cursor Models then Other windows newest-first (Events discrepancy grouping).
+    func cursorFamilyWindows() -> [HistoryWindow] {
+        windows(for: .cursor) + windows(for: .other)
+    }
+
+    private func elapsedPercent(at date: Date, in window: HistoryWindow) -> Double? {
+        let end = window.end ?? window.trace?.last.timestamp
+        guard let end, end > window.id.start else { return nil }
+        let fraction = date.timeIntervalSince(window.id.start) / end.timeIntervalSince(window.id.start)
+        guard fraction.isFinite else { return nil }
+        return min(100, max(0, fraction * 100))
+    }
+
+    private func meterDisplayName(_ meter: PaceHistoryMeterId) -> String {
+        switch meter {
+        case .cursor: return "Cursor Models"
+        case .other: return "Other Models"
+        case .grok: return "Grok Bot"
+        case .codex(let id):
+            return id == "codex.primary" ? "Codex · 5-hour"
+                : id == "codex.secondary" ? "Codex · Weekly" : id
+        }
     }
 
     func reload(from store: PaceHistorySampleStore, accountID: String?, includesCodex: Bool) {
@@ -272,6 +606,10 @@ final class QuotaHistoryModel: ObservableObject {
         curves.removeAll { window($0.window) == nil }
         windows = loaded
 
+        if let pendingEventsApply {
+            pendingEventsApply()
+            return
+        }
         if let selection = browsedWindow, window(selection) != nil { return }
         browsedWindow = loaded.first { $0.meterName == "Codex · Weekly" && $0.current }?.id ?? loaded.first?.id
     }

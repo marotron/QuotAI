@@ -400,7 +400,10 @@ struct ProviderQuotaCardsView: View {
                     weeklyStart: weeklyStart,
                     weeklyEnd: weeklyEnd,
                     sessions: weekStripSessions(weeklyStart: weeklyStart, weeklyEnd: weeklyEnd),
-                    now: now
+                    now: now,
+                    averageWeeklyShare: averageFiveHourWeeklyShare(
+                        weeklyStart: weeklyStart, weeklyEnd: weeklyEnd
+                    )
                 )
             }
             // Force reset-pending presentation when scheduled end has passed.
@@ -429,6 +432,22 @@ struct ProviderQuotaCardsView: View {
             records: store.windowObservationStore.allRecords(),
             live: CodexFiveHourWeeklyRatioWindows.selectPair(from: store.codex.windows)?.short)
             .map { ($0.start, $0.end, $0.usedPercent) }
+    }
+
+    /// Mean 5h→7d share for ratio samples whose short window intersects this weekly bar.
+    private func averageFiveHourWeeklyShare(weeklyStart: Date, weeklyEnd: Date) -> Double? {
+        guard store.codex.enabled, !store.codex.requiresSignIn, store.codex.trackFiveHourWeeklyRatio
+        else { return nil }
+        let accountID = store.codex.activeAccountID
+        let records = store.fiveHourWeeklyRatioRecords.filter { record in
+            guard record.accountID == nil || record.accountID == accountID,
+                  let end = record.shortResetsAt
+            else { return false }
+            let duration = record.shortDurationSeconds ?? CodexFiveHourWeeklyRatioWindows.shortTarget
+            let start = end.addingTimeInterval(-duration)
+            return start < weeklyEnd && end > weeklyStart
+        }
+        return CodexFiveHourWeeklyRatioRecord.meanWeeklyShare(of: records)
     }
 
     private func usageBarTitle(for window: CodexQuotaWindow) -> String {

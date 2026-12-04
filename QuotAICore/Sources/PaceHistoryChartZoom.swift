@@ -6,12 +6,17 @@ public enum PaceHistoryChartZoom {
     /// Minimum visible elapsed span at ×`maxZoom` (`100 / maxZoom`).
     public static let minSpan: Double = 100 / maxZoom
     public static let fullDomain: ClosedRange<Double> = 0...100
+    public static func minSpan(maxZoom: Double) -> Double { 100 / max(maxZoom, 1) }
 
     /// Today's full-range axis marks (83.5 / 87.5 are label-only title strips).
     public static let fullAxisTickValues: [Double] = [0, 25, 50, 75, 83.5, 87.5]
 
     public static func isValidSelection(span: Double) -> Bool {
         span >= minSpan - 1e-9
+    }
+
+    public static func isValidSelection(span: Double, maxZoom: Double) -> Bool {
+        span >= minSpan(maxZoom: maxZoom) - 1e-9
     }
 
     public static func zoomFactor(_ range: ClosedRange<Double>) -> Double {
@@ -26,10 +31,16 @@ public enum PaceHistoryChartZoom {
 
     /// Keep `range` inside 0…100 and enforce at least `minSpan` (nested ×10 cap).
     public static func clamp(_ range: ClosedRange<Double>) -> ClosedRange<Double> {
+        clamp(range, maxZoom: maxZoom)
+    }
+
+    /// Keep `range` inside 0…100 and enforce at least `minSpan(maxZoom:)`.
+    public static func clamp(_ range: ClosedRange<Double>, maxZoom: Double) -> ClosedRange<Double> {
         var x0 = range.lowerBound
         var x1 = range.upperBound
         if x1 < x0 { swap(&x0, &x1) }
 
+        let minSpan = minSpan(maxZoom: maxZoom)
         var span = x1 - x0
         if span < minSpan {
             let mid = (x0 + x1) / 2

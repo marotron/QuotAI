@@ -1,6 +1,7 @@
 import Foundation
 
-/// Vertical offsets for pace-chart end Icons/Labels so nearby tips do not stack.
+/// Vertical offsets for pace-chart end Icons/Labels so nearby tips do not stack,
+/// and so markers near the plot floor/ceiling stay fully inside the clipped plot.
 /// Tip dots stay on true data; only annotation chrome moves (SwiftUI Y: + down).
 public enum PaceHistoryEndAnnotationLayout {
     public struct End: Equatable, Sendable {
@@ -18,6 +19,10 @@ public enum PaceHistoryEndAnnotationLayout {
     /// Default gap between annotation centers in plot points (~10pt icon + breathing room).
     public static let defaultMinSeparation: Double = 16
 
+    /// Keep annotation centers at least this far from the plot top/bottom so a ~10pt
+    /// trailing icon is not clipped by Swift Charts' plot box.
+    public static let defaultEdgeInset: Double = 6
+
     /// Returns per-meter Y offsets. Empty when there is nothing to place.
     public static func offsetsY(
         ends: [End],
@@ -25,13 +30,16 @@ public enum PaceHistoryEndAnnotationLayout {
         plotHeight: Double,
         xDomain: ClosedRange<Double> = 0...100,
         yDomain: ClosedRange<Double> = 0...100,
-        minSeparation: Double = defaultMinSeparation
+        minSeparation: Double = defaultMinSeparation,
+        edgeInset: Double = defaultEdgeInset
     ) -> [PaceHistoryMeterId: Double] {
         guard !ends.isEmpty, plotWidth > 0, plotHeight > 0, minSeparation > 0 else {
             return [:]
         }
         let xSpan = max(xDomain.upperBound - xDomain.lowerBound, 1e-9)
         let ySpan = max(yDomain.upperBound - yDomain.lowerBound, 1e-9)
+        let lo = edgeInset > 0 ? edgeInset : 0
+        let hi = edgeInset > 0 ? max(lo, plotHeight - edgeInset) : plotHeight
 
         struct Pt {
             var id: PaceHistoryMeterId
@@ -54,8 +62,11 @@ public enum PaceHistoryEndAnnotationLayout {
             return a.id.rawValue < b.id.rawValue
         }
 
+        // Seed inward from the clipped plot edges, then stagger.
         var offsets: [PaceHistoryMeterId: Double] = [:]
-        for p in pts { offsets[p.id] = 0 }
+        for p in pts {
+            offsets[p.id] = min(max(p.y, lo), hi) - p.y
+        }
 
         for i in 0..<pts.count {
             for j in 0..<i {
@@ -65,10 +76,25 @@ public enum PaceHistoryEndAnnotationLayout {
                 let dy = yi - yj
                 if hypot(dx, dy) >= minSeparation { continue }
                 let need = sqrt(max(0, minSeparation * minSeparation - dx * dx))
-                let push = yj + need - pts[i].y
-                offsets[pts[i].id] = max(offsets[pts[i].id] ?? 0, push)
+                let pushDown = yj + need - pts[i].y
+                if pts[i].y + pushDown <= hi + 1e-9 {
+                    offsets[pts[i].id] = max(offsets[pts[i].id] ?? 0, pushDown)
+                    continue
+                }
+                // Lower tip has no room — pull the upper annotation up instead.
+                let pullUp = yi - need - pts[j].y
+                if pts[j].y + pullUp >= lo - 1e-9 {
+                    offsets[pts[j].id] = min(offsets[pts[j].id] ?? 0, pullUp)
+                }
+                offsets[pts[i].id] = hi - pts[i].y
             }
         }
+
+        for p in pts {
+            let center = p.y + (offsets[p.id] ?? 0)
+            offsets[p.id] = min(max(center, lo), hi) - p.y
+        }
+
         return offsets
     }
 }
