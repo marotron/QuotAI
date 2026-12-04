@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>History Events · window regions · QuotAI prototype</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#e7e8eb, #1a1b1f);
+    --panel: light-dark(#f4f4f6, #2a2b31);
+    --card: light-dark(#ebebef, #32333a);
+    --ink: light-dark(#1d1d1f, #f2f2f4);
+    --muted: light-dark(#6e6e73, #a1a1a6);
+    --line: light-dark(#d2d2d7, #3a3a3c);
+    --blue: #0a84ff;
+    --teal: light-dark(#0d9488, #5fd0bc);
+    --purple: light-dark(#6b4fc4, #b399ff);
+    --amber: light-dark(#b86a12, #ffb340);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px; background: var(--bg); color: var(--ink);
+    font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .lede { color: var(--muted); max-width: 68ch; margin: 0 0 16px; }
+  .badge {
+    display: inline-block; font-size: 11px; letter-spacing: .04em; text-transform: uppercase;
+    color: #7656a5; margin-bottom: 8px;
+  }
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px;
+  }
+  .controls label {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+  }
+  .controls input { accent-color: var(--blue); }
+  .hint {
+    font-size: 12px; color: var(--muted); max-width: 68ch; margin: 0 0 16px;
+  }
+  .stage {
+    display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(320px, 470px));
+    align-items: start;
+  }
+  .panel {
+    width: 100%; max-width: 470px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px;
+    box-shadow: 0 10px 28px #0002;
+  }
+  .hist-top {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;
+  }
+  .hist-top .back {
+    border: 0; background: transparent; font: inherit; font-size: 12px; color: var(--blue);
+    cursor: pointer; padding: 4px 6px; border-radius: 6px;
+  }
+  .open-chart {
+    border: 0; background: transparent; font: inherit; font-size: 11px; color: var(--muted);
+    cursor: pointer; padding: 4px 6px; border-radius: 6px;
+  }
+  .chart {
+    background: color-mix(in srgb, var(--card) 80%, transparent);
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px;
+  }
+  .plot {
+    height: 150px; border-radius: 6px; position: relative; overflow: hidden;
+    background:
+      linear-gradient(to top, transparent 24.5%, color-mix(in srgb, var(--muted) 22%, transparent) 25%, transparent 25.5%),
+      linear-gradient(to right, transparent 49.5%, color-mix(in srgb, var(--muted) 22%, transparent) 50%, transparent 50.5%),
+      color-mix(in srgb, var(--ink) 3%, transparent);
+  }
+  .axis {
+    position: absolute; inset: 0; pointer-events: none;
+    font-size: 9px; color: var(--muted);
+  }
+  .axis .y { position: absolute; left: 4px; writing-mode: vertical-rl; transform: rotate(180deg); top: 42%; }
+  .axis .x { position: absolute; bottom: 3px; left: 46%; }
+  .ideal {
+    position: absolute; inset: 14% 8% 18% 10%;
+    background: no-repeat center / 100% 100%;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' preserveAspectRatio='none'%3E%3Cpath d='M0 40 L100 0' fill='none' stroke='%238e8e93' stroke-width='1' stroke-dasharray='3 3'/%3E%3C/svg%3E");
+    opacity: .7;
+  }
+  .curve {
+    position: absolute; inset: 14% 8% 18% 10%;
+    background: no-repeat center / 100% 100%;
+    opacity: .95;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' preserveAspectRatio='none'%3E%3Cpath d='M0 36 L8 34 L14 30 L18 22 L22 18 L28 16 L34 14 L42 12 L55 10 L70 8 L85 7 L100 6' fill='none' stroke='%235fd0bc' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+  .band {
+    position: absolute; top: 10%; bottom: 16%;
+    background: color-mix(in srgb, var(--teal) 14%, transparent);
+    border-left: 1px solid color-mix(in srgb, var(--teal) 28%, transparent);
+    border-right: 1px solid color-mix(in srgb, var(--teal) 28%, transparent);
+    pointer-events: none;
+  }
+  .band.selected {
+    background: color-mix(in srgb, var(--teal) 36%, transparent);
+    border-color: color-mix(in srgb, var(--teal) 70%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--teal) 35%, transparent);
+  }
+  .toolbar {
+    display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap;
+  }
+  .mode {
+    display: inline-flex; border-radius: 6px; overflow: hidden;
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
+  }
+  .mode button {
+    border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 11px;
+    padding: 4px 9px; cursor: pointer;
+  }
+  .mode button[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink);
+  }
+  .legend { margin-left: auto; font-size: 10px; color: var(--muted); }
+  .events { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .tabs {
+    display: flex; gap: 2px; margin-bottom: 8px; padding: 2px;
+    background: color-mix(in srgb, var(--ink) 3.5%, transparent);
+    border: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+    border-radius: 8px;
+  }
+  .tabs button {
+    flex: 1; border: 0; background: transparent; font: inherit; font-size: 11px; color: var(--muted);
+    padding: 4px 6px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  }
+  .tabs button[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink); font-weight: 600;
+  }
+  .count {
+    display: inline-grid; place-items: center; min-width: 16px; height: 16px;
+    border-radius: 999px; font-size: 10px; font-weight: 600;
+    background: color-mix(in srgb, var(--teal) 22%, transparent); color: var(--teal);
+  }
+  .count.purple { background: color-mix(in srgb, var(--purple) 22%, transparent); color: var(--purple); }
+  .count.amber { background: color-mix(in srgb, var(--amber) 22%, transparent); color: var(--amber); }
+  .caption {
+    font-size: 11px; color: var(--muted); margin: 0 0 8px; line-height: 1.35;
+  }
+  .list-wrap {
+    max-height: 210px; overflow: auto; border-radius: 6px;
+  }
+  .list { list-style: none; margin: 0; padding: 0; }
+  .row {
+    display: flex; align-items: center; gap: 6px; width: 100%;
+    padding: 6px 7px; border-radius: 6px; border: 0; background: transparent;
+    font: inherit; font-size: 11px; color: inherit; cursor: pointer; text-align: left;
+  }
+  .row:hover { background: color-mix(in srgb, var(--blue) 12%, transparent); }
+  .row[aria-selected="true"] {
+    background: color-mix(in srgb, var(--teal) 14%, transparent);
+    font-weight: 600;
+  }
+  .row .dot {
+    width: 6px; height: 6px; border-radius: 50%; flex: none;
+    background: color-mix(in srgb, var(--teal) 55%, transparent);
+  }
+  .row[aria-selected="true"] .dot { background: color-mix(in srgb, var(--teal) 90%, transparent); }
+  .row .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .meta { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .group { margin-bottom: 4px; }
+  .group-head {
+    display: flex; align-items: center; gap: 6px; width: 100%;
+    padding: 5px 7px; border: 0; border-radius: 6px;
+    background: color-mix(in srgb, var(--ink) 4%, transparent);
+    font: inherit; font-size: 11px; font-weight: 650; color: var(--ink); cursor: default; text-align: left;
+  }
+  .group-head.interactive { cursor: pointer; }
+  .group-head.interactive:hover { background: color-mix(in srgb, var(--blue) 12%, transparent); }
+  .group-head[aria-selected="true"] {
+    background: color-mix(in srgb, var(--teal) 12%, transparent);
+    outline: 1px solid color-mix(in srgb, var(--teal) 35%, transparent);
+  }
+  .group-head .chev {
+    width: 12px; color: var(--muted); font-size: 10px; flex: none;
+  }
+  .group-head .week { flex: 1; min-width: 0; }
+  .group-head .sub { color: var(--muted); font-weight: 500; font-size: 10px; white-space: nowrap; }
+  .group-body { padding-left: 4px; }
+  .group-body .row { padding-left: 14px; }
+  .group[data-collapsed="true"] .group-body { display: none; }
+  .group[data-collapsed="true"] .chev { transform: rotate(-90deg); }
+  .note {
+    margin-top: 18px; max-width: 68ch; color: var(--muted); font-size: 12px;
+  }
+  .note ul { padding-left: 18px; }
+  .compare-tag {
+    display: inline-block; font-size: 10px; font-weight: 650; letter-spacing: .03em;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 6px;
+  }
+</style>
+
+<span class="badge">Experiment · proposed · not baseline</span>
+<h1>History Events · window regions</h1>
+<p class="lede">
+  Match Live: for the browsed weekly curve, paint every intersecting 5-hour region as a soft teal band,
+  and strengthen the selected one. Group the Events 5h list by weekly chart window.
+</p>
+
+<div class="controls" role="group" aria-label="List grouping variant">
+  <label><input type="radio" name="variant" value="current" checked> Current (flat + one band)</label>
+  <label><input type="radio" name="variant" value="A"> A · Section headers</label>
+  <label><input type="radio" name="variant" value="B"> B · Collapsible weeks</label>
+  <label><input type="radio" name="variant" value="C"> C · Week focus row</label>
+</div>
+<p class="hint" id="variantHint"></p>
+
+<div class="stage">
+  <section class="panel" aria-label="History Events prototype">
+    <div class="compare-tag" id="compareTag">Current</div>
+    <div class="hist-top">
+      <button type="button" class="back">← Live pace</button>
+      <button type="button" class="open-chart">Open chart window</button>
+    </div>
+
+    <div class="chart">
+      <div class="plot" id="plot" aria-label="History chart with 5-hour regions">
+        <div class="axis"><span class="y">Used</span><span class="x">Elapsed</span></div>
+        <div class="ideal" aria-hidden="true"></div>
+        <div class="curve" aria-hidden="true"></div>
+        <!-- bands injected -->
+      </div>
+      <div class="toolbar">
+        <div class="mode" role="group" aria-label="History mode">
+          <button type="button" aria-pressed="false">History</button>
+          <button type="button" aria-pressed="false">Compare</button>
+          <button type="button" aria-pressed="true">Events</button>
+        </div>
+        <span class="legend">— Ideal pace</span>
+      </div>
+    </div>
+
+    <div class="events">
+      <div class="tabs" role="tablist">
+        <button type="button" aria-pressed="true">5-hour windows <span class="count">19</span></button>
+        <button type="button" aria-pressed="false">Discrepancies <span class="count purple">167</span></button>
+        <button type="button" aria-pressed="false">Resets <span class="count amber">1</span></button>
+      </div>
+      <p class="caption" id="caption"></p>
+      <div class="list-wrap" id="listRoot"></div>
+    </div>
+  </section>
+</div>
+
+<div class="note">
+  <strong>Assumptions seeded from dogfood screenshots</strong>
+  <ul>
+    <li>Active weekly curve: Codex · Weekly · 3 Dec 09:04 – 10 Dec 2026 (three 5h windows inside).</li>
+    <li>Soft bands = all 5h intervals intersecting that week; selected band is stronger (Live parity).</li>
+    <li>Selecting a 5h row in another week switches the weekly curve and repaints that week’s regions.</li>
+    <li>Variant C also lets the week header itself load the weekly curve without picking one 5h child.</li>
+  </ul>
+</div>
+
+<script>
+(() => {
+  const WEEKS = [
+    {
+      id: "w-3dec",
+      label: "3 Dec – 10 Dec 2026",
+      short: "This week",
+      captionBase: "Codex · Weekly · 3 Dec at 09:04 – 10 Dec 2026",
+      // elapsed% spans within the weekly plot (≈5h ≈ ~3% of 7d, but dogfood shows ~5–6% visual width)
+      bands: [
+        { id: "r1", label: "4 Dec at 09:03 – 4 Dec at 14:03", used: "100% used", lo: 14.2, hi: 17.1 },
+        { id: "r2", label: "3 Dec at 14:05 – 3 Dec at 19:05", used: "100% used", lo: 3.0, hi: 5.9 },
+        { id: "r3", label: "3 Dec at 09:04 – 3 Dec at 14:04", used: "100% used", lo: 0.0, hi: 2.9 },
+      ],
+    },
+    {
+      id: "w-26nov",
+      label: "26 Nov – 3 Dec 2026",
+      short: "Previous week",
+      captionBase: "Codex · Weekly · 26 Nov at 09:01 – 3 Dec 2026",
+      bands: [
+        { id: "r4", label: "2 Dec at 08:22 – 2 Dec at 13:22", used: "100% used", lo: 85.0, hi: 87.9 },
+        { id: "r5", label: "1 Dec at 08:59 – 1 Dec at 13:59", used: "100% used", lo: 71.0, hi: 73.9 },
+        { id: "r6", label: "30 Nov at 08:58 – 30 Nov at 13:58", used: "100% used", lo: 56.5, hi: 59.4 },
+        { id: "r7", label: "29 Nov at 21:03 – 30 Nov at 02:03", used: "100% used", lo: 48.0, hi: 50.9 },
+      ],
+    },
+    {
+      id: "w-19nov",
+      label: "19 Nov – 26 Nov 2026",
+      short: "2 weeks ago",
+      captionBase: "Codex · Weekly · 19 Nov at 09:00 – 26 Nov 2026",
+      bands: [
+        { id: "r8", label: "25 Nov at 10:10 – 25 Nov at 15:10", used: "92% used", lo: 88.0, hi: 90.9 },
+        { id: "r9", label: "24 Nov at 09:40 – 24 Nov at 14:40", used: "100% used", lo: 72.0, hi: 74.9 },
+        { id: "r10", label: "22 Nov at 08:15 – 22 Nov at 13:15", used: "78% used", lo: 42.0, hi: 44.9 },
+      ],
+    },
+  ];
+
+  const HINTS = {
+    current: "Current native: one highlight band for the selected 5h row; flat newest-first list with no week grouping.",
+    A: "A · Soft bands for every 5h in the active week; list always shows week section headers with inset rows.",
+    B: "B · Same chart as A; week sections collapse. Current week starts open; others closed until expanded.",
+    C: "C · Same chart as A; week header is tappable to focus that weekly curve (all soft bands, no child selected). Children still select one region.",
+  };
+
+  const TAGS = {
+    current: "Current",
+    A: "Variant A · Section headers",
+    B: "Variant B · Collapsible weeks",
+    C: "Variant C · Week focus row",
+  };
+
+  const state = {
+    variant: "current",
+    weekId: "w-3dec",
+    rowId: "r1",
+    collapsed: new Set(["w-26nov", "w-19nov"]),
+  };
+
+  const plot = document.getElementById("plot");
+  const listRoot = document.getElementById("listRoot");
+  const caption = document.getElementById("caption");
+  const hint = document.getElementById("variantHint");
+  const compareTag = document.getElementById("compareTag");
+
+  function activeWeek() {
+    return WEEKS.find((w) => w.id === state.weekId) || WEEKS[0];
+  }
+
+  function findRow(id) {
+    for (const week of WEEKS) {
+      const row = week.bands.find((b) => b.id === id);
+      if (row) return { week, row };
+    }
+    return null;
+  }
+
+  function paintBands() {
+    plot.querySelectorAll(".band").forEach((el) => el.remove());
+    const week = activeWeek();
+    const showAll = state.variant !== "current";
+    const bands = showAll ? week.bands : week.bands.filter((b) => b.id === state.rowId);
+    for (const band of bands) {
+      const el = document.createElement("div");
+      el.className = "band" + (band.id === state.rowId ? " selected" : "");
+      el.style.left = `calc(10% + ${band.lo * 0.8}%)`;
+      el.style.width = `${Math.max(band.hi - band.lo, 2.2) * 0.8}%`;
+      el.title = band.label;
+      plot.appendChild(el);
+    }
+  }
+
+  function updateCaption() {
+    const week = activeWeek();
+    if (!state.rowId) {
+      caption.textContent = `${week.captionBase} · ${week.bands.length} five-hour regions`;
+      return;
+    }
+    const hit = findRow(state.rowId);
+    if (!hit) {
+      caption.textContent = week.captionBase;
+      return;
+    }
+    caption.textContent = `${hit.week.captionBase} · 5-hour ${hit.row.label} · ${hit.row.used}`;
+  }
+
+  function selectRow(rowId) {
+    const hit = findRow(rowId);
+    if (!hit) return;
+    if (state.rowId === rowId && state.variant !== "current") {
+      // toggle off selection but keep week (soft bands remain)
+      if (state.variant === "C") {
+        state.rowId = null;
+      } else {
+        state.rowId = rowId;
+      }
+    } else {
+      state.rowId = rowId;
+      state.weekId = hit.week.id;
+      if (state.variant === "B") state.collapsed.delete(hit.week.id);
+    }
+    render();
+  }
+
+  function focusWeek(weekId, { clearRow = false } = {}) {
+    state.weekId = weekId;
+    if (clearRow) state.rowId = null;
+    else if (!activeWeek().bands.some((b) => b.id === state.rowId)) {
+      state.rowId = activeWeek().bands[0]?.id ?? null;
+    }
+    if (state.variant === "B") state.collapsed.delete(weekId);
+    render();
+  }
+
+  function toggleCollapse(weekId) {
+    if (state.collapsed.has(weekId)) state.collapsed.delete(weekId);
+    else state.collapsed.add(weekId);
+    render();
+  }
+
+  function rowButton(band, { nested = false } = {}) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "row";
+    btn.setAttribute("aria-selected", String(band.id === state.rowId));
+    btn.innerHTML = `<span class="dot" aria-hidden="true"></span><span class="label">${band.label}</span><span class="meta">${band.used}</span>`;
+    btn.addEventListener("click", () => selectRow(band.id));
+    return btn;
+  }
+
+  function renderFlat() {
+    const ul = document.createElement("ul");
+    ul.className = "list";
+    ul.setAttribute("aria-label", "5-hour windows");
+    for (const week of WEEKS) {
+      for (const band of week.bands) {
+        const li = document.createElement("li");
+        li.appendChild(rowButton(band));
+        ul.appendChild(li);
+      }
+    }
+    listRoot.replaceChildren(ul);
+  }
+
+  function renderGrouped({ collapsible, weekFocus }) {
+    const wrap = document.createElement("div");
+    wrap.setAttribute("aria-label", "5-hour windows by weekly chart window");
+    for (const week of WEEKS) {
+      const group = document.createElement("div");
+      group.className = "group";
+      group.dataset.collapsed = String(collapsible && state.collapsed.has(week.id));
+
+      const head = document.createElement("button");
+      head.type = "button";
+      head.className = "group-head" + (weekFocus ? " interactive" : "");
+      const isWeekSelected = weekFocus && state.weekId === week.id && !state.rowId;
+      head.setAttribute("aria-selected", String(isWeekSelected));
+      const chev = collapsible ? `<span class="chev" aria-hidden="true">▾</span>` : "";
+      head.innerHTML = `${chev}<span class="week">${week.label}</span><span class="sub">${week.bands.length} · ${week.short}</span>`;
+
+      if (collapsible && !weekFocus) {
+        head.addEventListener("click", () => toggleCollapse(week.id));
+        head.setAttribute("aria-expanded", String(!state.collapsed.has(week.id)));
+      } else if (weekFocus) {
+        head.addEventListener("click", () => {
+          if (collapsible) {
+            // expand + focus week without forcing a child
+            state.collapsed.delete(week.id);
+          }
+          focusWeek(week.id, { clearRow: true });
+        });
+        if (collapsible) {
+          const chevBtn = document.createElement("button");
+          // collapse via chevron only — keep header as week focus
+        }
+      }
+
+      const body = document.createElement("div");
+      body.className = "group-body";
+      const ul = document.createElement("ul");
+      ul.className = "list";
+      for (const band of week.bands) {
+        const li = document.createElement("li");
+        li.appendChild(rowButton(band, { nested: true }));
+        ul.appendChild(li);
+      }
+      body.appendChild(ul);
+
+      if (collapsible && weekFocus) {
+        // dual: chevron toggles collapse; rest of header focuses week
+        head.innerHTML = "";
+        const chevEl = document.createElement("span");
+        chevEl.className = "chev";
+        chevEl.textContent = "▾";
+        chevEl.setAttribute("role", "button");
+        chevEl.tabIndex = 0;
+        chevEl.setAttribute("aria-label", state.collapsed.has(week.id) ? "Expand week" : "Collapse week");
+        chevEl.addEventListener("click", (e) => {
+          e.stopPropagation();
+          toggleCollapse(week.id);
+        });
+        chevEl.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleCollapse(week.id);
+          }
+        });
+        const weekLabel = document.createElement("span");
+        weekLabel.className = "week";
+        weekLabel.textContent = week.label;
+        const sub = document.createElement("span");
+        sub.className = "sub";
+        sub.textContent = `${week.bands.length} · ${week.short}`;
+        head.append(chevEl, weekLabel, sub);
+        head.addEventListener("click", () => {
+          state.collapsed.delete(week.id);
+          focusWeek(week.id, { clearRow: true });
+        });
+      }
+
+      group.append(head, body);
+      wrap.appendChild(group);
+    }
+    listRoot.replaceChildren(wrap);
+  }
+
+  function renderList() {
+    switch (state.variant) {
+      case "A":
+        renderGrouped({ collapsible: false, weekFocus: false });
+        break;
+      case "B":
+        renderGrouped({ collapsible: true, weekFocus: false });
+        break;
+      case "C":
+        renderGrouped({ collapsible: true, weekFocus: true });
+        break;
+      default:
+        renderFlat();
+    }
+  }
+
+  function render() {
+    hint.textContent = HINTS[state.variant];
+    compareTag.textContent = TAGS[state.variant];
+    paintBands();
+    updateCaption();
+    renderList();
+  }
+
+  document.querySelectorAll('input[name="variant"]').forEach((input) => {
+    input.addEventListener("change", () => {
+      state.variant = input.value;
+      if (state.variant === "current" && !state.rowId) {
+        state.rowId = activeWeek().bands[0]?.id ?? null;
+      }
+      if (state.variant === "B" || state.variant === "C") {
+        // keep non-active weeks collapsed by default
+        state.collapsed = new Set(WEEKS.filter((w) => w.id !== state.weekId).map((w) => w.id));
+      }
+      render();
+    });
+  });
+
+  render();
+})();
+</script>

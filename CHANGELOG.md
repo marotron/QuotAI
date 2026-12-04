@@ -2,6 +2,38 @@
 
 ## [Unreleased]
 
+## 0.27.0 — 2026-12-04
+
+### Added
+
+- Header History control beside the pace-chart toggle (List · Cards · Chart · History).
+- History **Events** mode with full Codex 5-hour archives, discrepancies, and mid-window resets; selecting a row plots the matching curve with a caption and highlight.
+- Live discrepancy and mid-window-reset notices open History → Events on the matching event.
+
+### Fixed
+
+- Live below-chart discrepancy and mid-window-reset notices only show for events in a current live quota window (prior-week Grok cliffs no longer linger under Live pace).
+- Pace-chart end Icons stay fully visible when a tip sits on the 0% or 100% used edge (Other Models no longer clips under the plot floor).
+
+### Changed
+
+- Live below-chart warnings sit 8 points farther below the cards/chart.
+- Settings → Refresh quiet hours: drop the arrow between **from** and **until**; the labels alone mark the window.
+- History / Compare / Events charts show Live-style reading marks; a Readings chip beside Ideal pace shares the Live legend preference (default hidden).
+- Settings → Refresh: Dynamic refresh keeps **otherwise refresh every** in the same schedule card; chip labels and units use the same 11 pt secondary style as Settings help notes.
+- Settings → Refresh: Dynamic refresh schedule chips use fixed units (`hr`/`hrs` under reset, `min` for intervals) with compact number fields and label-styled unit text.
+- Live pace Advanced is now current-week Codex **5-hour windows** only (teal bands + list); discrepancy and reset archives moved to History → Events.
+- History → Events paints soft teal bands for the browsed weekly curve’s 5-hour list group (Live opacities), with a stronger selected band; the 5-hour list groups by weekly chart window under collapsible headers.
+- History → Events tab click clears the row selection and soft-plots every tab event in the resolved window; Discrepancies switches to Cursor Models when needed and shows the Cursor avatar; discrepancy soft purple clusters and reset soft amber bands follow the browsed curve; the Discrepancies list groups by chart window → cluster → event.
+- History → Events → 5-hour week header expand browses that weekly curve and soft-plots that group’s rows only (no row highlight yet); soft teal bands match the browsed week’s list membership rather than every overlapping archive window.
+- History → Events → Discrepancies: cluster rows select/plot on the line without expanding; only the chevron toggles the child list, and the selected badge includes the chevron.
+- History → Events drops the redundant “N events in this window” overview caption; row/cluster selection captions remain.
+- Live pace hides below-chart notices while the 5-hour windows disclosure is open; collapsing it brings them back.
+- Codex 5h→7d baseline prefers a weekly reading before the short window, else the first same-cycle reading within 65 minutes after start; repair can complete stored `missingWeeklyBaseline` rows from that fallback.
+- Live **5-hour windows** header and Cards **5-hour in weekly** strip show the average ≈% of 7d from windows that have a ratio estimate.
+- History → Events → 5-hour week headers show the same average ≈% of 7d for that week’s estimated windows.
+- History → Events → 5-hour rows show Live Advanced ratio chrome (`≈N% of 7d | used`; selected row expands `5h→7d · peak · Δ7d · ≈%`).
+
 ## 0.26.3 — 2026-12-03
 
 ### Changed

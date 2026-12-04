@@ -36,6 +36,13 @@ public struct CodexFiveHourWeeklyRatioRecord: Equatable, Codable, Sendable, Iden
         return estimate
     }
 
+    /// Mean of available `weeklyEstimate` values (e.g. current-week 5h→7d samples).
+    public static func meanWeeklyShare(of records: [CodexFiveHourWeeklyRatioRecord]) -> Double? {
+        let values = records.compactMap(\.weeklyEstimate)
+        guard !values.isEmpty else { return nil }
+        return values.reduce(0, +) / Double(values.count)
+    }
+
     public init(
         id: UUID = UUID(),
         closedAt: Date,
@@ -213,16 +220,27 @@ enum CodexRatioWeeklyBaseline {
     // of scheduling slack before treating the preceding sample as too old.
     static let maximumAge: TimeInterval = 65 * 60
 
+    /// Prefer the latest same-cycle weekly reading in the 65 minutes before `shortStart`.
+    /// If none, use the earliest same-cycle reading in the 65 minutes after (floor when the week opens with the short window).
     static func usedPercent(
         before shortStart: Date, meterID: PaceHistoryMeterId,
         weeklyStart: Date, in samples: [PaceHistorySample]
     ) -> Double? {
-        samples.filter {
+        let sameCycle = samples.filter {
             $0.meterId == meterID && CodexWindowObservationClassifier.anchorsMatch($0.periodStart, weeklyStart)
-                && $0.timestamp >= weeklyStart && $0.timestamp < shortStart
-                && shortStart.timeIntervalSince($0.timestamp) <= maximumAge
+                && $0.timestamp >= weeklyStart
                 && (0...100).contains($0.usedPct)
-        }.max(by: { $0.timestamp < $1.timestamp })?.usedPct
+        }
+        if let prior = sameCycle.filter({
+            $0.timestamp < shortStart
+                && shortStart.timeIntervalSince($0.timestamp) <= maximumAge
+        }).max(by: { $0.timestamp < $1.timestamp }) {
+            return prior.usedPct
+        }
+        return sameCycle.filter({
+            $0.timestamp >= shortStart
+                && $0.timestamp.timeIntervalSince(shortStart) <= maximumAge
+        }).min(by: { $0.timestamp < $1.timestamp })?.usedPct
     }
 }
 
@@ -520,11 +538,11 @@ public final class CodexFiveHourWeeklyRatioStore: @unchecked Sendable {
         var count = 0
         for index in revised.indices {
             let record = revised[index]
-            guard record.accountID == accountID, record.sampleComplete,
+            guard record.accountID == accountID,
                   record.peak5h > 0, record.peak5h.isFinite,
                   CodexWindowObservationClassifier.anchorsMatch(record.longResetsAt, weekEnd),
                   let end = record.shortResetsAt, end <= weekEnd,
-                  let oldStart = record.weeklyStart, let weeklyEnd = record.weeklyEnd,
+                  let weeklyEnd = record.weeklyEnd,
                   observations.contains(where: {
                       $0.accountID == accountID && $0.coverage == .dated
                           && CodexFiveHourWeeklyRatioWindows.isOrdinaryWindowID($0.windowID)
@@ -537,7 +555,22 @@ public final class CodexFiveHourWeeklyRatioStore: @unchecked Sendable {
             let start = end.addingTimeInterval(-duration)
             guard let baseline = CodexRatioWeeklyBaseline.usedPercent(
                 before: start, meterID: meterID, weeklyStart: weekStart, in: weeklyHistory
-            ), baseline < oldStart, baseline <= weeklyEnd,
+            ), baseline <= weeklyEnd
+            else { continue }
+
+            if record.incompleteReason == .missingWeeklyBaseline, record.weeklyStart == nil {
+                let delta = weeklyEnd - baseline
+                guard delta > 0 else { continue }
+                revised[index].weeklyStart = baseline
+                revised[index].weeklyDelta = delta
+                revised[index].impliedWeeklyPctForFull5h = delta / (record.peak5h / 100)
+                revised[index].sampleComplete = true
+                revised[index].incompleteReason = nil
+                count += 1
+                continue
+            }
+
+            guard record.sampleComplete, let oldStart = record.weeklyStart, baseline < oldStart,
                   weeklyHistory.contains(where: {
                       $0.meterId == meterID && CodexWindowObservationClassifier.anchorsMatch($0.periodStart, weekStart)
                           && $0.timestamp >= start && $0.timestamp <= end && $0.usedPct == weeklyEnd

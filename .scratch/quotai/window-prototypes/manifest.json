@@ -179,7 +179,7 @@
     "baseline": "baselines/dropdown/index.html",
     "baselineSHA256": "c9dc519db776b583766a0f3f960f1550a2884ede005d20be41f02ec654d40406",
     "question": "Tune saved-reading halo/core appearance; restore zoom spill+veil instead of empty white side pads?",
-    "status": "open — proposed only; no app change until a look is chosen"
+    "status": "open \u2014 proposed only; no app change until a look is chosen"
   },
   "advancedHistory": {
     "candidate": "0.25.0-rc.59",
@@ -220,5 +220,29 @@
       "QuotAI/MenuBarWindowPanel.swift": "a851554bf3bb29940b708987f9a0505143dfefe72f05f7dedb7a91824cc5c452"
     },
     "verification": "Seeded HTML reference. Its detached layout uses the same page. Native window integration is checked separately."
+  },
+  "codexPowerIconExperiment": {
+    "date": "2026-12-03",
+    "path": "experiments/codex-power-icon/index.html",
+    "question": "Which Codex+power composition (A\u2013F) and when-to-show (always / lockout-only / both)?",
+    "status": "open \u2014 review matrix only; no native wiring until a pick"
+  },
+  "historyEventsModeExperiment": {
+    "date": "2026-12-04",
+    "path": "experiments/history-events-mode/index.html",
+    "baselineSHA256": {
+      "dropdown": "b436eb11e045d4166763b0148cd55394285d0f373988e793db9ab5a0e87a8cb5",
+      "quotas": "7671cacaf47d0ba7c4eb2012992f532d451f07c825f9a136e4c6f3b3255bbd4f"
+    },
+    "question": "Live current-week 5h only; History Events for full archives; notice deep-links into Events?",
+    "status": "approved 2026-12-04; native on feature/history-events-mode (0.27.0-rc.1); baseline promote after dogfood"
+  },
+  "historyEventsWindowRegionsExperiment": {
+    "date": "2026-12-04",
+    "path": "experiments/history-events-window-regions/index.html",
+    "lineage": "experiments/history-events-mode/index.html",
+    "question": "Paint all 5h bands for the browsed weekly curve (Live parity); group Events 5h list by weekly chart window (A/B/C)?",
+    "decision": "Approved B (collapsible weeks) + Live soft/selected band styling; native 0.27.0-rc.2",
+    "status": "approved 2026-12-04; native on feature/history-events-mode"
   }
 }

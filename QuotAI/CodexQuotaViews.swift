@@ -36,7 +36,7 @@ struct CodexAccountSettings: View {
                     }
                 }
 
-                settingsRow(help: "Record closed 5-hour periods for expandable details in Advanced → Codex 5-hour windows. Turning this off or disconnecting stops new records and keeps ratio history.") {
+                settingsRow(help: "Record closed 5-hour periods for expandable details in History → Events and the live current-week 5-hour list. Turning this off or disconnecting stops new records and keeps ratio history.") {
                     Toggle("Track Codex 5h→7d ratio (experimental)", isOn: $store.trackFiveHourWeeklyRatio)
                         .disabled(!recordQuotaHistory)
                 }

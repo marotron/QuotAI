@@ -1,5 +1,22 @@
 # QuotAI issues
 
+## ISSUE-20261204-001
+
+- status: open
+- title: Live panel warnings for prior quota windows
+- reported: 2026-12-04
+- related_to: []
+- summary: >
+  Live below-chart mid-window-reset (and discrepancy) notices could show events
+  from a previous retained period — e.g. a Dec 1 Grok cliff while the live
+  Grok week had already rolled — because filtering only required a plotted meter
+  id / latest event, not a live period match.
+- fix_summary: >
+  `LiveQuotaPanelNotices` keeps Live notices to the current Cursor billing period
+  (discrepancies) or matching live meter + periodStart (mid-window resets).
+  Candidate 0.27.0-rc.17.
+- resolved_confirmation: >
+
 ## ISSUE-20261202-001
 
 - status: open

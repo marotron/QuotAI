@@ -26,6 +26,8 @@ struct MenuBarWindowPanel: View {
     @State private var seriesFilter = PaceHistorySeriesFilter.all
     /// Pace chart X zoom (elapsed %). Session state — survives history remounts; clears with the panel.
     @State private var paceChartXDomain: ClosedRange<Double> = PaceHistoryChartZoom.fullDomain
+    /// Live Advanced / 5-hour disclosure — hides below-chart notices while open.
+    @State private var paceFiveHourOpen = false
     #if DEBUG
     @State private var menuOpenStart: Date?
     #endif
@@ -103,9 +105,10 @@ struct MenuBarWindowPanel: View {
                     .padding(.horizontal, PanelChrome.contentInset)
             }
 
-            if showsNoticeStack {
+            if showsNoticeStack, !paceFiveHourOpen {
                 noticeStack
                     .padding(.horizontal, PanelChrome.warningInset)
+                    .padding(.top, 8)
                     .padding(.bottom, 6)
             }
 
@@ -213,7 +216,7 @@ struct MenuBarWindowPanel: View {
             .accessibilityHidden(true)
     }
 
-    /// List / Cards / Pace chart — between freshness and version; display-only (no refresh).
+    /// List / Cards / Pace chart / History — between freshness and version; display-only (no refresh).
     private var quotaLayoutControls: some View {
         HStack(spacing: 4) {
             HStack(spacing: 4) {
@@ -232,6 +235,7 @@ struct MenuBarWindowPanel: View {
             .accessibilityLabel("Quota layout")
 
             quotaChartToggleButton
+            quotaHistoryHeaderButton
             statusDivider
         }
     }
@@ -267,6 +271,21 @@ struct MenuBarWindowPanel: View {
             showPaceChart.toggle()
         }
         .accessibilityAddTraits(showPaceChart ? .isSelected : [])
+    }
+
+    private var quotaHistoryHeaderButton: some View {
+        QuotaHeaderIconButton(
+            icon: .system("clock.arrow.circlepath"),
+            selected: historyBrowser.showsHistory,
+            idleForeground: secondaryText,
+            help: "Quota history",
+            accessibilityLabel: "Quota history",
+            accessibilityValue: historyBrowser.showsHistory ? "Shown" : "Hidden"
+        ) {
+            historyBrowser.showsHistory = true
+        }
+        .accessibilityIdentifier("openQuotaHistory")
+        .accessibilityAddTraits(historyBrowser.showsHistory ? .isSelected : [])
     }
 
     private func freshnessCluster(now: Date, showTimes: Bool) -> some View {
@@ -586,12 +605,8 @@ struct MenuBarWindowPanel: View {
                 series: historySeries,
                 showOtherModels: showOtherModels,
                 discrepancyClusters: discrepancyClustersForChart(in: cursorPeriod),
-                midWindowQuotaResets: midWindowQuotaResetsForChart(in: historySeries),
                 cursorPeriod: cursorPeriod,
-                // Detached → Focus chart only while the Quota Chart is not key; no embedded History.
-                openQuotaHistory: historyBrowser.detached
-                    ? nil
-                    : { historyBrowser.showsHistory = true },
+                // Detached → Focus chart only while the Quota Chart is not key.
                 focusDetachedQuotaHistory: historyBrowser.showsFocusDetachedChartControl
                     ? { MenuBarActivationPolicy.focusQuotaChartWindow() }
                     : nil,
@@ -609,7 +624,8 @@ struct MenuBarWindowPanel: View {
                 codexWeeklySamples: { store.paceHistoryStore.weeklySeries(for: $0, accountID: accountID) },
                 seriesNames: Dictionary(uniqueKeysWithValues: chartCodexWindows.map { (.codex($0.id), $0.title) }),
                 seriesFilter: seriesFilter,
-                xDomain: $paceChartXDomain
+                xDomain: $paceChartXDomain,
+                fiveHourOpen: $paceFiveHourOpen
             )
             .id(store.paceHistoryEpoch)
         }
@@ -683,15 +699,41 @@ struct MenuBarWindowPanel: View {
         )
     }
 
-    private func midWindowQuotaResetsForChart(
-        in series: [PaceHistoryMeterId: [PaceHistorySample]]
-    ) -> [MidWindowQuotaResetEvent] {
-        let plotted = Set(series.keys)
-        return store.midWindowQuotaResetEvents.filter { plotted.contains($0.meterId) }
+    /// Live Cards/list windows: meter id + billing `periodStart` for notice relevance.
+    private var liveQuotaPeriods: [(meterId: PaceHistoryMeterId, periodStart: Date)] {
+        var periods: [(meterId: PaceHistoryMeterId, periodStart: Date)] = []
+        if let start = store.cursorModels.periodStart {
+            periods.append((.cursor, start))
+        }
+        if let start = store.otherModels.periodStart {
+            periods.append((.other, start))
+        }
+        if let start = store.grokBot.periodStart {
+            periods.append((.grok, start))
+        }
+        guard store.codex.enabled else { return periods }
+        for window in store.codex.windows {
+            guard let reset = window.resetsAt,
+                  let duration = window.duration,
+                  duration > 0 else { continue }
+            periods.append((.codex(window.id), reset.addingTimeInterval(-duration)))
+        }
+        return periods
     }
 
-    private var latestPlottedMidWindowReset: MidWindowQuotaResetEvent? {
-        midWindowQuotaResetsForChart(in: historySeries).last
+    private var latestLiveDiscrepancy: CursorDiscrepancyEvent? {
+        guard store.discrepancyDetectionEnabled else { return nil }
+        return LiveQuotaPanelNotices.latestDiscrepancy(
+            events: store.cursorDiscrepancyEvents,
+            cursorPeriod: cursorChartPeriod
+        )
+    }
+
+    private var latestLiveMidWindowReset: MidWindowQuotaResetEvent? {
+        LiveQuotaPanelNotices.latestMidWindowReset(
+            events: store.midWindowQuotaResetEvents,
+            livePeriods: liveQuotaPeriods
+        )
     }
 
     private var showsBlockedNotice: Bool {
@@ -703,11 +745,11 @@ struct MenuBarWindowPanel: View {
     }
 
     private var showsDiscrepancyNotice: Bool {
-        store.discrepancyDetectionEnabled && store.cursorDiscrepancyEvents.last != nil
+        latestLiveDiscrepancy != nil
     }
 
     private var showsMidWindowResetNotice: Bool {
-        latestPlottedMidWindowReset != nil
+        latestLiveMidWindowReset != nil
     }
 
     private var showsNoticeStack: Bool {
@@ -735,20 +777,23 @@ struct MenuBarWindowPanel: View {
                 )
             }
 
-            if store.discrepancyDetectionEnabled,
-               let event = store.cursorDiscrepancyEvents.last {
+            if let event = latestLiveDiscrepancy {
                 panelNotice(
                     title: "Cursor usage discrepancy",
                     when: discrepancyWhen(for: event),
-                    body: discrepancyText(for: event)
+                    body: discrepancyText(for: event),
+                    action: { historyBrowser.openEvents(discrepancy: event) },
+                    accessibilityHint: "Opens History Events for this discrepancy"
                 )
             }
 
-            if let reset = latestPlottedMidWindowReset {
+            if let reset = latestLiveMidWindowReset {
                 panelNotice(
                     title: "Mid-window quota reset",
                     when: midWindowResetWhen(for: reset),
-                    body: midWindowResetText(for: reset)
+                    body: midWindowResetText(for: reset),
+                    action: { historyBrowser.openEvents(reset: reset) },
+                    accessibilityHint: "Opens History Events for this mid-window reset"
                 )
             }
 
@@ -762,8 +807,14 @@ struct MenuBarWindowPanel: View {
         }
     }
 
-    private func panelNotice(title: String, when: String, body: String) -> some View {
-        HStack(alignment: .top, spacing: 6) {
+    private func panelNotice(
+        title: String,
+        when: String,
+        body: String,
+        action: (() -> Void)? = nil,
+        accessibilityHint: String? = nil
+    ) -> some View {
+        let content = HStack(alignment: .top, spacing: 6) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(.orange)
                 .padding(.top, 1)
@@ -783,9 +834,27 @@ struct MenuBarWindowPanel: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if action != nil {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(secondaryText)
+                    .padding(.top, 2)
+            }
         }
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title). \(when). \(body)")
+
+        return Group {
+            if let action {
+                Button(action: action) { content }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(accessibilityHint ?? "Opens History Events")
+                    .accessibilityAddTraits(.isButton)
+            } else {
+                content
+            }
+        }
     }
 
     private func discrepancyWhen(for event: CursorDiscrepancyEvent) -> String {
@@ -1066,7 +1135,7 @@ private enum QuotaHeaderIconKind {
     case cardsLayout
 }
 
-/// Compact 16 pt header icon control (List / Cards / Pace chart).
+/// Compact 16 pt header icon control (List / Cards / Pace chart / History).
 private struct QuotaHeaderIconButton: View {
     var icon: QuotaHeaderIconKind
     var selected: Bool

@@ -236,6 +236,15 @@ public struct CodexAdvancedWindow: Identifiable {
         }
         return rows.sorted { $0.date < $1.date }
     }
+
+    /// Live pace keeps only windows that intersect the current Codex weekly period.
+    public static func intersecting(weekStart: Date, weekEnd: Date, rows: [Self]) -> [Self] {
+        guard weekEnd > weekStart else { return [] }
+        return rows.filter { row in
+            guard let interval = row.interval else { return false }
+            return interval.start < weekEnd && interval.end > weekStart
+        }
+    }
 }
 
 /// How a successful Codex read relates to the prior observation for that window.

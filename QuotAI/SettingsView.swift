@@ -425,26 +425,28 @@ struct SettingsView: View {
 
             if store.dynamicRefresh {
                 Section {
-                    ForEach(store.refreshSchedule.steps.indices, id: \.self) { index in
-                        ScheduleRuleRow {
-                            scheduleChip(
-                                title: "time to reset under",
-                                minutes: scheduleUnderBinding(index)
-                            )
-                            Text("→")
-                                .foregroundStyle(.secondary)
-                            scheduleChip(
-                                title: "refresh every",
-                                minutes: scheduleEveryBinding(index)
-                            )
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(store.refreshSchedule.steps.indices, id: \.self) { index in
+                            ScheduleRuleRow {
+                                scheduleHoursChip(
+                                    title: "time to reset under",
+                                    minutes: scheduleUnderBinding(index)
+                                )
+                                Text("→")
+                                    .foregroundStyle(.secondary)
+                                scheduleMinutesChip(
+                                    title: "refresh every",
+                                    minutes: scheduleEveryBinding(index)
+                                )
+                            }
+                            .frame(maxWidth: .infinity)
                         }
-                        .frame(maxWidth: .infinity)
+                        scheduleMinutesChip(
+                            title: "otherwise refresh every",
+                            minutes: scheduleOtherwiseBinding
+                        )
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                     }
-                    scheduleChip(
-                        title: "otherwise refresh every",
-                        minutes: scheduleOtherwiseBinding
-                    )
-                    .frame(maxWidth: .infinity, alignment: .trailing)
                 } header: {
                     HStack(alignment: .firstTextBaseline) {
                         Text("Dynamic refresh")
@@ -481,7 +483,6 @@ struct SettingsView: View {
                         settingsRow(help: "Uses your Mac’s local time and can cross midnight. Equal start and end times disable the quiet window.") {
                             ScheduleRuleRow {
                                 clockChip(title: "from", time: $store.quietStartMinute)
-                                Text("→").foregroundStyle(.secondary)
                                 clockChip(title: "until", time: $store.quietEndMinute)
                             }
                             .frame(maxWidth: .infinity)
@@ -828,7 +829,7 @@ struct SettingsView: View {
 
     private func clockChip(title: String, time: Binding<Int>) -> some View {
         HStack(spacing: 8) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).settingsChipLabel()
             HStack(spacing: 3) {
                 DragNumberField(value: clockComponent(time, hours: true), range: 0...23, label: "Quiet hours \(title) hour", padded: true)
                 Text(":").foregroundStyle(.secondary)
@@ -849,22 +850,44 @@ struct SettingsView: View {
 
     private func numberChip(title: String, value: Binding<Int>, range: ClosedRange<Int>, unit: String) -> some View {
         HStack(spacing: 4) {
-            Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(title).settingsChipLabel().lineLimit(1)
             DragNumberField(value: value, range: range, label: title)
-            Text(unit)
+            Text(unit).settingsChipLabel()
         }
         .scheduleChipStyle()
     }
 
-    private func scheduleChip(title: String, minutes: Binding<Int>) -> some View {
-        HStack(spacing: 4) {
+    private func scheduleHoursChip(title: String, minutes: Binding<Int>) -> some View {
+        let hours = Binding(
+            get: { max(1, (minutes.wrappedValue + 59) / 60) },
+            set: { minutes.wrappedValue = max(1, $0) * 60 }
+        )
+        return HStack(spacing: 4) {
             Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .settingsChipLabel()
                 .lineLimit(1)
-            ScheduleDurationField(minutes: minutes, label: title)
+            compactNumberField(value: hours, range: 1...100_000, label: "\(title) amount")
+            Text(hours.wrappedValue == 1 ? "hr" : "hrs")
+                .settingsChipLabel()
         }
         .scheduleChipStyle()
+    }
+
+    private func scheduleMinutesChip(title: String, minutes: Binding<Int>) -> some View {
+        HStack(spacing: 4) {
+            Text(title)
+                .settingsChipLabel()
+                .lineLimit(1)
+            compactNumberField(value: minutes, range: 1...100_000, label: "\(title) amount")
+            Text("min")
+                .settingsChipLabel()
+        }
+        .scheduleChipStyle()
+    }
+
+    private func compactNumberField(value: Binding<Int>, range: ClosedRange<Int>, label: String) -> some View {
+        NativeDragNumberField(value: value, range: range, label: label)
+            .frame(width: max(42, CGFloat(String(max(1, value.wrappedValue)).count) * 9 + 18), height: 22)
     }
 
     private func scheduleUnderBinding(_ index: Int) -> Binding<Int> {
@@ -1213,6 +1236,13 @@ private struct ScheduleDurationField: View {
 }
 
 private extension View {
+    /// Match Settings help / footer notes (11 pt secondary).
+    func settingsChipLabel() -> some View {
+        self
+            .font(.system(size: NSFont.smallSystemFontSize))
+            .foregroundStyle(.secondary)
+    }
+
     func scheduleChipStyle() -> some View {
         self.padding(.leading, 8)
             .padding(.trailing, 6)

@@ -106,6 +106,25 @@ final class CodexWindowObservationStoreTests: XCTestCase {
         XCTAssertEqual(CodexAdvancedWindow.rows(windows: [], ratios: [laterRead, nearest, premature]).count, 1)
     }
 
+    func testIntersectingKeepsOnlyCurrentWeekFiveHourRows() {
+        let weekStart = Date(timeIntervalSince1970: 1_700_000_000)
+        let weekEnd = weekStart.addingTimeInterval(7 * 86_400)
+        let insideEnd = weekStart.addingTimeInterval(20 * 3600)
+        let outsideEnd = weekStart.addingTimeInterval(-2 * 3600)
+        let inside = CodexWeeklyShortWindow(
+            start: insideEnd.addingTimeInterval(-18_000), end: insideEnd, usedPercent: 40, accountID: "acct"
+        )
+        let outside = CodexWeeklyShortWindow(
+            start: outsideEnd.addingTimeInterval(-18_000), end: outsideEnd, usedPercent: 10, accountID: "acct"
+        )
+        let rows = CodexAdvancedWindow.rows(windows: [outside, inside], ratios: [])
+        let filtered = CodexAdvancedWindow.intersecting(weekStart: weekStart, weekEnd: weekEnd, rows: rows)
+        XCTAssertEqual(filtered.map(\.id), [.observed(insideEnd)])
+        XCTAssertTrue(
+            CodexAdvancedWindow.intersecting(weekStart: weekEnd, weekEnd: weekStart, rows: rows).isEmpty
+        )
+    }
+
     func testSplitKeepsTheWholeWindowAndSeparatesWeeklyReadings() throws {
         let reset = Date(timeIntervalSince1970: 1_700_000_000)
         let duration = CodexFiveHourWeeklyRatioWindows.longTarget
