@@ -1,0 +1,16 @@
+---
+description: QuotAI Lab → Quota → Window → Meter vocabulary (docs/agents; no UI renames)
+globs:
+alwaysApply: true
+---
+
+# Glossary (QuotAI)
+
+When discussing providers, quotas, billing periods, or meters, use **Lab → Quota → Window → Meter**. Canonical detail: `docs/glossary.md`.
+
+- **Lab** = integration + auth (today: Cursor, Codex). Often one paid subscription bundling several quotas. Not UI copy; not every model brand.
+- **Quota** = product/allowance under a lab (Cursor Models, Other Models, Grok Bot; Codex).
+- **Window** = usage/reset period (Cursor cycle, Grok period, Codex ≈5h / weekly, …)—not automatically the invoice month.
+- **Meter** = plotted/refreshed series (`PaceHistoryMeterId`).
+
+Cursor lab: one subscription includes Models, Other, and Grok; Models+Other share a billing-cycle window, Grok keeps its own reported period and refresh family. Codex is one quota with multiple windows. Do not invent labs for BYOK brands that only appear inside Cursor activity.

@@ -9,6 +9,10 @@ When recording a feature proposal, check existing GitHub issues, including close
 
 PR runs `make test`; tag `v*` runs DMG → GitHub Release. See `docs/agents/ci-cd.md`.
 
+### Glossary
+
+`docs/glossary.md` defines Lab → Quota → Window → Meter (agent/docs vocabulary; no UI renames). Use it when talking about Cursor, Codex, Grok, or future integrations.
+
 ### Application specifications
 
 `docs/pr.md` is the application-wide product contract; `docs/tech-specs.md` records architecture and technical boundaries. Detailed behavior contracts (including `docs/cursor-discrepancies.md`) are linked from both.

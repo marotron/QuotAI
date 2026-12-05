@@ -43,11 +43,11 @@ final class HistoryWindow: Identifiable {
     }
 
     var dateLabel: String {
-        let format = Date.FormatStyle.dateTime.day().month(.abbreviated)
-        let start = id.start.formatted(format.hour().minute())
-        guard let end else { return id.start.formatted(format.year().hour().minute()) }
-        let endFormat = end.timeIntervalSince(id.start) > 24 * 3600 ? format.year() : format.year().hour().minute()
-        return start + " – " + end.formatted(endFormat)
+        QuotaHistoryDateRange.format(start: id.start, end: end)
+    }
+
+    var compactDateLabel: String {
+        QuotaHistoryDateRange.format(start: id.start, end: end, includeToday: false)
     }
 
     var meterName: String {
@@ -446,7 +446,7 @@ final class QuotaHistoryModel: ObservableObject {
     private func applyReset(_ event: MidWindowQuotaResetEvent) {
         eventsSelection = .reset(event.id)
         let meterName = meterDisplayName(event.meterId)
-        let when = event.afterTimestamp.formatted(.dateTime.day().month(.abbreviated).hour().minute())
+        let when = QuotaHistoryDateRange.format(start: event.beforeTimestamp, end: event.afterTimestamp, includeTimeAcrossDays: true)
         let drop = String(format: "%.1f→%.1f%%", event.beforeUsedPct, event.afterUsedPct)
         if let match = windowMatching(periodStart: event.periodStart, meter: event.meterId) {
             browse(match.id)
@@ -467,8 +467,7 @@ final class QuotaHistoryModel: ObservableObject {
         eventsSelection = .fiveHour(row.id)
         let when: String = {
             if let interval = row.interval {
-                let format = Date.FormatStyle.dateTime.day().month(.abbreviated).hour().minute()
-                return "\(interval.start.formatted(format)) – \(interval.end.formatted(format))"
+                return QuotaHistoryDateRange.format(start: interval.start, end: interval.end)
             }
             if let closed = row.ratio?.closedAt {
                 return "Closed \(closed.formatted(.dateTime.day().month(.abbreviated).hour().minute()))"

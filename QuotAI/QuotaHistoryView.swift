@@ -414,7 +414,7 @@ struct HistoryChartWell: View {
                         .foregroundStyle(Color.secondary.opacity(0.35))
                 }
                 if let n = value.as(Double.self) {
-                    AxisValueLabel { historyXTickLabel(n) }
+                    AxisValueLabel(anchor: abs(n - 100) < 0.5 ? .trailing : .center) { historyXTickLabel(n) }
                 }
             }
         }
@@ -482,6 +482,13 @@ struct HistoryChartWell: View {
                         .onExitCommand {
                             resetHistoryZoom()
                         }
+
+                    Text("Elapsed")
+                        .font(.system(size: 9))
+                        .foregroundStyle(Self.axisTertiary)
+                        .frame(width: plotRect.width, alignment: .trailing)
+                        .offset(x: plotRect.minX, y: plotRect.maxY + 5)
+                        .allowsHitTesting(false)
 
                     historyZoomBadge
                         .padding(.leading, plotRect.minX + 8)
@@ -889,16 +896,8 @@ struct HistoryChartWell: View {
 
     @ViewBuilder
     private func historyXTickLabel(_ n: Double) -> some View {
-        if abs(n - 83.5) < 0.5 {
-            Text("Elapsed")
-                .font(.system(size: 9))
-                .foregroundStyle(Self.axisTertiary)
-                .offset(x: -5)
-        } else if abs(n - 87.5) < 0.5 {
-            Text("100%")
-                .font(.system(size: 9).monospacedDigit())
-                .foregroundStyle(Self.axisTertiary)
-                .offset(x: 20)
+        if abs(n - 83.5) < 0.5 || abs(n - 100) < 0.5 {
+            EmptyView()
         } else if abs(n) >= 0.5 {
             Text(historyTickText(n))
                 .font(.system(size: 9).monospacedDigit())
@@ -1268,7 +1267,14 @@ struct HistoryChartWell: View {
             Button { history.selectFiveHour(row) } label: {
                 HStack(spacing: 6) {
                     Circle().fill(Self.fiveHourColor.opacity(selected ? 0.9 : 0.55)).frame(width: 6, height: 6)
-                    Text(eventsFiveHourLabel(row)).fontWeight(selected ? .semibold : .regular).lineLimit(1)
+                    ViewThatFits(in: .horizontal) {
+                        Text(eventsFiveHourLabel(row))
+                            .fontWeight(selected ? .semibold : .regular)
+                            .fixedSize()
+                        Text(eventsFiveHourLabel(row, includeToday: false))
+                            .fontWeight(selected ? .semibold : .regular)
+                            .lineLimit(1)
+                    }
                     Spacer(minLength: 4)
                     if !selected, let implied = row.ratio?.weeklyEstimate {
                         Text("≈\(eventsFormatRatioPercent(implied))% of 7d")
@@ -1572,6 +1578,18 @@ struct HistoryChartWell: View {
                             .fontWeight(selected ? .semibold : .regular)
                             .lineLimit(1)
                         Spacer(minLength: 4)
+                        if let start = group.cluster.events.map(\.timestamp).min(),
+                           let end = group.cluster.events.map(\.timestamp).max() {
+                            ViewThatFits(in: .horizontal) {
+                                Text(QuotaHistoryDateRange.format(start: start, end: start == end ? nil : end))
+                                    .fixedSize()
+                                Text(QuotaHistoryDateRange.format(start: start, end: start == end ? nil : end, includeToday: false))
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                            .multilineTextAlignment(.trailing)
+                        }
                     }
                     .contentShape(Rectangle())
                 }
@@ -1635,9 +1653,15 @@ struct HistoryChartWell: View {
                             Circle().fill(Self.resetColor.opacity(selected ? 0.9 : 0.55)).frame(width: 6, height: 6)
                             Text(eventsResetLabel(event)).fontWeight(selected ? .semibold : .regular).lineLimit(1)
                             Spacer(minLength: 4)
-                            Text(event.afterTimestamp.formatted(.dateTime.month(.abbreviated).day().hour().minute()))
-                                .foregroundStyle(.secondary)
-                                .monospacedDigit()
+                            ViewThatFits(in: .horizontal) {
+                                Text(QuotaHistoryDateRange.format(start: event.beforeTimestamp, end: event.afterTimestamp, includeTimeAcrossDays: true))
+                                    .fixedSize()
+                                Text(QuotaHistoryDateRange.format(start: event.beforeTimestamp, end: event.afterTimestamp, includeToday: false, includeTimeAcrossDays: true))
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                            .multilineTextAlignment(.trailing)
                         }
                         .padding(.vertical, 5)
                         .padding(.horizontal, 4)
@@ -1667,10 +1691,9 @@ struct HistoryChartWell: View {
         }
     }
 
-    private func eventsFiveHourLabel(_ row: CodexAdvancedWindow) -> String {
+    private func eventsFiveHourLabel(_ row: CodexAdvancedWindow, includeToday: Bool = true) -> String {
         if let interval = row.interval {
-            let format = Date.FormatStyle.dateTime.day().month(.abbreviated).hour().minute()
-            return "\(interval.start.formatted(format)) – \(interval.end.formatted(format))"
+            return QuotaHistoryDateRange.format(start: interval.start, end: interval.end, includeToday: includeToday)
         }
         if let closed = row.ratio?.closedAt {
             return "Closed \(closed.formatted(.dateTime.day().month(.abbreviated).hour().minute()))"
@@ -1762,7 +1785,10 @@ struct HistoryChartWell: View {
                         QuotaName(meter: item.id.meter, name: item.meterName, kind: item.kindLabel)
                             .frame(width: 70, alignment: .leading)
                     }
-                    Text(item.dateLabel).lineLimit(1)
+                    ViewThatFits(in: .horizontal) {
+                        Text(item.dateLabel).fixedSize()
+                        Text(item.compactDateLabel).lineLimit(1)
+                    }
                     Spacer(minLength: 2)
                     Text(item.compact ? "Archived · compacted" : item.periodLabel)
                         .foregroundStyle(.secondary)
@@ -1834,14 +1860,13 @@ struct HistoryChartWell: View {
                                 color: curve.color.resolved(for: window).opacity(curve.isVisible ? 1 : 0.35),
                                 dash: pattern.dash
                             )
-                            .frame(width: 19, height: 10)
+                            .frame(width: 12, height: 10)
                         }
-                        .buttonStyle(CompactPlotChromeButtonStyle(horizontalPadding: 7))
+                        .buttonStyle(CompactPlotChromeButtonStyle(horizontalPadding: 6))
                         .help("Edit curve color and line pattern")
                         .accessibilityLabel("Style \(window.meterName), \(window.dateLabel)")
                         curvePickers($curve, window: window)
                             .opacity(curve.isVisible ? 1 : 0.55)
-                        Spacer(minLength: 0)
                         usedReadout(window)
                             .opacity(curve.isVisible ? 1 : 0.55)
                         Button(role: .destructive) { history.removeFromComparison(curve.id) } label: {
@@ -1862,18 +1887,11 @@ struct HistoryChartWell: View {
     @ViewBuilder
     private func usedReadout(_ window: HistoryWindow) -> some View {
         if let detail = usedDetail(window) {
-            HStack(spacing: 4) {
-                if let stamp = detail.stamp {
-                    Text(stamp)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                }
-                Text(detail.percent)
-                    .monospacedDigit()
-                    .frame(minWidth: 34, alignment: .trailing)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(detail.stamp.map { "\($0), \(detail.percent)" } ?? detail.percent)
+            Text(detail.percent)
+                .monospacedDigit()
+                .frame(minWidth: 34, alignment: .trailing)
+                .help(detail.description)
+                .accessibilityLabel(detail.description)
         } else {
             Text("—").monospacedDigit().frame(minWidth: 34, alignment: .trailing)
         }
@@ -1881,7 +1899,7 @@ struct HistoryChartWell: View {
 
     private struct UsedDetail {
         var percent: String
-        var stamp: String?
+        var description: String
     }
 
     private func usedDetail(_ window: HistoryWindow) -> UsedDetail? {
@@ -1889,6 +1907,7 @@ struct HistoryChartWell: View {
         let percent: Double
         var approximate = window.compact
         var stampDate: Date?
+        var estimatedReading = false
         if let selectedElapsed {
             guard let reading = PaceHistoryReadingPresentation.reading(
                 trace.readings, at: selectedElapsed, snap: 0
@@ -1898,6 +1917,7 @@ struct HistoryChartWell: View {
                 percent = sample.usedPct
                 stampDate = sample.timestamp
             case .estimated(let usage):
+                estimatedReading = true
                 percent = usage
                 approximate = true
                 stampDate = estimatedTimestamp(in: trace.readings, at: selectedElapsed)
@@ -1908,10 +1928,11 @@ struct HistoryChartWell: View {
         }
         let value = percent.formatted(.number.precision(.fractionLength(window.compact ? 0 : 1)))
         let percentText = (approximate ? "≈" : "") + value + "%"
-        return UsedDetail(
-            percent: percentText,
-            stamp: stampDate.map { formatStamp($0, multiDay: window.spansMultipleDays) }
-        )
+        let readingKind = estimatedReading ? "Estimated usage" : (selectedElapsed == nil ? "Latest reading" : "Reading")
+        let description = stampDate.map {
+            "\(readingKind): \(percentText) used at \(QuotaHistoryDateRange.format(start: $0, end: nil))"
+        } ?? "\(readingKind): \(percentText) used"
+        return UsedDetail(percent: percentText, description: description)
     }
 
     private func estimatedTimestamp(in readings: [PaceHistorySample], at elapsed: Double) -> Date? {
@@ -1928,20 +1949,14 @@ struct HistoryChartWell: View {
         return before.timestamp.addingTimeInterval(after.timestamp.timeIntervalSince(before.timestamp) * t)
     }
 
-    private func formatStamp(_ date: Date, multiDay: Bool) -> String {
-        if multiDay {
-            return date.formatted(.dateTime.day().month(.abbreviated).hour().minute())
-        }
-        return date.formatted(.dateTime.hour().minute())
-    }
-
     private func curvePickers(_ curve: Binding<PlottedCurve>, window: HistoryWindow) -> some View {
         HStack(spacing: 4) {
             CompareQuotaMenu(curve: curve, window: window, history: history)
-                .frame(width: 94, height: 20)
+                .frame(width: 75, height: 20)
             CompareWindowMenu(curve: curve, window: window, history: history)
-                .frame(width: 117, height: 20)
+                .frame(minWidth: 117, maxWidth: .infinity, minHeight: 20, maxHeight: 20)
         }
+        .frame(maxWidth: .infinity)
     }
 
     private func palette(_ curve: Binding<PlottedCurve>, window: HistoryWindow) -> some View {

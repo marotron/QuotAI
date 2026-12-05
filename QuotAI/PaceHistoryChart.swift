@@ -163,14 +163,14 @@ struct PaceHistoryChart: View {
         .chartXAxis {
             AxisMarks(values: axisTicksX) { value in
                 // Interior dashed grid only — domain ends sit on the solid axis rect;
-                // 87.5 and 83.5 are label-only strips on the full plane (no grid).
+                // 83.5 is a label-only strip on the full plane (no grid).
                 if let n = value.as(Double.self), !isXPerimeterTick(n),
                    abs(n - 87.5) > 0.01, abs(n - 83.5) > 0.01 {
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: [2, 3]))
                         .foregroundStyle(Color.secondary.opacity(0.35))
                 }
                 if let n = value.as(Double.self) {
-                    AxisValueLabel {
+                    AxisValueLabel(anchor: abs(n - 100) < 0.5 ? .trailing : .center) {
                         xTickLabel(n)
                     }
                 }
@@ -249,6 +249,13 @@ struct PaceHistoryChart: View {
                         .onExitCommand {
                             resetZoom()
                         }
+
+                    Text("Elapsed")
+                        .font(.system(size: 9))
+                        .foregroundStyle(Self.tertiary)
+                        .frame(width: plotRect.width, alignment: .trailing)
+                        .offset(x: plotRect.minX, y: plotRect.maxY + 5)
+                        .allowsHitTesting(false)
 
                     zoomBadge
                         .padding(.leading, plotRect.minX + 8)
@@ -1025,7 +1032,7 @@ struct PaceHistoryChart: View {
 
     private func codexWindowDateLabel(_ row: CodexAdvancedWindow) -> String {
         if let interval = row.interval {
-            return "\(ratioWhenLabel(interval.start)) – \(ratioWhenLabel(interval.end))"
+            return QuotaHistoryDateRange.format(start: interval.start, end: interval.end)
         }
         guard let ratio = row.ratio else { return "—" }
         return "Closed \(ratioWhenLabel(ratio.closedAt))"
@@ -1426,21 +1433,8 @@ struct PaceHistoryChart: View {
 
     @ViewBuilder
     private func xTickLabel(_ n: Double) -> some View {
-        if abs(n - 83.5) < 0.5 {
-            // Title strip: sits in the gap between the "75%" label and the
-            // right-aligned "100%" — tune .offset(x:) to slide it.
-            Text("Elapsed")
-                .font(.system(size: 9))
-                .foregroundStyle(Self.tertiary)
-                .offset(x: -5)
-        } else if abs(n - 87.5) < 0.5 {
-            // "100%" rides the label line between 75 and the right edge.
-            // Centered on the 87.5 tick by default; +38 slides it right so the
-            // text ends ~3pt short of the right spine — tune this offset to move it.
-            Text("100%")
-                .font(.system(size: 9).monospacedDigit())
-                .foregroundStyle(Self.tertiary)
-                .offset(x: 20)
+        if abs(n - 83.5) < 0.5 || abs(n - 100) < 0.5 {
+            EmptyView()
         } else if abs(n) >= 0.5 {
             // 0 has no x label — the y-axis 0 marks that corner.
             Text(tickText(n))
