@@ -1,0 +1,17 @@
+---
+description: README screenshot display scaling from native captures.
+globs: README.md,docs/screenshots/**
+alwaysApply: false
+---
+
+# README screenshots
+
+Captures in `docs/screenshots/` are kept at **original pixel dimensions**. README display size is a markdown/`<img width>` scale only — do not resize the PNG files for the docs.
+
+When updating README screenshot widths:
+
+1. Pick **one** scale factor for the batch (e.g. 50%).
+2. Set each image’s `width` to `round(nativeWidth × scale)` (or leave markdown images unscaled only when that is intentional for that asset).
+3. Do **not** hand-tune different widths per shot (e.g. 360 vs 400 vs 512) so they “look similar.” Same scale → different native sizes may still differ on the page; that is correct.
+4. **Menu-bar ring** crops (`menu-rings-*.png`) are small native captures; show them without the panel/settings downscale (markdown image or native width), unless the user asks otherwise.
+5. Before committing, verify pixel sizes with `sips -g pixelWidth -g pixelHeight docs/screenshots/<file>.png` and apply the shared factor consistently.
