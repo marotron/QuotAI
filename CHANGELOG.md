@@ -2,7 +2,23 @@
 
 ## [Unreleased]
 
+## 0.27.1 — 2026-12-05
+
+### Fixed
+
+- Keep the Elapsed axis label aligned to the chart’s right edge when resizing.
+
 ### Changed
+
+- Compare shows reading details on hover and gives the window selector more space.
+
+- Reset uncertainty periods include the time at each endpoint.
+
+- History Events discrepancy clusters and resets show their observed date ranges on the right.
+
+- Format Codex 5-hour periods consistently in Live pace and History Events.
+
+- Quota History uses concise date ranges and 24-hour times for same-day windows.
 
 - New-install defaults match the approved Display / Alerts / Menu pins screenshots: Rings + By pace, nested Cursor with Other Models, Cards with corridor dots / wash / current elapsed mark, Codex menu-bar show + hide idle 5h + combine + expand idle weekly, highlight quota left, segmented elapsed ring with Icon center, corridor alerts with Cursor dials 40/99/35, Compact pins with Refresh all and Open Cursor Spending only. Beside-meter labels, blink/notify/email, color-elapsed-by-corridor, and pin Refresh interval stay off. Experimental Codex 5h→7d ratio, Codex enable, and discrepancy detection stay off. Existing installs keep their stored preferences.
 

@@ -186,7 +186,7 @@ final class PaceHistoryChartZoomTests: XCTestCase {
     func testFullDomainAxisTicksUseLabelHacks() {
         XCTAssertEqual(
             PaceHistoryChartZoom.xAxisTickValues(domain: 0...100),
-            [0, 25, 50, 75, 83.5, 87.5]
+            [0, 25, 50, 75, 83.5, 100]
         )
     }
 

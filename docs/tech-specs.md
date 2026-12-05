@@ -1,5 +1,10 @@
 # Tech specs — QuotAI
 
+Decision 2026-12-05 (0.27.1 candidate). History Events discrepancy cluster rows show the date period from earliest to latest event, right-aligned. A single event shows its timestamp. Reset rows and selected reset captions show the interval between the last reading before the drop and the first reading after it, rather than an exact reset time. Use the shared date rules, including a compact form without “(today)” when needed.
+
+
+Decision 2026-12-05 (0.27.1 candidate). Quota History window date ranges use local calendar dates and 24-hour time. Same-day windows show the date and both times; when the hour matches, the ending hour is omitted. Longer ranges show day and month only where needed, with the year at the end or at both ends across years. Dates in the current year omit that year, including on either side of a cross-year range. A date occurring today remains visible with an optional “(today)” annotation. History rows omit the annotation if the available width cannot fit it. Periods spanning dates with an endpoint today place each 24-hour time after its date. A missing end shows the start date and time.
+
 Candidate decision 2026-11-15: icons inside menu-bar rings draw at 50% opacity with per-icon insets from the innermost usage-ring opening: Cursor 0.55 pt, Grok 0.6 pt and Codex 0.7 pt (decision updated 2026-11-15 from a shared 0.5 pt), including nested and Codex rings; beside-meter icons and center text retain their existing opacity. Running-app verification is pending.
 
 Candidate decision 2026-11-15: adjacent ring image groups overlap their transparent image padding to preserve the same 3 pt slot-to-slot spacing across Cursor, Grok and Codex; the authentication-symbol and bars layouts retain their own spacing. Running-app verification is pending.

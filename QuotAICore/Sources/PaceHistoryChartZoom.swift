@@ -8,8 +8,8 @@ public enum PaceHistoryChartZoom {
     public static let fullDomain: ClosedRange<Double> = 0...100
     public static func minSpan(maxZoom: Double) -> Double { 100 / max(maxZoom, 1) }
 
-    /// Today's full-range axis marks (83.5 / 87.5 are label-only title strips).
-    public static let fullAxisTickValues: [Double] = [0, 25, 50, 75, 83.5, 87.5]
+    /// Today's full-range axis marks (83.5 is a label-only title strip).
+    public static let fullAxisTickValues: [Double] = [0, 25, 50, 75, 83.5, 100]
 
     public static func isValidSelection(span: Double) -> Bool {
         span >= minSpan - 1e-9
