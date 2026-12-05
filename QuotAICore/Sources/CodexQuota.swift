@@ -96,6 +96,35 @@ public struct CodexQuotaSnapshot: Equatable, Sendable {
     public enum ParseError: Error { case accountMismatch, invalidBucket }
 }
 
+/// Ordinary Codex windows that still show remaining allowance while a sibling is exhausted
+/// (e.g. Weekly while ≈5h is at 100%) — usage is blocked until that sibling resets.
+public enum CodexSiblingQuotaBlock {
+    public static func isBlocked(window: CodexQuotaWindow, windows: [CodexQuotaWindow], now: Date) -> Bool {
+        blockingWindow(for: window, windows: windows, now: now) != nil
+    }
+
+    /// First exhausted ordinary sibling that is blocking `window`, if any.
+    public static func blockingWindow(
+        for window: CodexQuotaWindow,
+        windows: [CodexQuotaWindow],
+        now: Date
+    ) -> CodexQuotaWindow? {
+        guard window.id.hasPrefix("codex.") else { return nil }
+        if ExhaustedQuotaRefresh.isWaiting(
+            percentUsed: window.usedPercent, periodEnd: window.resetsAt, now: now
+        ) {
+            return nil
+        }
+        return windows.first { other in
+            other.id.hasPrefix("codex.")
+                && other.id != window.id
+                && ExhaustedQuotaRefresh.isWaiting(
+                    percentUsed: other.usedPercent, periodEnd: other.resetsAt, now: now
+                )
+        }
+    }
+}
+
 public struct CodexRefreshRule: Codable, Equatable, Sendable {
     public var enabled: Bool
     public var percent: Int

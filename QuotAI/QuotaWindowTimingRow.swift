@@ -6,6 +6,8 @@ import QuotAICore
 struct QuotaWindowTimingRow: View {
     var leading: String
     var trailing: String
+    /// When set (exhausted window with future reset), replaces muted trailing text.
+    var timeoutChip: (countdown: String, stamp: String)? = nil
 
     private static let fontSize: CGFloat = 10
     private static let lineBox: CGFloat = 12
@@ -18,13 +20,18 @@ struct QuotaWindowTimingRow: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 4)
-            Text(trailing)
-                .font(.system(size: Self.fontSize))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .multilineTextAlignment(.trailing)
-                .layoutPriority(1)
+            if let timeoutChip {
+                QuotaTimeoutChip(countdown: timeoutChip.countdown, stamp: timeoutChip.stamp)
+                    .layoutPriority(1)
+            } else {
+                Text(trailing)
+                    .font(.system(size: Self.fontSize))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .multilineTextAlignment(.trailing)
+                    .layoutPriority(1)
+            }
         }
         .frame(maxWidth: .infinity, minHeight: Self.lineBox, maxHeight: Self.lineBox, alignment: .center)
         .accessibilityElement(children: .combine)
@@ -38,7 +45,9 @@ enum QuotaWindowTimingCopy {
         durationSeconds: TimeInterval?,
         resetPending: Bool,
         hasTiming: Bool,
-        zeroIdle: Bool
+        zeroIdle: Bool,
+        highlightTimeLeft: Bool = false,
+        secondsRemaining: TimeInterval? = nil
     ) -> String {
         if zeroIdle {
             return "No active countdown observed"
@@ -49,6 +58,19 @@ enum QuotaWindowTimingCopy {
         if resetPending {
             let duration = durationSeconds.map(RemainingTime.formatDetailed(seconds:)) ?? "—"
             return "100% elapsed · \(duration)"
+        }
+        if highlightTimeLeft {
+            let leftPct = elapsedPercent.map { "\(QuotaPercent.display(max(0, 100 - $0)))% left" } ?? "— left"
+            let span: String
+            if let secondsRemaining {
+                span = RemainingTime.formatDetailed(seconds: max(0, secondsRemaining))
+            } else if let durationSeconds, let elapsedPercent {
+                let leftFrac = max(0, 1 - min(max(elapsedPercent / 100, 0), 1))
+                span = RemainingTime.formatDetailed(seconds: durationSeconds * leftFrac)
+            } else {
+                span = "—"
+            }
+            return "\(leftPct) · \(span)"
         }
         let pct = elapsedPercent.map { "\(QuotaPercent.display($0))% elapsed" } ?? "— elapsed"
         let span: String
@@ -82,11 +104,26 @@ enum QuotaWindowTimingCopy {
         return "\(countdown) · \(resetStamp(resetsAt))"
     }
 
+    /// Ink-on-yellow chip parts for an exhausted window still waiting on reset.
+    static func timeoutChip(
+        secondsRemaining: TimeInterval?,
+        resetsAt: Date?
+    ) -> (countdown: String, stamp: String)? {
+        guard let resetsAt else { return nil }
+        let countdown = secondsRemaining.map(RemainingTime.formatDetailed(seconds:)) ?? "—"
+        return (countdown, resetClock(resetsAt))
+    }
+
     /// Proto/spec form `23 Nov, 13:31` — date and time joined with a comma (never “at”).
     static func resetStamp(_ date: Date) -> String {
         let dayMonth = date.formatted(.dateTime.day().month(.abbreviated))
-        let time = date.formatted(.dateTime.hour().minute())
+        let time = resetClock(date)
         return "\(dayMonth), \(time)"
+    }
+
+    /// Clock-only stamp for the exhausted timeout chip (`20:58`).
+    static func resetClock(_ date: Date) -> String {
+        date.formatted(.dateTime.hour().minute())
     }
 }
 

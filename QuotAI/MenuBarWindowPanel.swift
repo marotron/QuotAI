@@ -450,12 +450,26 @@ struct MenuBarWindowPanel: View {
         let start = end.flatMap { end in window.duration.map { end.addingTimeInterval(-$0) } }
         let meter = QuotaMeter(name: "Codex", percentUsed: window.usedPercent,
             periodStart: start, periodEnd: end).projected(at: now)
+        let blocker = CodexSiblingQuotaBlock.blockingWindow(
+            for: window, windows: store.codex.windows, now: now
+        )
+        let blockedBySibling = blocker != nil
+        let failed = store.codex.error != nil || store.codex.requiresSignIn
+        let blockHint: String = {
+            guard let blocker else { return "" }
+            let name = CodexFiveHourWeeklyRatioWindows.isApproximateShortWindow(blocker)
+                ? "5-hour"
+                : (blocker.durationLabel.isEmpty ? blocker.title : blocker.durationLabel)
+            return "Blocked · waits on \(name)"
+        }()
         return meterRow(title: window.title, meter: meter, avatar: .codex,
                         series: window.slot == "primary" ? .codex : .codexSecondary,
                         meterId: CodexFiveHourWeeklyRatioWindows.isApproximateShortWindow(window) ? nil : .codex(window.id),
                         expired: window.resetsAt.map { $0 <= now } ?? false,
                         earlierWeeklyTiming: CodexEarlierWeeklyTiming(window: window, windows: store.codex.windows, now: now))
-            .opacity(store.codex.error == nil && !store.codex.requiresSignIn ? 1 : 0.48)
+            .opacity(failed ? 0.48 : (blockedBySibling ? 0.72 : 1))
+            .saturation(failed ? 1 : (blockedBySibling ? 0.85 : 1))
+            .accessibilityHint(blockHint)
     }
 
     private static let pctColumnWidth: CGFloat = 46

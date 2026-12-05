@@ -94,4 +94,56 @@ final class AutomaticRefreshPolicyTests: XCTestCase {
         ), [.cursor, .grok])
     }
 
+    func testExhaustedWaitingRequiresUsedAtLeast100AndFutureReset() {
+        let now = date(12)
+        let end = date(14)
+        XCTAssertTrue(ExhaustedQuotaRefresh.isWaiting(percentUsed: 100, periodEnd: end, now: now))
+        XCTAssertTrue(ExhaustedQuotaRefresh.isWaiting(percentUsed: 104, periodEnd: end, now: now))
+        XCTAssertFalse(ExhaustedQuotaRefresh.isWaiting(percentUsed: 99.9, periodEnd: end, now: now))
+        XCTAssertFalse(ExhaustedQuotaRefresh.isWaiting(percentUsed: 100, periodEnd: now, now: now))
+        XCTAssertFalse(ExhaustedQuotaRefresh.isWaiting(percentUsed: 100, periodEnd: nil, now: now))
+        XCTAssertFalse(ExhaustedQuotaRefresh.isWaiting(percentUsed: nil, periodEnd: end, now: now))
+    }
+
+    func testExhaustedIntervalReplacesBaseCadence() {
+        XCTAssertEqual(
+            ExhaustedQuotaRefresh.interval(base: 60, waiting: true),
+            ExhaustedQuotaRefresh.intervalWhileExhausted
+        )
+        XCTAssertEqual(ExhaustedQuotaRefresh.interval(base: 600, waiting: false), 600)
+        XCTAssertEqual(ExhaustedQuotaRefresh.intervalWhileExhausted, 15 * 60)
+    }
+
+    func testExhaustedForcedIntervalBeatsFasterDynamicAndUsageRules() {
+        let now = date(12)
+        let end = now.addingTimeInterval(2 * 3600)
+        let schedule = RefreshSchedule(
+            steps: [.init(underMinutes: 180, everyMinutes: 1)],
+            otherwiseMinutes: 10
+        )
+        let last = now.addingTimeInterval(-120)
+        // Without forced: Dynamic 1 min → due after 120s.
+        XCTAssertEqual(RefreshPlanner.dueFamilies(
+            dynamic: true, fixedMinutes: 10, schedule: schedule,
+            cursorPeriodEnds: [end], grokPeriodEnds: [],
+            lastCursor: last, lastGrok: last, now: now,
+            cursorOverride: 60
+        ), [.cursor])
+        // With exhausted forced 15 min: not due after only 2 min.
+        XCTAssertEqual(RefreshPlanner.dueFamilies(
+            dynamic: true, fixedMinutes: 10, schedule: schedule,
+            cursorPeriodEnds: [end], grokPeriodEnds: [],
+            lastCursor: last, lastGrok: last, now: now,
+            cursorOverride: 60, cursorForced: ExhaustedQuotaRefresh.intervalWhileExhausted
+        ), [])
+        XCTAssertEqual(RefreshPlanner.nextFire(
+            dynamic: true, fixedMinutes: 10, schedule: schedule,
+            cursorPeriodEnds: [end], grokPeriodEnds: [end],
+            lastCursor: last, lastGrok: last, now: now,
+            cursorOverride: 60, grokOverride: 60,
+            cursorForced: ExhaustedQuotaRefresh.intervalWhileExhausted,
+            grokForced: ExhaustedQuotaRefresh.intervalWhileExhausted
+        ), last.addingTimeInterval(ExhaustedQuotaRefresh.intervalWhileExhausted))
+    }
+
 }

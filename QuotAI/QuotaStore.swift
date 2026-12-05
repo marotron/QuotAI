@@ -615,6 +615,19 @@ final class QuotaStore: ObservableObject {
         [first, second].compactMap { $0 }.max()
     }
 
+    private func isExhaustedWaiting(_ family: RefreshFamily, now: Date) -> Bool {
+        switch family {
+        case .cursor:
+            return ExhaustedQuotaRefresh.isWaiting(meters: [cursorModels, otherModels], now: now)
+        case .grok:
+            return ExhaustedQuotaRefresh.isWaiting(meters: [grokBot], now: now)
+        }
+    }
+
+    private func exhaustedForcedInterval(for family: RefreshFamily, now: Date) -> TimeInterval? {
+        isExhaustedWaiting(family, now: now) ? ExhaustedQuotaRefresh.intervalWhileExhausted : nil
+    }
+
     private func plannerDueFamilies(now: Date, automatic: Bool = false) -> [RefreshFamily] {
         var due = RefreshPlanner.dueFamilies(
             dynamic: dynamicRefresh, fixedMinutes: pollIntervalMinutes, schedule: refreshSchedule,
@@ -622,7 +635,9 @@ final class QuotaStore: ObservableObject {
             lastCursor: automatic ? latest(lastCursorAttempt, lastCursorRefreshed) : lastCursorRefreshed,
             lastGrok: automatic ? latest(lastGrokAttempt, lastGrokRefreshed) : lastGrokRefreshed,
             now: now, cursorOverride: thresholdInterval(for: .cursor, now: now),
-            grokOverride: thresholdInterval(for: .grok, now: now)
+            grokOverride: thresholdInterval(for: .grok, now: now),
+            cursorForced: exhaustedForcedInterval(for: .cursor, now: now),
+            grokForced: exhaustedForcedInterval(for: .grok, now: now)
         )
         if automatic {
             for family in RefreshFamily.allCases where !due.contains(family) {
@@ -763,6 +778,9 @@ final class QuotaStore: ObservableObject {
 
     /// Current poll interval seconds for a single family (dynamic schedule or fixed minutes).
     func pollIntervalSeconds(for family: RefreshFamily, now: Date = Date()) -> TimeInterval {
+        if let forced = exhaustedForcedInterval(for: family, now: now) {
+            return forced
+        }
         let ends: [Date]
         switch family {
         case .cursor: ends = cursorPeriodEnds

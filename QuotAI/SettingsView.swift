@@ -194,15 +194,13 @@ struct SettingsView: View {
 
             CodexDisplaySettings(store: store.codex, showsRings: showsRingReadings)
 
-            if showsRingReadings {
-                Section {
-                    Toggle("Highlight quota left", isOn: $ringQuotaShowsRemaining)
-                    Toggle("Highlight time left", isOn: $ringTimeShowsRemaining)
-                } header: {
-                    Text("Ring readings")
-                } footer: {
-                    settingsInfo("On dials with separate quota and time rings, each highlight starts full and recedes clockwise. The percentage beside it shows what is left.")
-                }
+            Section {
+                Toggle("Highlight quota left", isOn: $ringQuotaShowsRemaining)
+                Toggle("Highlight time left", isOn: $ringTimeShowsRemaining)
+            } header: {
+                Text("Highlight remaining")
+            } footer: {
+                settingsInfo("On dials, each highlight starts full and recedes clockwise with a beside % for what is left. On Cards, the bright usage/elapsed fill and timing labels emphasize the remainder; the used/elapsed boundary stays put.")
             }
 
             Section {

@@ -9,6 +9,8 @@ public enum RefreshFamily: Equatable, Sendable, CaseIterable {
 /// When to poll Cursor vs Grok under one shared schedule or fixed interval.
 public enum RefreshPlanner {
     /// Families whose last fetch is missing or at least as old as their interval.
+    /// `cursorForced` / `grokForced` replace Fixed/Dynamic/override composition (e.g. exhausted wait).
+    /// `cursorOverride` / `grokOverride` only shorten via `min` (high-usage rules).
     public static func dueFamilies(
         dynamic: Bool,
         fixedMinutes: Int,
@@ -19,22 +21,18 @@ public enum RefreshPlanner {
         lastGrok: Date?,
         now: Date,
         cursorOverride: TimeInterval? = nil,
-        grokOverride: TimeInterval? = nil
+        grokOverride: TimeInterval? = nil,
+        cursorForced: TimeInterval? = nil,
+        grokForced: TimeInterval? = nil
     ) -> [RefreshFamily] {
-        let cursorInterval = min(cursorOverride ?? .infinity, interval(
-            dynamic: dynamic,
-            fixedMinutes: fixedMinutes,
-            schedule: schedule,
-            periodEnds: cursorPeriodEnds,
-            now: now
-        ))
-        let grokInterval = min(grokOverride ?? .infinity, interval(
-            dynamic: dynamic,
-            fixedMinutes: fixedMinutes,
-            schedule: schedule,
-            periodEnds: grokPeriodEnds,
-            now: now
-        ))
+        let cursorInterval = resolvedInterval(
+            forced: cursorForced, override: cursorOverride, dynamic: dynamic,
+            fixedMinutes: fixedMinutes, schedule: schedule, periodEnds: cursorPeriodEnds, now: now
+        )
+        let grokInterval = resolvedInterval(
+            forced: grokForced, override: grokOverride, dynamic: dynamic,
+            fixedMinutes: fixedMinutes, schedule: schedule, periodEnds: grokPeriodEnds, now: now
+        )
         var due: [RefreshFamily] = []
         if isDue(last: lastCursor, interval: cursorInterval, now: now) {
             due.append(.cursor)
@@ -56,25 +54,40 @@ public enum RefreshPlanner {
         lastGrok: Date?,
         now: Date,
         cursorOverride: TimeInterval? = nil,
-        grokOverride: TimeInterval? = nil
+        grokOverride: TimeInterval? = nil,
+        cursorForced: TimeInterval? = nil,
+        grokForced: TimeInterval? = nil
     ) -> Date {
-        let cursorInterval = min(cursorOverride ?? .infinity, interval(
-            dynamic: dynamic,
-            fixedMinutes: fixedMinutes,
-            schedule: schedule,
-            periodEnds: cursorPeriodEnds,
-            now: now
-        ))
-        let grokInterval = min(grokOverride ?? .infinity, interval(
-            dynamic: dynamic,
-            fixedMinutes: fixedMinutes,
-            schedule: schedule,
-            periodEnds: grokPeriodEnds,
-            now: now
-        ))
+        let cursorInterval = resolvedInterval(
+            forced: cursorForced, override: cursorOverride, dynamic: dynamic,
+            fixedMinutes: fixedMinutes, schedule: schedule, periodEnds: cursorPeriodEnds, now: now
+        )
+        let grokInterval = resolvedInterval(
+            forced: grokForced, override: grokOverride, dynamic: dynamic,
+            fixedMinutes: fixedMinutes, schedule: schedule, periodEnds: grokPeriodEnds, now: now
+        )
         let cursorFire = dueAt(last: lastCursor, interval: cursorInterval, now: now)
         let grokFire = dueAt(last: lastGrok, interval: grokInterval, now: now)
         return min(cursorFire, grokFire)
+    }
+
+    private static func resolvedInterval(
+        forced: TimeInterval?,
+        override: TimeInterval?,
+        dynamic: Bool,
+        fixedMinutes: Int,
+        schedule: RefreshSchedule,
+        periodEnds: [Date],
+        now: Date
+    ) -> TimeInterval {
+        if let forced { return forced }
+        return min(override ?? .infinity, interval(
+            dynamic: dynamic,
+            fixedMinutes: fixedMinutes,
+            schedule: schedule,
+            periodEnds: periodEnds,
+            now: now
+        ))
     }
 
     /// Seconds until this family's next poll under dynamic schedule or fixed minutes.

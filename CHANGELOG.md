@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## 0.27.2 — 2026-12-05
+
+### Fixed
+
+- **Wash unused usage track** tints the dim Cards usage span with a lighter pace wash on both highlight modes: right (unused) when highlighting used, left (used) when **Highlight quota left** is on; the bright side stays full saturation.
+
+### Changed
+
+- **Highlight quota left** / **Highlight time left** also drive Cards: usage and elapsed bars paint the remaining side, and timing shows `% left` when time-left is on (Settings section retitled **Highlight remaining**).
+
+- While a quota is exhausted and waiting on a known reset, automatic refresh for that family slows to every 15 minutes (instead of Fixed/Dynamic/high-usage acceleration); the usual short pull after the reset time still runs.
+
+- When one Codex window is exhausted, sibling Cards windows that still show remaining allowance (for example Weekly while 5-hour is full) use grey used + yellow leftover with hazard rails and a scrolling blocked legend across the bar (no lock, wash, or caption); List keeps wash and a **Blocked · waits on …** accessibility hint. Grey stripes stay for stale refresh only. Sibling elapsed timing stays normal.
+
+- An exhausted window’s elapsed track fills remaining time-to-reset with solid tape yellow, and the timing row shows an ink-on-yellow **Resets in … at …** chip (usage bar stays solid exhausted red).
+
 ## 0.27.1 — 2026-12-05
 
 ### Fixed

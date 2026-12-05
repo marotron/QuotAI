@@ -110,6 +110,51 @@ final class CodexQuotaTests: XCTestCase {
         XCTAssertEqual(fire, reset.addingTimeInterval(30))
     }
 
+    func testSiblingWindowBlockedWhenOtherOrdinaryWindowIsExhausted() {
+        let short = window("primary", used: 100, reset: 7200)
+        let weekly = CodexQuotaWindow(
+            id: "codex.secondary", bucketName: "Codex", slot: "secondary", usedPercent: 64,
+            duration: 604_800, resetsAt: now.addingTimeInterval(4 * 86_400)
+        )
+        let extra = CodexQuotaWindow(
+            id: "other.primary", bucketName: "Other", slot: "primary", usedPercent: 10,
+            duration: 3600, resetsAt: now.addingTimeInterval(1800)
+        )
+        XCTAssertTrue(CodexSiblingQuotaBlock.isBlocked(window: weekly, windows: [short, weekly], now: now))
+        XCTAssertEqual(
+            CodexSiblingQuotaBlock.blockingWindow(for: weekly, windows: [short, weekly], now: now)?.id,
+            short.id
+        )
+        XCTAssertFalse(CodexSiblingQuotaBlock.isBlocked(window: short, windows: [short, weekly], now: now))
+        XCTAssertNil(CodexSiblingQuotaBlock.blockingWindow(for: short, windows: [short, weekly], now: now))
+        XCTAssertFalse(CodexSiblingQuotaBlock.isBlocked(window: weekly, windows: [weekly], now: now))
+        XCTAssertFalse(CodexSiblingQuotaBlock.isBlocked(window: extra, windows: [short, weekly, extra], now: now))
+    }
+
+    func testExhaustedWindowForcesFifteenMinuteCadenceUntilReset() {
+        var state = CodexRefreshState()
+        let rules = ["codex.primary": CodexRefreshRule(enabled: true, percent: 90, minutes: 1)]
+        let exhausted = window("primary", used: 100, reset: 7200)
+        let weekly = CodexQuotaWindow(
+            id: "codex.secondary", bucketName: "Codex", slot: "secondary", usedPercent: 64,
+            duration: 604_800, resetsAt: now.addingTimeInterval(4 * 86_400)
+        )
+        state.update(windows: [exhausted, weekly], rules: rules, fetchedAt: now, now: now)
+        let base = state.interval(normal: 600, rules: rules, now: now)
+        XCTAssertEqual(base, 60, "high-usage rule alone would poll every minute")
+        XCTAssertEqual(
+            ExhaustedQuotaRefresh.interval(
+                base: base,
+                waiting: ExhaustedQuotaRefresh.isWaiting(windows: [exhausted, weekly], now: now)
+            ),
+            ExhaustedQuotaRefresh.intervalWhileExhausted
+        )
+        XCTAssertFalse(
+            ExhaustedQuotaRefresh.isWaiting(windows: [weekly], now: now),
+            "weekly alone below 100% does not force the exhausted cadence"
+        )
+    }
+
     func testFiveHourResetPastGraceFiresImmediatelyUntilSuccessfulRefresh() {
         let started = window("primary", used: 100, reset: -180)
         XCTAssertEqual(

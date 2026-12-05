@@ -309,7 +309,11 @@ final class CodexQuotaStore: ObservableObject {
     }
 
     func interval(normal: TimeInterval, now: Date) -> TimeInterval {
-        refreshState.interval(normal: normal, rules: rules, now: now)
+        let base = refreshState.interval(normal: normal, rules: rules, now: now)
+        return ExhaustedQuotaRefresh.interval(
+            base: base,
+            waiting: ExhaustedQuotaRefresh.isWaiting(windows: windows, now: now)
+        )
     }
 
     func nextFire(normal: TimeInterval, now: Date) -> Date {
