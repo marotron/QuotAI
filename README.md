@@ -21,37 +21,37 @@ Menu-bar Rings with nested Cursor, Grok, and combined Codex dials. Nested Cursor
 
 Window panel **Cards** with pace chart, provider refresh badges, and a live discrepancy notice:
 
-![QuotAI window panel — Cards](docs/screenshots/panel-cards.png)
+<img src="docs/screenshots/panel-cards.png" alt="QuotAI window panel — Cards" width="334" />
 
 Same panel in **List** view:
 
-![QuotAI window panel — List](docs/screenshots/panel-list.png)
+<img src="docs/screenshots/panel-list.png" alt="QuotAI window panel — List" width="424" />
 
 **History → Compare** overlays saved windows; **Open chart window** detaches into a Dock-visible Quota Chart:
 
-![QuotAI History — Compare](docs/screenshots/history-compare.png)
+<img src="docs/screenshots/history-compare.png" alt="QuotAI History — Compare" width="512" />
 
 **History → Events** reviews Codex 5-hour archives, discrepancies, and mid-window resets on the matching curve:
 
-![QuotAI History — Events](docs/screenshots/history-events.png)
+<img src="docs/screenshots/history-events.png" alt="QuotAI History — Events" width="512" />
 
-![QuotAI Quota Chart window — Events](docs/screenshots/quota-chart-window.png)
+<img src="docs/screenshots/quota-chart-window.png" alt="QuotAI Quota Chart window — Events" width="512" />
 
 Settings → Display (menu-bar style, Codex dials, Cards markers):
 
-![QuotAI Settings — Display](docs/screenshots/settings-display.png)
+<img src="docs/screenshots/settings-display.png" alt="QuotAI Settings — Display" width="357" />
 
 Settings → Refresh (Dynamic schedule and manual actions):
 
-![QuotAI Settings — Refresh](docs/screenshots/settings-refresh.png)
+<img src="docs/screenshots/settings-refresh.png" alt="QuotAI Settings — Refresh" width="357" />
 
 Settings → Alerts (corridor dials):
 
-![QuotAI Settings — Alerts](docs/screenshots/settings-alerts.png)
+<img src="docs/screenshots/settings-alerts.png" alt="QuotAI Settings — Alerts" width="357" />
 
 Settings → Menu pins (Compact layout; Refresh all and Open Cursor Spending):
 
-![QuotAI Settings — Menu pins](docs/screenshots/settings-pins.png)
+<img src="docs/screenshots/settings-pins.png" alt="QuotAI Settings — Menu pins" width="357" />
 
 ## Features
 
