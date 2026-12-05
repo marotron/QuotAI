@@ -59,9 +59,8 @@ A GitHub Release is created **only** by the Release workflow after a matching ta
 3. On the ship commit, create a **signed** annotated tag matching `MARKETING_VERSION`, verify, push:
 
 ```bash
-git tag -s v0.11.0 -m "0.11.0"
-git verify-tag v0.11.0
-git push origin v0.11.0
+Scripts/release/sign-tag.sh v0.11.0        # ~/.ssh/key_marotron + temp public allowlist
+Scripts/release/sign-tag.sh v0.11.0 --push
 ```
 
 Prefer tagging outside ~08:00–12:00 PT when you can; GitHub-hosted `macos-15` queues are often busiest then.

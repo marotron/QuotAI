@@ -2,7 +2,7 @@ import XCTest
 @testable import QuotAICore
 
 final class ElapsedCorridorRegionsTests: XCTestCase {
-    private let thresholds = PaceAlertThresholds.default
+    private let thresholds = PaceAlertThresholds.gate0Linear
 
     func testLateElapsedPutsUnderOnLeft() {
         // Vertical slice at late elapsed: low used % → under (left of bar).

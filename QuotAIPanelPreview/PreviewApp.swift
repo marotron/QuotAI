@@ -195,7 +195,7 @@ private enum PreviewAppearance: String, CaseIterable, Identifiable {
 private struct PanelPreviewRoot: View {
     @ObservedObject var session: PanelPreviewSession
     @State private var appearance: PreviewAppearance = .system
-    @AppStorage("quotaView") private var quotaView: QuotaViewLayout = .list
+    @AppStorage("quotaView") private var quotaView: QuotaViewLayout = .cards
     @AppStorage("showPaceChart") private var showPaceChart = true
 
     var body: some View {

@@ -112,7 +112,7 @@ struct CodexMonthlyTimelinePlot: View {
     var segmented: Bool
     var showDayNumbers: Bool
 
-    @AppStorage(CardsBarMarkerMetrics.showCurrentElapsedKey) private var showCurrentElapsed = false
+    @AppStorage(CardsBarMarkerMetrics.showCurrentElapsedKey) private var showCurrentElapsed = true
     @Environment(\.colorScheme) private var colorScheme
 
     private var billingDays: [Date] {
@@ -195,7 +195,7 @@ struct CodexMonthlyCalendarView: View {
     var now: Date
     var showDayNumbers: Bool
 
-    @AppStorage(CardsBarMarkerMetrics.showCurrentElapsedKey) private var showCurrentElapsed = false
+    @AppStorage(CardsBarMarkerMetrics.showCurrentElapsedKey) private var showCurrentElapsed = true
     @Environment(\.colorScheme) private var colorScheme
 
     private var calendar: Calendar { .current }

@@ -900,7 +900,7 @@ final class QuotaStore: ObservableObject {
         refreshError = nil
         didAttemptAuthFailureReimport = false
         restartPollingIfFireChanged()
-        let includeOther = UserDefaults.standard.bool(forKey: "showOtherModels")
+        let includeOther = UserDefaults.standard.object(forKey: "showOtherModels") as? Bool ?? true
         await PaceAlertOrchestrator.handleSuccessfulRefresh(
             cursor: cursorModels,
             other: includeOther ? otherModels : nil,
