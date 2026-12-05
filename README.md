@@ -23,19 +23,19 @@ Menu-bar Rings with nested Cursor, Grok, and combined Codex dials. Nested Cursor
 
 Window panel **Cards** with pace chart, provider refresh badges, and a live discrepancy notice:
 
-<img src="docs/screenshots/panel-cards.png" alt="QuotAI window panel — Cards" width="334" />
+<img src="docs/screenshots/panel-cards.png" alt="QuotAI window panel — Cards" width="360" />
 
 Same panel in **List** view:
 
-<img src="docs/screenshots/panel-list.png" alt="QuotAI window panel — List" width="424" />
+<img src="docs/screenshots/panel-list.png" alt="QuotAI window panel — List" width="360" />
 
 **History → Compare** overlays saved windows; **Open chart window** detaches into a Dock-visible Quota Chart:
 
-<img src="docs/screenshots/history-compare.png" alt="QuotAI History — Compare" width="512" />
+<img src="docs/screenshots/history-compare.png" alt="QuotAI History — Compare" width="400" />
 
 **History → Events** reviews Codex 5-hour archives, discrepancies, and mid-window resets on the matching curve:
 
-<img src="docs/screenshots/history-events.png" alt="QuotAI History — Events" width="512" />
+<img src="docs/screenshots/history-events.png" alt="QuotAI History — Events" width="400" />
 
 <img src="docs/screenshots/quota-chart-window.png" alt="QuotAI Quota Chart window — Events" width="512" />
 
