@@ -168,3 +168,5 @@ Decision 2026-11-30: Display → Corridor markers chooses None, Border lines or 
 Decision 2026-12-03 (0.26.3 candidate): Readings marks default to hidden for new preferences; reset bands span the known pre-drop to post-drop interval; the Advanced Codex tab displays its avatar and “5-hour windows”, retaining its accessible name.
 
 Decision 2026-12-04 (0.27.0 candidate): Live pace Advanced becomes current-week 5-hour windows only; full event archives and notice deep-links live under History → Events (see candidate decision above).
+
+Decision 2026-12-05 (0.27.1 candidate): New-install Settings defaults match the approved Display / Alerts / Menu pins screenshots (Rings + By pace + Cards; Codex display combine/hide-idle on; experimental 5h→7d and other opt-in experimental features stay off). Existing installs keep stored preferences.

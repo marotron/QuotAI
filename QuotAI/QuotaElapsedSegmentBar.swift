@@ -14,7 +14,7 @@ struct QuotaElapsedSegmentBar: View {
 
     @AppStorage("blinkIncompleteElapsedSegments") private var blinkIncomplete = false
     @AppStorage("colorElapsedByCorridor") private var colorByCorridor = false
-    @AppStorage(CardsBarMarkerMetrics.showCurrentElapsedKey) private var showCurrentElapsed = false
+    @AppStorage(CardsBarMarkerMetrics.showCurrentElapsedKey) private var showCurrentElapsed = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 

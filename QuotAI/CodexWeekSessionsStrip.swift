@@ -11,7 +11,7 @@ struct CodexWeekSessionsStrip: View {
     /// Mean 5h→7d share for windows in this week (nil when tracking off / no estimates).
     var averageWeeklyShare: Double? = nil
 
-    @AppStorage(CardsBarMarkerMetrics.showCurrentElapsedKey) private var showCurrentElapsed = false
+    @AppStorage(CardsBarMarkerMetrics.showCurrentElapsedKey) private var showCurrentElapsed = true
     @Environment(\.colorScheme) private var colorScheme
 
     /// Prototype `--divider` track (#d2d2d7 / #3a3a3c).

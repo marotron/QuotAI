@@ -65,7 +65,7 @@ Read with [product requirements](pr.md). The [Cursor discrepancy contract](curso
 | Burn-rate / pace | pure | `PaceCalculator` from locked formula |
 | Menu presentation model | pure | Map meters + settings → bar title / dropdown rows |
 | Menu pin layout | pure | `MenuPinLayout.sections(isOn:)` — pinned rows grouped in `MenuPinGroup` order, empty groups hidden; `MenuPinDensity` columns (Compact 2, Normal 1) ([`MenuPinLayoutTests`](../QuotAICore/Tests/MenuPinLayoutTests.swift)) |
-| Smart pace alert bands | pure | `PaceAlertBands` over/under corridors; curve dials linear→parabolic (under mirrors across even pace; clamp to endpoint parallels). Cursor default `25/95/25/95/0/0`; Grok seed `35/85/40/90/20/20` |
+| Smart pace alert bands | pure | `PaceAlertBands` over/under corridors; curve dials linear→parabolic (under mirrors across even pace; clamp to endpoint parallels). Cursor new-install default `40/99/40/99/35/35`; Grok seed `35/85/40/90/20/20`; Gate 0 linear fixture `25/95/25/95/0/0` |
 | Alert family | pure | `PaceAlertFamily` — `cursor`/`other` share Cursor profile; `grok` has its own |
 | Alert thresholds store | pure | `PaceAlertThresholdStore` — Cursor legacy keys + `grok*` keys |
 | Period duration tips | pure | `PeriodDuration` — live `periodEnd − periodStart` for Settings badge / dial / chart tips |
@@ -182,5 +182,7 @@ Decision 2026-12-03. Cursor and Grok scheduling pull an automatic read about 10 
 Pace charts draw spaced target discs (quota-colored plate + thin ring + solid core) at retained samples; series end tips keep the original halo+core markers. A legend Readings chip toggles the mid-line marks without affecting end Icons/Labels. History / Compare / Events reuse the same mark style and `paceHistoryHiddenLayers` Readings preference (chip beside Ideal pace; marks sit on the plotted downsampled stroke). Trajectories connect the available readings across polling intervals. Tooltip values interpolated between readings or reconstructed from a 100×100 archive have an asterisk and a single Estimated footer. Native Charts approximates own-line knock-out with a window-background underlay rather than destination-out compositing.
 
 Decision 2026-12-03 (0.26.3 candidate): Readings marks default to hidden for new preferences; reset bands span the known pre-drop to post-drop interval; the Advanced Codex tab displays its avatar and “5-hour windows”, retaining its accessible name.
+
+Decision 2026-12-05 (0.27.1 candidate): New-install Display / Alerts / Menu pins defaults match the approved Settings screenshots — Rings + By pace, Other Models + nest on, Codex menu-bar show + hide idle 5h + combine + expand idle weekly on, highlight quota left on / time left off, Cards with corridor dots + wash + current elapsed mark, beside-meter labels off, segmented elapsed ring + center Icon, corridor alerts on with Cursor dials `40/99/35`, blink/notify/email off, Compact pins with Refresh all + Open Cursor Spending only. Experimental Codex 5h→7d ratio, Codex enable, discrepancy detection, color-elapsed-by-corridor, and blink incomplete segments stay off. Existing installs keep stored preferences.
 
 Decision 2026-12-04 (0.27.0 candidate): Live Advanced → current-week 5-hour only; History → Events holds full archives and notice deep-links (see candidate decision above).

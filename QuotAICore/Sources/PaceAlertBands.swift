@@ -1,7 +1,7 @@
 import Foundation
 
 /// Smart-alert corridor endpoints + curve dials (Settings knobs).
-/// Locked endpoint defaults: 25 / 95 / 25 / 95. Curve dials default 0 = linear.
+/// New-install Cursor defaults: 40 / 99 / 40 / 99 with curve 35. Curve 0 = linear.
 public struct PaceAlertThresholds: Equatable, Sendable {
     public var overMaxStartPct: Double
     public var overEmptyBeforePct: Double
@@ -29,6 +29,16 @@ public struct PaceAlertThresholds: Equatable, Sendable {
     }
 
     public static let `default` = PaceAlertThresholds(
+        overMaxStartPct: 40,
+        overEmptyBeforePct: 99,
+        underAfterPct: 40,
+        underMinEndPct: 99,
+        overCurvePct: 35,
+        underCurvePct: 35
+    )
+
+    /// Gate 0 linear fixture used by corridor math tests (25 / 95 / 25 / 95, curves 0).
+    public static let gate0Linear = PaceAlertThresholds(
         overMaxStartPct: 25,
         overEmptyBeforePct: 95,
         underAfterPct: 25,

@@ -2,8 +2,8 @@ import XCTest
 @testable import QuotAICore
 
 final class PaceAlertBandsTests: XCTestCase {
-    /// Locked Gate 0 defaults: 25 / 95 / 25 / 95.
-    private let thresholds = PaceAlertThresholds.default
+    /// Gate 0 linear fixture: 25 / 95 / 25 / 95.
+    private let thresholds = PaceAlertThresholds.gate0Linear
 
     func testEvenPaceIsQuiet() {
         let kind = PaceAlertBands.evaluate(

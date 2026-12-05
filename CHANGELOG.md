@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- New-install defaults match the approved Display / Alerts / Menu pins screenshots: Rings + By pace, nested Cursor with Other Models, Cards with corridor dots / wash / current elapsed mark, Codex menu-bar show + hide idle 5h + combine + expand idle weekly, highlight quota left, segmented elapsed ring with Icon center, corridor alerts with Cursor dials 40/99/35, Compact pins with Refresh all and Open Cursor Spending only. Beside-meter labels, blink/notify/email, color-elapsed-by-corridor, and pin Refresh interval stay off. Experimental Codex 5h→7d ratio, Codex enable, and discrepancy detection stay off. Existing installs keep their stored preferences.
+
 ## 0.27.0 — 2026-12-04
 
 ### Added

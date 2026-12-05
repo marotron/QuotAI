@@ -5,35 +5,35 @@ import QuotAICore
 struct SettingsView: View {
     @ObservedObject var store: QuotaStore
 
-    @AppStorage("iconColorMode") private var iconColorMode: IconColorMode = .monochrome
-    @AppStorage(IconLook.storageKey) private var iconLook: IconLook = .bars
+    @AppStorage("iconColorMode") private var iconColorMode: IconColorMode = .byLevel
+    @AppStorage(IconLook.storageKey) private var iconLook: IconLook = .rings
     @AppStorage("showRemaining") private var showRemaining = false
-    @AppStorage("showPercent") private var showUsedPercent = true
-    @AppStorage("showElapsedPercent") private var showElapsedPercent = true
+    @AppStorage("showPercent") private var showUsedPercent = false
+    @AppStorage("showElapsedPercent") private var showElapsedPercent = false
     @AppStorage("alternateElapsedRemaining") private var alternateElapsedRemaining = false
-    @AppStorage("showAvatars") private var showAvatars = true
-    @AppStorage("segmentElapsedRing") private var segmentElapsedRing = false
-    @AppStorage(RingIcon.Reading.quotaRemainingKey) private var ringQuotaShowsRemaining = false
+    @AppStorage("showAvatars") private var showAvatars = false
+    @AppStorage("segmentElapsedRing") private var segmentElapsedRing = true
+    @AppStorage(RingIcon.Reading.quotaRemainingKey) private var ringQuotaShowsRemaining = true
     @AppStorage(RingIcon.Reading.timeRemainingKey) private var ringTimeShowsRemaining = false
-    @AppStorage("ringCenterContent") private var ringCenterContent: RingCenterContent = .remaining
-    @AppStorage("showOtherModels") private var showOtherModels = false
-    @AppStorage(IconLook.nestCursorRingsKey) private var nestCursorRings = false
-    @AppStorage("quotaView") private var quotaView: QuotaViewLayout = .list
+    @AppStorage("ringCenterContent") private var ringCenterContent: RingCenterContent = .icon
+    @AppStorage("showOtherModels") private var showOtherModels = true
+    @AppStorage(IconLook.nestCursorRingsKey) private var nestCursorRings = true
+    @AppStorage("quotaView") private var quotaView: QuotaViewLayout = .cards
     @AppStorage("blinkIncompleteElapsedSegments") private var blinkIncompleteElapsedSegments = false
     @AppStorage("colorElapsedByCorridor") private var colorElapsedByCorridor = false
     @AppStorage("showCorridorBorderLines") private var showCorridorBorderLines = false
-    @AppStorage("corridorMarkerStyle") private var corridorMarkerStyle = ""
-    @AppStorage("washUnusedUsageTrack") private var washUnusedUsageTrack = false
-    @AppStorage(CardsBarMarkerMetrics.showCurrentElapsedKey) private var showCurrentElapsedMark = false
+    @AppStorage("corridorMarkerStyle") private var corridorMarkerStyle = "dots"
+    @AppStorage("washUnusedUsageTrack") private var washUnusedUsageTrack = true
+    @AppStorage(CardsBarMarkerMetrics.showCurrentElapsedKey) private var showCurrentElapsedMark = true
     @AppStorage("blinkSignificantPace") private var blinkSignificantPace = false
 
     @AppStorage("useSmartPaceAlerts") private var useSmartPaceAlerts = true
-    @AppStorage("overMaxStartPct") private var overMaxStartPct = 25
-    @AppStorage("overEmptyBeforePct") private var overEmptyBeforePct = 95
-    @AppStorage("underAfterPct") private var underAfterPct = 25
-    @AppStorage("underMinEndPct") private var underMinEndPct = 95
-    @AppStorage("overCurvePct") private var overCurvePct = 0
-    @AppStorage("underCurvePct") private var underCurvePct = 0
+    @AppStorage("overMaxStartPct") private var overMaxStartPct = 40
+    @AppStorage("overEmptyBeforePct") private var overEmptyBeforePct = 99
+    @AppStorage("underAfterPct") private var underAfterPct = 40
+    @AppStorage("underMinEndPct") private var underMinEndPct = 99
+    @AppStorage("overCurvePct") private var overCurvePct = 35
+    @AppStorage("underCurvePct") private var underCurvePct = 35
     @AppStorage("grokOverMaxStartPct") private var grokOverMaxStartPct = 35
     @AppStorage("grokOverEmptyBeforePct") private var grokOverEmptyBeforePct = 85
     @AppStorage("grokUnderAfterPct") private var grokUnderAfterPct = 40
@@ -53,7 +53,7 @@ struct SettingsView: View {
     @AppStorage("pinRefreshAll") private var pinRefreshAll = true
     @AppStorage("pinRefreshCursor") private var pinRefreshCursor = false
     @AppStorage("pinRefreshGrok") private var pinRefreshGrok = false
-    @AppStorage("pinRefreshInterval") private var pinRefreshInterval = true
+    @AppStorage("pinRefreshInterval") private var pinRefreshInterval = false
     @AppStorage("pinColorMode") private var pinColorMode = false
     @AppStorage("pinIconLook") private var pinIconLook = false
     @AppStorage("pinShowOtherModels") private var pinShowOtherModels = false

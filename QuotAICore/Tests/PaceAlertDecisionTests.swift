@@ -2,7 +2,7 @@ import XCTest
 @testable import QuotAICore
 
 final class PaceAlertDecisionTests: XCTestCase {
-    private let thresholds = PaceAlertThresholds.default
+    private let thresholds = PaceAlertThresholds.gate0Linear
 
     func testQuietMetersProduceNoChannels() {
         let meters = [
@@ -77,7 +77,7 @@ final class PaceAlertDecisionTests: XCTestCase {
         ]
         let result = PaceAlertDecision.evaluate(
             meters: meters,
-            cursorThresholds: .default,
+            cursorThresholds: .gate0Linear,
             grokThresholds: .grokDefault,
             smart: true,
             channels: PaceAlertChannels(blink: true, notify: true, email: true)

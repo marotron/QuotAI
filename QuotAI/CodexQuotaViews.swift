@@ -104,8 +104,8 @@ struct CodexDisplaySettings: View {
     @ObservedObject var store: CodexQuotaStore
     var showsRings: Bool
 
-    @AppStorage(RingIcon.Reading.codexSplitKey) private var combineRings = false
-    @AppStorage(RingIcon.Reading.codexExpandIdleKey) private var expandIdleWeeklyRing = false
+    @AppStorage(RingIcon.Reading.codexSplitKey) private var combineRings = true
+    @AppStorage(RingIcon.Reading.codexExpandIdleKey) private var expandIdleWeeklyRing = true
 
     var body: some View {
         if store.enabled || showsRings {

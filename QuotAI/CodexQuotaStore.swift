@@ -74,7 +74,7 @@ final class CodexQuotaStore: ObservableObject {
         }
     }
     static let trackFiveHourWeeklyRatioKey = "codexTrackFiveHourWeeklyRatio"
-    /// When on, hide the ≈5-hour window from menu bar and dropdown until used % > 0. Off by default.
+    /// When on, hide the ≈5-hour window from menu bar and dropdown until used % > 0. On by default.
     @Published var hideUnstartedFiveHourWindow: Bool {
         didSet {
             guard !preview else { return }
@@ -120,9 +120,11 @@ final class CodexQuotaStore: ObservableObject {
         self.preview = preview
         self.defaults = defaults
         enabled = !preview && defaults.bool(forKey: "codexEnabled")
-        showInMenuBar = !preview && defaults.bool(forKey: "codexShowInMenuBar")
+        // Missing keys: show in menu bar and hide idle 5h on; experimental ratio stays off.
+        showInMenuBar = !preview && (defaults.object(forKey: "codexShowInMenuBar") as? Bool ?? true)
         trackFiveHourWeeklyRatio = !preview && defaults.bool(forKey: Self.trackFiveHourWeeklyRatioKey)
-        hideUnstartedFiveHourWindow = !preview && defaults.bool(forKey: Self.hideUnstartedFiveHourWindowKey)
+        hideUnstartedFiveHourWindow = !preview
+            && (defaults.object(forKey: Self.hideUnstartedFiveHourWindowKey) as? Bool ?? true)
         if !preview {
             if let data = defaults.data(forKey: "codexRefreshRules"),
                let decoded = try? JSONDecoder().decode([String: CodexRefreshRule].self, from: data) {

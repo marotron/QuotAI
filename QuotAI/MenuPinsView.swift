@@ -13,7 +13,7 @@ struct MenuPinsView: View {
     @AppStorage("pinRefreshAll") private var pinRefreshAll = true
     @AppStorage("pinRefreshCursor") private var pinRefreshCursor = false
     @AppStorage("pinRefreshGrok") private var pinRefreshGrok = false
-    @AppStorage("pinRefreshInterval") private var pinRefreshInterval = true
+    @AppStorage("pinRefreshInterval") private var pinRefreshInterval = false
     @AppStorage("pinOpenCursorSpending") private var pinOpenCursorSpending = true
     @AppStorage("pinShowQuotaViewSwitch") private var pinShowQuotaViewSwitch = false
     @AppStorage("pinIconLook") private var pinIconLook = false
@@ -28,16 +28,16 @@ struct MenuPinsView: View {
     @AppStorage("pinBlink") private var pinBlink = false
 
     // Real settings the rows write to (same keys as Settings and QuotAIApp).
-    @AppStorage(IconLook.storageKey) private var iconLook: IconLook = .bars
-    @AppStorage("iconColorMode") private var iconColorMode: IconColorMode = .monochrome
-    @AppStorage("quotaView") private var quotaView: QuotaViewLayout = .list
-    @AppStorage("showOtherModels") private var showOtherModels = false
-    @AppStorage("showAvatars") private var showAvatars = true
-    @AppStorage("showPercent") private var showUsedPercent = true
-    @AppStorage("showElapsedPercent") private var showElapsedPercent = true
+    @AppStorage(IconLook.storageKey) private var iconLook: IconLook = .rings
+    @AppStorage("iconColorMode") private var iconColorMode: IconColorMode = .byLevel
+    @AppStorage("quotaView") private var quotaView: QuotaViewLayout = .cards
+    @AppStorage("showOtherModels") private var showOtherModels = true
+    @AppStorage("showAvatars") private var showAvatars = false
+    @AppStorage("showPercent") private var showUsedPercent = false
+    @AppStorage("showElapsedPercent") private var showElapsedPercent = false
     @AppStorage("showRemaining") private var showRemaining = false
     @AppStorage("alternateElapsedRemaining") private var alternateElapsedRemaining = false
-    @AppStorage("ringCenterContent") private var ringCenterContent: RingCenterContent = .remaining
+    @AppStorage("ringCenterContent") private var ringCenterContent: RingCenterContent = .icon
     @AppStorage("blinkSignificantPace") private var blinkSignificantPace = false
 
     var body: some View {

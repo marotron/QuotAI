@@ -17,7 +17,7 @@ struct MenuBarWindowPanel: View {
     @Environment(\.ownedMenuActions) private var ownedMenuActions
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("menuPinDensity") private var menuPinDensity: MenuPinDensity = .compact
-    @AppStorage("quotaView") private var quotaView: QuotaViewLayout = .list
+    @AppStorage("quotaView") private var quotaView: QuotaViewLayout = .cards
     @AppStorage("showPaceChart") private var showPaceChart = true
     /// Meter-avatar chart filter (solo → hide → all). Lives on the panel so chart remounts keep it.
     @State private var refreshAllHovered = false

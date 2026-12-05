@@ -15,7 +15,7 @@ struct QuotaUsageSplitBar: View {
     @AppStorage("washUnusedUsageTrack") private var washUnused = false
     @AppStorage("showCorridorBorderLines") private var showBorderLines = false
     @AppStorage("corridorMarkerStyle") private var markerStyle = ""
-    @AppStorage(CardsBarMarkerMetrics.showCurrentElapsedKey) private var showCurrentElapsed = false
+    @AppStorage(CardsBarMarkerMetrics.showCurrentElapsedKey) private var showCurrentElapsed = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 

@@ -19,7 +19,7 @@ When behavior changes, update the relevant specifications in the same change set
 
 Use the shared RC-first workflow at `~/.cursor/skills/release-versioning/SKILL.md` and the QuotAI mapping in `.cursor/rules/versioning.mdc`. Open `X.Y.Z-rc.1` when product work starts; each candidate product/test/Unreleased revision bumps RC and build together. Apple marketing version stays numeric; About/panel show the RC label. Keep notes under Unreleased and public README downloads on the shipped version. On authorized ship, clear candidate to 0, increment build, promote dated notes and update the full relevant README.
 
-Ship tags must be **signed**: `git tag -s vX.Y.Z -m "…"`, then `git verify-tag` before push. Never lightweight or unsigned annotated release tags. Prefer one-shot `-c gpg.format=ssh` / `user.signingkey` over changing global git config unless asked. Do not retag old unsigned releases unless the user explicitly asks.
+Ship tags must be **signed** via `Scripts/release/sign-tag.sh vX.Y.Z` (verify, then `--push`). Uses the GitHub-registered SSH signing key and a temp public-key allowlist; never Forgejo/auth-only keys, never global git config for one-shot ships. Do not retag unless the user explicitly asks.
 
 After bumping version, run `python3 ~/dev/scripts/update-dev-index.py` to refresh `~/dev/INDEX.md` if that script exists.
 

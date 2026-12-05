@@ -15,39 +15,65 @@ Release builds are ad-hoc signed unless a Developer ID signing identity and nota
 
 ## Screenshots
 
-Menu bar rings show used % and time to reset. Nested Cursor blinks between Models and Other; a smart pace hit blinks that quota ring. ([Original recording](docs/screenshots/menu-rings.mov).)
+Menu-bar Rings with nested Cursor, Grok, and combined Codex dials. Nested Cursor blinks between Models and Other; a corridor hit blinks that quota ring. ([Animated recording](docs/screenshots/menu-rings.mov).)
 
-![QuotAI menu bar rings](docs/screenshots/menu-rings.gif)
+![QuotAI menu bar rings](docs/screenshots/menu-rings-compact.png)
 
-Settings → Display sets menu-bar style and readings. This screenshot shows the earlier Display layout:
+![QuotAI menu bar rings with beside readings](docs/screenshots/menu-rings-beside.png)
 
-![QuotAI Settings — Display](docs/screenshots/settings-display.png)
+Window panel **Cards** with pace chart, provider refresh badges, and a live discrepancy notice:
 
-Settings → Alerts draws the smart pace corridors:
+<img src="docs/screenshots/panel-cards.png" alt="QuotAI window panel — Cards" width="360" />
 
-![QuotAI Settings — Alerts](docs/screenshots/settings-alerts.png)
+Same panel in **List** view:
 
-Settings → Menu pins controls which actions appear in the dropdown:
+<img src="docs/screenshots/panel-list.png" alt="QuotAI window panel — List" width="360" />
 
-![QuotAI Settings — Menu pins](docs/screenshots/settings-pins.png)
+**History → Compare** overlays saved windows; **Open chart window** detaches into a Dock-visible Quota Chart:
+
+<img src="docs/screenshots/history-compare.png" alt="QuotAI History — Compare" width="400" />
+
+**History → Events** reviews Codex 5-hour archives, discrepancies, and mid-window resets on the matching curve:
+
+<img src="docs/screenshots/history-events.png" alt="QuotAI History — Events" width="400" />
+
+<img src="docs/screenshots/quota-chart-window.png" alt="QuotAI Quota Chart window — Events" width="512" />
+
+Settings → Display (menu-bar style, Codex dials, Cards markers):
+
+<img src="docs/screenshots/settings-display.png" alt="QuotAI Settings — Display" width="357" />
+
+Settings → Refresh (Dynamic schedule and manual actions):
+
+<img src="docs/screenshots/settings-refresh.png" alt="QuotAI Settings — Refresh" width="357" />
+
+Settings → Alerts (corridor dials):
+
+<img src="docs/screenshots/settings-alerts.png" alt="QuotAI Settings — Alerts" width="357" />
+
+Settings → Menu pins (Compact layout; Refresh all and Open Cursor Spending):
+
+<img src="docs/screenshots/settings-pins.png" alt="QuotAI Settings — Menu pins" width="357" />
 
 ## Features
 
-- **Optional Codex quotas** use browser sign-in and a separate Keychain credential; no Codex installation or helper is required. Reported quota windows appear in the dropdown. Display → Codex controls their menu-bar visibility and can hide the 5-hour window while it is idle. When an ordinary 5-hour window is exhausted, Rings mode shows a lockout reveal with a red countdown until reset. The direct quota endpoint is unofficial; availability can vary by account or provider changes.
-- **Experimental Codex 5h→7d ratio** (opt-in under Settings → Account → Codex) estimates the weekly share of a full 5-hour window from saved weekly readings. Ratio details appear under the pace chart in **Advanced → Codex 5-hour windows**.
-- **Window panel** in the menu bar offers a meter **List**, provider **Cards**, and an independent pace chart switch. Cards show quota, segmented elapsed time, reset times and optional corridor markers. Codex Cards include a weekly 5-hour usage strip and a monthly billing view anchored by the plan auto-renewal date in Account settings. When the weekly reset falls inside an active 5-hour window, the short-window display calls out the earlier weekly deadline first. Refresh, Settings, About and Quit are available at the bottom of the panel. Click the header version for the in-app changelog. Offline and refresh failures show one notice under the chart that names who failed; failed meters dim and their age badges use amber warning chrome.
-- **Pace history** plots Cursor, Grok Bot and Codex, with per-meter filters and two-decimal hover readings. Open **Advanced** for current-week Codex **5-hour windows** (teal bands + list). Discrepancy and mid-window reset archives live under History → **Events**. A mid-window used-% cliff (same billing window, drop ≥ 5 points) shows a panel notice and amber chart marks; pace math is unchanged. Live notices open History → Events on the matching event. Quota strokes use linear interpolation so reading discs sit on the curve; zoom keeps ~5 pt mark spacing on dense history. Saved-reading marks use a quota-colored target disc; end Icons and Labels stagger when tips sit close so series markers do not stack.
-- **History, Compare, and Events** browse saved quota windows (including all series together), plot selected windows for comparison, and review Codex 5-hour archives, discrepancies, and mid-window resets against the matching curve. Open history in a separate Quota Chart window or return it to the menu. Header **History** sits beside the pace-chart toggle (List · Cards · Chart · History).
-- **Quota history controls** under Settings → Account can pause recording, keep the previous window at full resolution, show storage size, delete recorded history, and trim older Codex history while keeping the current and previous weeks.
-- **Optional Cursor discrepancy detection** compares local activity with quota changes and selectively checks detailed billing records for unmatched activity, excluding confirmed Free and custom-key requests. Billing lookups are bounded, cached, and run in the background.
-- **Bars and Rings** are the menu-bar styles. Rings can nest the two Cursor meters or combine the Codex 5-hour and weekly windows into one segmented dial. The combined dial can use a full weekly ring while the 5-hour window is idle. Display also controls whether the quota and time rings highlight the amount left.
-- **Nested Cursor** blinks between Models and Other. A corridor alert blinks the quota ring that crossed the band; **By pace** uses green, blue, orange, red and grey for on pace, under pace, over pace, exhausted and unavailable readings ([pace chrome order](docs/pace-chrome.md)).
-- **Automatic refresh** supports optional quiet hours, a wake refresh switch, and configurable high-usage rules for Cursor, Grok Bot and each Codex window. Manual refresh and opening a stale panel remain available during quiet hours.
-- **Dynamic refresh** applies one shared schedule independently to Cursor, Grok Bot and enabled Codex from their reset times. The panel header provides per-provider refresh badges and a refresh-all control, with smooth refresh progress animations.
-- **Corridor alerts** use under/over/exhausted bands for optional blink, notifications and email ([pace chrome](docs/pace-chrome.md)).
-- **Open Cursor Spending** opens [cursor.com/dashboard/spending](https://cursor.com/dashboard/spending) from the panel.
-- **Settings** separate Account from Refresh, with tabs for display, alerts, email, and menu pins. Refresh contains cadence, manual actions, and automatic refresh rules; Account contains Cursor authentication and activity diagnostics plus optional Codex sign-in. Settings → Menu pins also sets the dropdown layout: `Compact` (smaller text, pinned rows in two columns) or `Normal` (regular text, one column).
-- **About** shows version, short commit SHA, in-app changelog, and a link to GitHub release notes.
+Version links open that release’s notes on GitHub.
+
+- **Optional Codex quotas** use browser sign-in and a separate Keychain credential; no Codex installation or helper is required. Reported quota windows appear in the dropdown. Display → Codex controls their menu-bar visibility and can hide the 5-hour window while it is idle. When an ordinary 5-hour window is exhausted, Rings mode shows a lockout reveal with a red countdown until reset. The direct quota endpoint is unofficial; availability can vary by account or provider changes. · since [0.21.0](https://github.com/marotron/QuotAI/releases/tag/v0.21.0); hide idle [0.25.0](https://github.com/marotron/QuotAI/releases/tag/v0.25.0); lockout reveal [0.25.1](https://github.com/marotron/QuotAI/releases/tag/v0.25.1)
+- **Experimental Codex 5h→7d ratio** (opt-in under Settings → Account → Codex) estimates the weekly share of a full 5-hour window from saved weekly readings. Ratio details appear under the pace chart in **Advanced → Codex 5-hour windows**. · since [0.24.0](https://github.com/marotron/QuotAI/releases/tag/v0.24.0)
+- **Window panel** in the menu bar offers a meter **List**, provider **Cards**, and an independent pace chart switch. Cards show quota, segmented elapsed time, reset times and optional corridor markers. Codex Cards include a weekly 5-hour usage strip and a monthly billing view anchored by the plan auto-renewal date in Account settings. When the weekly reset falls inside an active 5-hour window, the short-window display calls out the earlier weekly deadline first. Refresh, Settings, About and Quit are available at the bottom of the panel. Click the header version for the in-app changelog. Offline and refresh failures show one notice under the chart that names who failed; failed meters dim and their age badges use amber warning chrome. · since [0.15.0](https://github.com/marotron/QuotAI/releases/tag/v0.15.0); List/Cards [0.25.0](https://github.com/marotron/QuotAI/releases/tag/v0.25.0); offline notice [0.24.0](https://github.com/marotron/QuotAI/releases/tag/v0.24.0); weekly-deadline callout [0.25.1](https://github.com/marotron/QuotAI/releases/tag/v0.25.1)
+- **Pace history** plots Cursor, Grok Bot and Codex, with per-meter filters and two-decimal hover readings. Open **Advanced** for current-week Codex **5-hour windows** (teal bands + list). Discrepancy and mid-window reset archives live under History → **Events**. A mid-window used-% cliff (same billing window, drop ≥ 5 points) shows a panel notice and amber chart marks; pace math is unchanged. Live notices open History → Events on the matching event. Quota strokes use linear interpolation so reading discs sit on the curve; zoom keeps ~5 pt mark spacing on dense history. Saved-reading marks use a quota-colored target disc; end Icons and Labels stagger when tips sit close so series markers do not stack. · since [0.15.0](https://github.com/marotron/QuotAI/releases/tag/v0.15.0); Codex series [0.22.0](https://github.com/marotron/QuotAI/releases/tag/v0.22.0); mid-window cliffs [0.26.0](https://github.com/marotron/QuotAI/releases/tag/v0.26.0); Events move [0.27.0](https://github.com/marotron/QuotAI/releases/tag/v0.27.0)
+- **History, Compare, and Events** browse saved quota windows (including all series together), plot selected windows for comparison, and review Codex 5-hour archives, discrepancies, and mid-window resets against the matching curve. Open history in a separate Quota Chart window or return it to the menu. Header **History** sits beside the pace-chart toggle (List · Cards · Chart · History). · since [0.26.1](https://github.com/marotron/QuotAI/releases/tag/v0.26.1); all series [0.26.2](https://github.com/marotron/QuotAI/releases/tag/v0.26.2); Events [0.27.0](https://github.com/marotron/QuotAI/releases/tag/v0.27.0)
+- **Quota history controls** under Settings → Account can pause recording, keep the previous window at full resolution, show storage size, delete recorded history, and trim older Codex history while keeping the current and previous weeks. · since [0.25.1](https://github.com/marotron/QuotAI/releases/tag/v0.25.1)
+- **Optional Cursor discrepancy detection** compares local activity with quota changes and selectively checks detailed billing records for unmatched activity, excluding confirmed Free and custom-key requests. Billing lookups are bounded, cached, and run in the background. · since [0.18.0](https://github.com/marotron/QuotAI/releases/tag/v0.18.0); selective billing [0.19.3](https://github.com/marotron/QuotAI/releases/tag/v0.19.3)
+- **Bars and Rings** are the menu-bar styles. Rings can nest the two Cursor meters or combine the Codex 5-hour and weekly windows into one segmented dial. The combined dial can use a full weekly ring while the 5-hour window is idle. Display also controls whether the quota and time rings highlight the amount left. · since [0.6.0](https://github.com/marotron/QuotAI/releases/tag/v0.6.0); Codex combine [0.25.0](https://github.com/marotron/QuotAI/releases/tag/v0.25.0)
+- **Nested Cursor** blinks between Models and Other. A corridor alert blinks the quota ring that crossed the band; **By pace** uses green, blue, orange, red and grey for on pace, under pace, over pace, exhausted and unavailable readings ([pace chrome order](docs/pace-chrome.md)). · since [0.6.0](https://github.com/marotron/QuotAI/releases/tag/v0.6.0); corridor blink [0.7.0](https://github.com/marotron/QuotAI/releases/tag/v0.7.0); By pace colors [0.25.0](https://github.com/marotron/QuotAI/releases/tag/v0.25.0)
+- **Automatic refresh** supports optional quiet hours, a wake refresh switch, and configurable high-usage rules for Cursor, Grok Bot and each Codex window. Manual refresh and opening a stale panel remain available during quiet hours. · since [0.20.0](https://github.com/marotron/QuotAI/releases/tag/v0.20.0); Codex high-usage [0.21.0](https://github.com/marotron/QuotAI/releases/tag/v0.21.0)
+- **Dynamic refresh** applies one shared schedule independently to Cursor, Grok Bot and enabled Codex from their reset times. The panel header provides per-provider refresh badges and a refresh-all control, with smooth refresh progress animations. · since [0.8.0](https://github.com/marotron/QuotAI/releases/tag/v0.8.0); per-family [0.14.0](https://github.com/marotron/QuotAI/releases/tag/v0.14.0); Codex + badges [0.21.0](https://github.com/marotron/QuotAI/releases/tag/v0.21.0)
+- **Corridor alerts** use under/over/exhausted bands for optional blink, notifications and email ([pace chrome](docs/pace-chrome.md)). · since [0.4.0](https://github.com/marotron/QuotAI/releases/tag/v0.4.0)
+- **Open Cursor Spending** opens [cursor.com/dashboard/spending](https://cursor.com/dashboard/spending) from the panel. · since [0.2.0](https://github.com/marotron/QuotAI/releases/tag/v0.2.0)
+- **Settings** separate Account from Refresh, with tabs for display, alerts, email, and menu pins. Refresh contains cadence, manual actions, and automatic refresh rules; Account contains Cursor authentication and activity diagnostics plus optional Codex sign-in. Settings → Menu pins also sets the dropdown layout: `Compact` (smaller text, pinned rows in two columns) or `Normal` (regular text, one column). · since [0.4.0](https://github.com/marotron/QuotAI/releases/tag/v0.4.0); Menu pins [0.17.0](https://github.com/marotron/QuotAI/releases/tag/v0.17.0); Account/Refresh [0.20.0](https://github.com/marotron/QuotAI/releases/tag/v0.20.0); Codex sign-in [0.21.0](https://github.com/marotron/QuotAI/releases/tag/v0.21.0)
+- **About** shows version, short commit SHA, in-app changelog, and a link to GitHub release notes. · since [0.11.0](https://github.com/marotron/QuotAI/releases/tag/v0.11.0)
 
 ## Requirements
 
@@ -92,17 +118,11 @@ make release    # run tests, then package
 GitHub shows **Verified** only for cryptographically signed tags — never use a lightweight `git tag v…` or an unsigned annotated tag for ships.
 
 ```bash
-git tag -s v0.13.0 -m "0.13.0"   # signed annotated tag → GitHub Verified
-git verify-tag v0.13.0            # must succeed before push
-git push origin v0.13.0
+Scripts/release/sign-tag.sh v0.13.0        # sign + local verify (GitHub signing key)
+Scripts/release/sign-tag.sh v0.13.0 --push # push only after verify succeeds
 ```
 
-If global signing config is unset, one-shot:
-
-```bash
-ssh-add --apple-use-keychain ~/.ssh/id_ed25519_github
-git -c gpg.format=ssh -c user.signingkey="$HOME/.ssh/id_ed25519_github" tag -s v0.13.0 -m "0.13.0"
-```
+The helper uses `~/.ssh/key_marotron` (must also be uploaded under GitHub → Settings → SSH and GPG keys → **Signing keys**). Local verify uses a temp `allowed_signers` file with the matching **`.pub` only** — never commit private keys or change global git signing config for a one-shot ship. Auth/Forgejo keys are not ship-signing keys.
 
 Optional local ship (same as CI), once a Developer ID certificate and a notary keychain profile exist:
 
