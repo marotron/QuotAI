@@ -36,6 +36,8 @@ Follow-up 2026-12-04 (0.27.0-rc.2): History → Events paints soft 5-hour bands 
 
 Follow-up 2026-12-04 (0.27.0-rc.3): Events tab click clears the row selection, resolves the browsed curve for that tab (5-hour → Codex Weekly; Discrepancies → Cursor Models / Other; Resets → keep a compatible window or current Cursor), and soft-plots all tab events in that window. Discrepancies tab shows the Cursor avatar; soft purple cluster bands (and amber reset bands) match the browsed meter; the Discrepancies list is collapsible chart window → cluster → event rows; cluster headers select the full cluster span.
 
+Follow-up 2026-12-05 (0.27.3): Events → Resets tab keeps the browsed curve only when it already hosts mid-window resets; otherwise it browses the newest reset’s saved window (else current Cursor Models) so amber soft bands appear without requiring a row click.
+
 Follow-up 2026-12-04 (0.27.0-rc.4): Expanding a collapsed Events → 5-hour week header browses that weekly curve and soft-plots that group’s rows with no row highlight; soft teal bands follow the browsed week’s list membership (not every geometrically overlapping archive window).
 
 Follow-up 2026-12-04 (0.27.0-rc.5): Events → Discrepancies cluster rows select without expanding; chevron-only expand/collapse; selected badge includes the chevron.

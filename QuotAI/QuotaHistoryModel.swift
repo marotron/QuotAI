@@ -242,7 +242,11 @@ final class QuotaHistoryModel: ObservableObject {
     }
 
     /// Events tab bar: clear row/cluster selection, resolve the browsed curve for that tab, then soft-plot overview.
-    func selectEventsTab(_ tab: EventsTab, browsedHostsResets: Bool = false) {
+    func selectEventsTab(
+        _ tab: EventsTab,
+        browsedHostsResets: Bool = false,
+        resetEvents: [MidWindowQuotaResetEvent] = []
+    ) {
         eventsTab = tab
         eventsSelection = nil
         eventsHighlight = nil
@@ -254,7 +258,7 @@ final class QuotaHistoryModel: ObservableObject {
         case .discrepancies:
             ensureCursorFamilyBrowsed()
         case .resets:
-            ensureResetBrowsed(hostsResets: browsedHostsResets)
+            ensureResetBrowsed(hostsResets: browsedHostsResets, resetEvents: resetEvents)
         }
     }
 
@@ -291,14 +295,13 @@ final class QuotaHistoryModel: ObservableObject {
         }
     }
 
-    /// Keep Cursor/Other/Codex (or any window that already hosts resets); else current Cursor Models.
-    func ensureResetBrowsed(hostsResets: Bool) {
-        if let id = browsedWindow, let window = window(id) {
-            switch window.id.meter {
-            case .cursor, .other, .codex:
+    /// Keep the browsed curve when it already hosts resets; else browse the newest reset’s saved window; else Cursor Models.
+    func ensureResetBrowsed(hostsResets: Bool, resetEvents: [MidWindowQuotaResetEvent] = []) {
+        if hostsResets, browsedWindow != nil { return }
+        for event in resetEvents {
+            if let match = windowMatching(periodStart: event.periodStart, meter: event.meterId) {
+                browse(match.id)
                 return
-            case .grok:
-                if hostsResets { return }
             }
         }
         let cursor = windows(for: .cursor)

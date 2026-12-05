@@ -26,6 +26,8 @@ Candidate decision 2026-12-04 (0.27.0-rc.2). While Events browses a Codex weekly
 
 Candidate decision 2026-12-04 (0.27.0-rc.3). `QuotaHistoryModel.selectEventsTab` clears Events row/cluster selection, ensures the browsed curve for the tab (`ensureCodexWeeklyBrowsed` / `ensureCursorFamilyBrowsed` / `ensureResetBrowsed`), and publishes an overview caption. Soft bands for the active tab are computed in `HistoryChartWell` (5h teal, discrepancy purple clusters for the browsed Cursor/Other meter only, reset amber for matching `periodStart`). `EventsSelection.discrepancyCluster` highlights a cluster span; the Discrepancies list groups by `windowContaining` then `CursorDiscrepancyClusterer.cluster`.
 
+Candidate decision 2026-12-05 (0.27.3). `ensureResetBrowsed` keeps the browsed window only when `hostsResets` is true; otherwise it browses `windowMatching` for the first (newest) reset event that has a saved curve, then falls back to current/first Cursor Models.
+
 Candidate decision 2026-12-04 (0.27.0-rc.4). Expanding a collapsed Events → 5-hour week header calls `browseFiveHourWeek` (browse that curve, clear row highlight). Soft teal bands use the browsed week’s list-group rows, not every archive row that merely intersects the period.
 
 Candidate decision 2026-12-04 (0.27.0-rc.5). Events → Discrepancies: selecting a cluster row does not expand children (chevron-only); the selected badge includes the chevron. Selecting a child event still reveals its cluster.
