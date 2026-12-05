@@ -15,7 +15,7 @@ Release builds are ad-hoc signed unless a Developer ID signing identity and nota
 
 ## Screenshots
 
-Menu-bar Rings with nested Cursor, Grok, and combined Codex dials. Nested Cursor blinks between Models and Other; a corridor hit blinks that quota ring. ([Animated recording](docs/screenshots/menu-rings.mov).)
+Menu-bar Rings with nested Cursor, Grok, and combined Codex dials. Nested Cursor blinks between Models and Other.
 
 ![QuotAI menu bar rings](docs/screenshots/menu-rings-compact.png)
 
