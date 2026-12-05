@@ -18,6 +18,7 @@ struct ProviderQuotaCardsView: View {
     @AppStorage("showWeekSessions") private var showWeekSessions = true
     @AppStorage("showMonthlyBilling") private var showMonthlyBilling = false
     @AppStorage(CodexBillingCycleDates.renewalDateDefaultsKey) private var planRenewalInterval: Double = 0
+    @AppStorage(RingIcon.Reading.timeRemainingKey) private var highlightTimeLeft = false
     @State private var monthlySegmented = false
     @State private var monthlyShowDays = false
     @State private var monthlyCalendar = false
@@ -274,7 +275,8 @@ struct ProviderQuotaCardsView: View {
         title: String,
         meter: QuotaMeter,
         thresholds: PaceAlertThresholds,
-        stale: Bool
+        stale: Bool,
+        blockedBySiblingTitle: String? = nil
     ) -> some View {
         let hasTiming = meter.periodStart != nil && meter.periodEnd != nil
         let kind = alertKind(for: meter, thresholds: thresholds)
@@ -289,15 +291,25 @@ struct ProviderQuotaCardsView: View {
             guard let start = meter.periodStart, let end = meter.periodEnd else { return nil }
             return PaceCalculator.elapsedFraction(periodStart: start, periodEnd: end, now: now)
         }()
-        QuotaUsageSplitBar(
-            title: title,
-            percentUsed: meter.isUnavailable ? nil : meter.percentUsed,
-            status: status,
-            awaitingRefresh: stale || resetPending,
-            atLastReading: stale || resetPending,
-            elapsedFraction: elapsedFraction,
-            corridorThresholds: thresholds
-        )
+        if let blockerTitle = blockedBySiblingTitle {
+            QuotaBlockedSiblingUsageBar(
+                title: title,
+                percentUsed: meter.isUnavailable ? nil : meter.percentUsed,
+                blockerTitle: blockerTitle,
+                elapsedFraction: elapsedFraction,
+                corridorThresholds: thresholds
+            )
+        } else {
+            QuotaUsageSplitBar(
+                title: title,
+                percentUsed: meter.isUnavailable ? nil : meter.percentUsed,
+                status: status,
+                awaitingRefresh: stale || resetPending,
+                atLastReading: stale || resetPending,
+                elapsedFraction: elapsedFraction,
+                corridorThresholds: thresholds
+            )
+        }
     }
 
     @ViewBuilder
@@ -312,6 +324,9 @@ struct ProviderQuotaCardsView: View {
             && (meter.percentUsed ?? 0) == 0
             && meter.periodEnd == nil
             && meter.secondsRemaining == nil
+        let exhaustedRemaining = !resetPending
+            && (meter.percentUsed ?? 0) >= 100
+            && meter.periodEnd.map { $0 > now } == true
 
         if hasTiming || resetPending {
             let start = meter.periodStart
@@ -327,6 +342,7 @@ struct ProviderQuotaCardsView: View {
                 elapsedFraction: elapsedFraction,
                 segmentCount: segments,
                 awaitingReset: resetPending,
+                exhaustedRemaining: exhaustedRemaining,
                 corridorThresholds: thresholds
             )
         }
@@ -346,7 +362,9 @@ struct ProviderQuotaCardsView: View {
             }(),
             resetPending: resetPending,
             hasTiming: hasTiming,
-            zeroIdle: zeroIdle
+            zeroIdle: zeroIdle,
+            highlightTimeLeft: highlightTimeLeft,
+            secondsRemaining: meter.secondsRemaining(at: now)
         )
         let trailing = earlierWeeklyTiming?.cardText ?? QuotaWindowTimingCopy.trailing(
             secondsRemaining: meter.secondsRemaining(at: now),
@@ -356,8 +374,15 @@ struct ProviderQuotaCardsView: View {
             zeroIdle: zeroIdle,
             now: now
         )
-        if !leading.isEmpty || !trailing.isEmpty {
-            QuotaWindowTimingRow(leading: leading, trailing: trailing)
+        let chip: (countdown: String, stamp: String)? = {
+            guard exhaustedRemaining, earlierWeeklyTiming == nil else { return nil }
+            return QuotaWindowTimingCopy.timeoutChip(
+                secondsRemaining: meter.secondsRemaining(at: now),
+                resetsAt: meter.periodEnd
+            )
+        }()
+        if !leading.isEmpty || !trailing.isEmpty || chip != nil {
+            QuotaWindowTimingRow(leading: leading, trailing: trailing, timeoutChip: chip)
                 .help(earlierWeeklyTiming?.help ?? trailing)
         }
     }
@@ -387,13 +412,18 @@ struct ProviderQuotaCardsView: View {
         let label = usageBarTitle(for: window)
         let isWeekly = CodexFiveHourWeeklyRatioWindows.selectPair(from: store.codex.windows)
             .map { $0.long.id == window.id } ?? false
+        let blocker = CodexSiblingQuotaBlock.blockingWindow(
+            for: window, windows: store.codex.windows, now: now
+        )
+        let blockedBySiblingTitle = blocker.map { usageBarTitle(for: $0) }
 
         VStack(alignment: .leading, spacing: 4) {
             windowUsage(
                 title: label,
                 meter: meter,
                 thresholds: cursorThresholds,
-                stale: stale || resetPending
+                stale: stale || resetPending,
+                blockedBySiblingTitle: blockedBySiblingTitle
             )
             if isWeekly, showWeekSessions, let weeklyStart = start, let weeklyEnd = liveEnd ?? end {
                 CodexWeekSessionsStrip(

@@ -1,0 +1,1158 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuotAI · Blocked sibling chrome</title>
+<style>
+  :root {
+    --bg: #e7e8eb;
+    --ink: #1c1c1e;
+    --muted: #6c6c70;
+    --panel: #f7f7f8;
+    --card: #ffffff;
+    --line: #d1d1d6;
+    --track: rgba(0, 0, 0, 0.12);
+    --label-track: #3a3a3c;
+    --chip: #3a5ccc;
+    --blue: #0a84ff;
+    --orange: #ff9f0a;
+    --red: #ff453a;
+    --grey: #6e6e73;
+    --elapsed: #8e8e93;
+    --elapsed-gap: #d1d1d6;
+  }
+  html[data-theme="dark"] {
+    --bg: #111318;
+    --ink: #f2f2f7;
+    --muted: #a1a1a6;
+    --panel: #1c1c1e;
+    --card: #2c2c2e;
+    --line: #3a3a3c;
+    --track: #b8b8bf;
+    --label-track: #ebebf0;
+    --chip: #9bb0ff;
+    --elapsed: #98989d;
+    --elapsed-gap: #48484a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    padding: 28px 32px 72px;
+  }
+  main { max-width: 1100px; margin: 0 auto; }
+  /* Cards panel content width from dropdown baseline (470pt) */
+  :root { --panel-w: 470px; --bar-h: 14px; --tape-yellow: #f0c400; }
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 1.1px;
+    text-transform: uppercase;
+    color: var(--chip);
+  }
+  h1 {
+    font-size: 26px;
+    font-weight: 650;
+    letter-spacing: -0.45px;
+    margin: 6px 0 8px;
+  }
+  .lede {
+    color: var(--muted);
+    max-width: 780px;
+    margin: 0 0 18px;
+    line-height: 1.55;
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: end;
+    padding: 12px 0 16px;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 18px;
+  }
+  .ctrl {
+    display: grid;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .ctrl strong { color: var(--ink); font-weight: 600; }
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .seg button {
+    font: inherit;
+    color: inherit;
+    background: var(--panel);
+    border: 0;
+    padding: 7px 11px;
+    cursor: pointer;
+  }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.active {
+    background: var(--chip);
+    color: #fff;
+  }
+  html[data-theme="dark"] .seg button.active { color: #171c31; }
+  .compare {
+    display: grid;
+    grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 900px) { .compare { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px;
+  }
+  .panel.panel-matrix {
+    overflow-x: auto;
+  }
+  .panel h2 {
+    margin: 0 0 6px;
+    font-size: 13px;
+    font-weight: 650;
+  }
+  .panel .sub {
+    margin: 0 0 12px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  .matrix {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--panel-w), var(--panel-w)));
+    gap: 14px;
+    justify-content: start;
+  }
+  .variant {
+    width: var(--panel-w);
+    max-width: 100%;
+    background: color-mix(in srgb, var(--panel) 70%, var(--card));
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 12px 12px;
+    cursor: pointer;
+    text-align: left;
+    color: inherit;
+    font: inherit;
+    box-sizing: border-box;
+  }
+  .variant:hover { border-color: color-mix(in srgb, var(--chip) 55%, var(--line)); }
+  .variant.is-selected {
+    outline: 2px solid var(--chip);
+    outline-offset: 1px;
+  }
+  .variant-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    align-items: baseline;
+    margin-bottom: 8px;
+  }
+  .variant-head h3 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 650;
+  }
+  .tag {
+    font-size: 10px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .tag.now { color: var(--chip); }
+  .why {
+    margin: 10px 0 0;
+    font-size: 11.5px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  .card-stack {
+    display: grid;
+    gap: 0;
+    width: 100%;
+  }
+  .quota-card {
+    /* Match Cards content chrome inside 470pt panel */
+    background: color-mix(in srgb, var(--card) 92%, var(--panel));
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .window-block.is-dim { opacity: 0.55; }
+  .window-block.is-wash { opacity: 0.72; filter: saturate(0.85); }
+  .quota-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .quota-title span { color: var(--muted); font-weight: 500; font-size: 11px; }
+  .window-block + .window-block {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  }
+  .window-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    margin: 0 0 6px;
+  }
+  .caption {
+    margin: 6px 0 0;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .caption strong { color: var(--ink); font-weight: 600; }
+
+  .usage {
+    position: relative;
+    height: var(--bar-h);
+    border-radius: 4px;
+    background: var(--track);
+    overflow: hidden;
+  }
+  .usage-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--used, 64%);
+    background: var(--fill, var(--orange));
+  }
+  /* Native StripeOverlay: white @ 0.28 over fill, 10px cell, 135° march */
+  .usage-fill.is-striped {
+    background-color: var(--fill, var(--grey));
+    background-image: linear-gradient(
+      135deg,
+      transparent 25%,
+      rgba(255, 255, 255, 0.28) 25% 50%,
+      transparent 50% 75%,
+      rgba(255, 255, 255, 0.28) 75%
+    );
+    background-size: 10px 10px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .usage-fill.is-striped {
+      animation: stripe-march 1s linear infinite;
+    }
+  }
+  @keyframes stripe-march {
+    to { background-position: 10px 0; }
+  }
+  .usage-labels {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 5px;
+    font-size: 10px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .usage-labels .used { color: #fff; }
+  .usage-labels .left { color: var(--label-track); }
+  .usage-labels .mid {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    color: #fff;
+    font-weight: 650;
+    text-shadow: 0 0 2px rgba(0,0,0,0.25);
+  }
+  .usage-lock {
+    position: absolute;
+    right: 5px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 11px;
+    height: 12px;
+    color: #fff;
+    filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.35));
+    z-index: 3;
+    pointer-events: none;
+  }
+  .usage-lock svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  /* Tiled lock watermark over used fill (explore vs single frontier lock) */
+  .lock-field {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0.38;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 18 18'%3E%3Cg fill='none' transform='translate(3.5 2.5)'%3E%3Cpath d='M3.25 5.5V3.75a2.75 2.75 0 0 1 5.5 0V5.5' stroke='%23fff' stroke-width='1.35' stroke-linecap='round'/%3E%3Crect x='1.5' y='5.5' width='9' height='6.5' rx='1.6' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 18px 18px;
+    background-repeat: repeat;
+  }
+  .lock-field.is-dense {
+    background-size: 14px 14px;
+    opacity: 0.32;
+  }
+  .lock-field.is-diagonal {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cg fill='none' transform='translate(4.5 3.5) rotate(-18 6 6.5)'%3E%3Cpath d='M3.25 5.5V3.75a2.75 2.75 0 0 1 5.5 0V5.5' stroke='%23fff' stroke-width='1.35' stroke-linecap='round'/%3E%3Crect x='1.5' y='5.5' width='9' height='6.5' rx='1.6' fill='%23fff'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 20px 20px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .lock-field.is-march {
+      animation: lock-march 1.4s linear infinite;
+    }
+  }
+  @keyframes lock-march {
+    to { background-position: 18px 0; }
+  }
+
+  /* Chicken wire / hex mesh wrapping the bar */
+  .usage.is-wired {
+    isolation: isolate;
+  }
+  .chicken-wire {
+    position: absolute;
+    inset: 0;
+    border-radius: 4px;
+    pointer-events: none;
+    z-index: 4;
+    opacity: 0.55;
+    /* Classic hex chicken-wire cell */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='12' viewBox='0 0 14 12'%3E%3Cpath d='M3.5 0.6 L10.5 0.6 L13.4 6 L10.5 11.4 L3.5 11.4 L0.6 6 Z' fill='none' stroke='%23fff' stroke-width='0.9' stroke-opacity='0.95'/%3E%3C/svg%3E");
+    background-size: 14px 12px;
+    background-repeat: repeat;
+    mix-blend-mode: soft-light;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  }
+  html[data-theme="light"] .chicken-wire {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='12' viewBox='0 0 14 12'%3E%3Cpath d='M3.5 0.6 L10.5 0.6 L13.4 6 L10.5 11.4 L3.5 11.4 L0.6 6 Z' fill='none' stroke='%231c1c1e' stroke-width='0.9' stroke-opacity='0.55'/%3E%3C/svg%3E");
+    mix-blend-mode: multiply;
+    opacity: 0.7;
+    box-shadow: inset 0 0 0 1px rgba(28, 28, 30, 0.18);
+  }
+  .chicken-wire.is-diamond {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M6 0.5 L11.5 6 L6 11.5 L0.5 6 Z' fill='none' stroke='%23fff' stroke-width='0.85'/%3E%3C/svg%3E");
+    background-size: 12px 12px;
+    mix-blend-mode: soft-light;
+  }
+  html[data-theme="light"] .chicken-wire.is-diamond {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M6 0.5 L11.5 6 L6 11.5 L0.5 6 Z' fill='none' stroke='%231c1c1e' stroke-width='0.85' stroke-opacity='0.5'/%3E%3C/svg%3E");
+    mix-blend-mode: multiply;
+  }
+  .chicken-wire.is-fill-only {
+    right: auto;
+    width: var(--used, 64%);
+    border-radius: 4px 0 0 4px;
+    box-shadow: none;
+  }
+
+  /* Caution / hazard tape — same height as Cards usage bar (14pt) */
+  .hazard-tape {
+    --tape-ink: #141414;
+    position: relative;
+    height: var(--bar-h);
+    border-radius: 4px;
+    overflow: hidden;
+    display: grid;
+    grid-template-rows: 2.5px 1fr 2.5px;
+    background: var(--tape-yellow);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+  }
+  .hazard-tape .rail {
+    background: repeating-linear-gradient(
+      -55deg,
+      var(--tape-ink) 0 3.5px,
+      var(--tape-yellow) 3.5px 7px
+    );
+    background-size: 10px 10px;
+  }
+  .hazard-tape .legend {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    overflow: hidden;
+    background: var(--tape-yellow);
+  }
+  .hazard-tape .legend.has-progress {
+    background: var(--track);
+  }
+  .hazard-tape .legend-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--used, 100%);
+    background: var(--fill, var(--red));
+    z-index: 0;
+  }
+  .hazard-tape .legend-left {
+    position: absolute;
+    inset: 0 0 0 var(--used, 100%);
+    background: var(--tape-yellow);
+    z-index: 0;
+  }
+  .hazard-tape .scroll,
+  .hazard-tape .static {
+    position: relative;
+    z-index: 1;
+    white-space: nowrap;
+    padding: 0; /* no side gutters — scroll flush inside the tape segment */
+    color: var(--tape-ink);
+    font: 700 8px/1 "Avenir Next Condensed", "Helvetica Neue Condensed", "Arial Narrow", Impact, sans-serif;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    mix-blend-mode: multiply;
+  }
+  .hazard-tape .legend.has-progress .scroll,
+  .hazard-tape .legend.has-progress .static {
+    color: #fff;
+    mix-blend-mode: normal;
+    text-shadow: 0 0 2px rgba(0, 0, 0, 0.45);
+  }
+  .hazard-tape .scroll {
+    display: flex;
+    gap: 0; /* no empty gutter between loop halves */
+  }
+  .hazard-tape .static {
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .hazard-tape .scroll {
+      animation: tape-scroll 18s linear infinite;
+      width: max-content;
+    }
+  }
+  @keyframes tape-scroll {
+    to { transform: translateX(-50%); }
+  }
+  .hazard-tape.is-blocked {
+    --tape-yellow: #ffcc33;
+  }
+  /* Weekly: tape only on the leftover (unused) segment */
+  .usage.has-left-tape {
+    isolation: isolate;
+  }
+  .usage .hazard-tape.is-left-segment {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--used, 64%);
+    right: 0;
+    width: auto;
+    height: 100%;
+    border-radius: 0 4px 4px 0;
+    z-index: 1;
+    box-shadow: inset 1px 0 0 rgba(0, 0, 0, 0.12);
+  }
+  .usage.has-left-tape .usage-labels {
+    width: var(--used, 64%);
+    justify-content: flex-start;
+  }
+  .usage.has-left-tape .usage-labels .mid,
+  .usage.has-left-tape .usage-labels .left {
+    display: none;
+  }
+  /* G2e: grey used + yellow leftover colors stay; rails + ink text span full bar */
+  .usage.has-span-tape {
+    isolation: isolate;
+    background: #ffcc33; /* leftover yellow under right segment */
+  }
+  .usage.has-span-tape .hazard-tape.is-chrome-span {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    border-radius: 4px;
+    z-index: 2;
+    background: transparent;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+  }
+  .usage.has-span-tape .hazard-tape.is-chrome-span .legend {
+    background: transparent;
+  }
+  /* Used-side rails: black + grey (no yellow). Leftover rails keep black + yellow. */
+  .usage.has-span-tape .hazard-tape.is-chrome-span .rail {
+    position: relative;
+    background: none;
+  }
+  .usage.has-span-tape .hazard-tape.is-chrome-span .rail::before,
+  .usage.has-span-tape .hazard-tape.is-chrome-span .rail::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background-size: 10px 10px;
+  }
+  .usage.has-span-tape .hazard-tape.is-chrome-span .rail::before {
+    left: 0;
+    width: var(--used, 64%);
+    background-image: repeating-linear-gradient(
+      -55deg,
+      var(--tape-ink, #141414) 0 3.5px,
+      var(--grey) 3.5px 7px
+    );
+  }
+  .usage.has-span-tape .hazard-tape.is-chrome-span .rail::after {
+    left: var(--used, 64%);
+    right: 0;
+    background-image: repeating-linear-gradient(
+      -55deg,
+      var(--tape-ink, #141414) 0 3.5px,
+      #ffcc33 3.5px 7px
+    );
+  }
+
+  .hatch-soft {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--used, 64%);
+    pointer-events: none;
+    z-index: 1;
+    background-image: linear-gradient(
+      135deg,
+      transparent 25%,
+      rgba(255, 255, 255, 0.18) 25% 50%,
+      transparent 50% 75%,
+      rgba(255, 255, 255, 0.18) 75%
+    );
+    background-size: 10px 10px;
+    mix-blend-mode: soft-light;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .hatch-soft {
+      animation: stripe-march 1s linear infinite;
+    }
+  }
+
+  .elapsed {
+    display: grid;
+    grid-template-columns: repeat(24, 1fr);
+    gap: 1.5px;
+    height: 4px;
+    margin-top: 7px;
+  }
+  .elapsed i {
+    display: block;
+    height: 100%;
+    border-radius: 1px;
+    background: var(--elapsed-gap);
+  }
+  .elapsed i.on { background: var(--elapsed); }
+  .elapsed i.remain-red {
+    background:
+      repeating-linear-gradient(
+        -45deg,
+        var(--red) 0 3px,
+        color-mix(in srgb, #fff 35%, var(--red)) 3px 5px
+      );
+    background-size: 10px 10px;
+  }
+  .elapsed i.remain-yellow {
+    /* Same fill as Weekly leftover blocked tape (#ffcc33), solid — not black hazard stripes */
+    background: #ffcc33;
+  }
+  /* Same yellow + black diagonal as hazard-tape rails, marching */
+  .elapsed i.remain-tape {
+    background: repeating-linear-gradient(
+      -55deg,
+      #141414 0 3.5px,
+      var(--tape-yellow) 3.5px 7px
+    );
+    background-size: 10px 10px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .elapsed i.remain-red {
+      animation: stripe-march 0.85s linear infinite;
+    }
+    .elapsed i.remain-tape {
+      animation: stripe-march 0.9s linear infinite;
+    }
+  }
+  .timing {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-top: 5px;
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  /* 5h reset timeout chip — hazard tape ink/yellow */
+  .timeout-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 1 auto;
+    max-width: 70%;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 10px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.35;
+  }
+  /* Soft connectors: thinner only (same ink as chip) */
+  .timeout-chip .chip-soft {
+    font-weight: 300;
+  }
+  .timeout-chip .chip-strong {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .timeout-chip.is-ink-on-yellow {
+    background: var(--tape-yellow);
+    color: #141414;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+  }
+  .timeout-chip.is-yellow-on-ink {
+    background: #141414;
+    color: var(--tape-yellow);
+    box-shadow: inset 0 0 0 1px rgba(240, 196, 0, 0.35);
+  }
+  /* Highlight only the datetime stamp; prefix stays muted */
+  .timeout-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 1 auto;
+    max-width: 70%;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .timeout-line .timeout-prefix {
+    color: var(--muted);
+    font-weight: 500;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .timeout-mark {
+    flex: 0 0 auto;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.35;
+  }
+  .timeout-mark.is-ink-on-yellow {
+    background: var(--tape-yellow);
+    color: #141414;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+  }
+  .timeout-mark.is-yellow-on-ink {
+    background: #141414;
+    color: var(--tape-yellow);
+    box-shadow: inset 0 0 0 1px rgba(240, 196, 0, 0.35);
+  }
+  .markers {
+    position: relative;
+    height: 8px;
+    margin-bottom: 2px;
+  }
+  .markers .dot {
+    position: absolute;
+    top: 1px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    transform: translateX(-50%);
+  }
+  .dot.orange { background: var(--orange); }
+  .dot.red { background: var(--red); left: 100%; }
+  .ref-row {
+    display: grid;
+    gap: 10px;
+  }
+  .note {
+    margin: 14px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+    max-width: 820px;
+  }
+  .pick {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--chip) 12%, var(--panel));
+    border: 1px solid color-mix(in srgb, var(--chip) 35%, var(--line));
+    font-size: 12px;
+  }
+  .pick strong { font-weight: 650; }
+</style>
+
+<main>
+  <div class="eyebrow">Experiment · Cards usage bar</div>
+  <h1>Blocked sibling chrome</h1>
+  <p class="lede">
+    Seeded Codex lock: ≈5h is exhausted, so Weekly cannot be spent even though 36% remains.
+    Compare how Weekly signals “blocked for now” without looking like a stale/unknown reading.
+  </p>
+
+  <div class="toolbar">
+    <label class="ctrl">
+      <strong>Appearance</strong>
+      <span class="seg" id="theme-seg" role="group" aria-label="Appearance">
+        <button type="button" data-theme="light" class="active">Light</button>
+        <button type="button" data-theme="dark">Dark</button>
+      </span>
+    </label>
+    <label class="ctrl">
+      <strong>Show exhausted 5h</strong>
+      <span class="seg" id="five-seg" role="group" aria-label="Show exhausted 5h">
+        <button type="button" data-five="1" class="active">On</button>
+        <button type="button" data-five="0">Off</button>
+      </span>
+    </label>
+  </div>
+
+  <div class="compare">
+    <section class="panel">
+      <h2>Reference · meanings</h2>
+      <p class="sub">Keep these visually distinct. Grey moving stripes already mean stale / awaiting refresh.</p>
+      <div class="ref-row" id="refs"></div>
+    </section>
+
+    <section class="panel panel-matrix">
+      <h2>Variants · 470pt Cards width</h2>
+      <p class="sub">Candidates match dropdown Cards panel width. Tape bars are 14pt (native usage height). Focus: <strong>G2</strong> family.</p>
+      <div class="matrix" id="matrix"></div>
+      <p class="pick" id="pick">Selected: <strong>G2p</strong>.</p>
+    </section>
+  </div>
+
+  <p class="note">
+    G2 family: <strong>5h org red</strong> usage + <strong>tape-yellow</strong> time-left (G2tg = grey remain);
+    Weekly tapes <strong>leftover only</strong> (edge-to-edge scroll in that segment); Weekly elapsed org greys. Panel <strong>470pt</strong>; bar <strong>14pt</strong>.
+  </p>
+</main>
+
+<script>
+const USED = 64;
+const LEFT = 36;
+const ELAPSED_FRAC = 0.58; // weekly ~half through
+const FIVE_ELAPSED = 1.0;  // exhausted window fully elapsed paint for used side
+const FIVE_REMAIN_START = 0.58; // visual leftover stripe zone on time bar (~2h of 5h left)
+
+const variants = [
+  {
+    id: "G2",
+    title: "G2 · Weekly tape · ink-on-yellow timeout",
+    tag: "Explore",
+    why: "5h org red usage + tape-yellow time-left; Weekly leftover tape (edge-to-edge scroll in that segment); full chip “Resets in 2h 11m at 20:58” — soft Resets in/at, bold times.",
+    timeoutChip: "ink-on-yellow",
+    fiveRemain: "yellow",
+  },
+  {
+    id: "G2e",
+    title: "G2e · G2 + tape chrome over used",
+    tag: "Chosen",
+    tagClass: "now",
+    why: "Same as G2; Weekly keeps grey used + yellow leftover colors; black rails + scrolling text span the full bar (including used); no “64% used” label.",
+    timeoutChip: "ink-on-yellow",
+    fiveRemain: "yellow",
+    tapeSpanChrome: true,
+  },
+  {
+    id: "G2k",
+    title: "G2k · Weekly tape · yellow-on-ink timeout",
+    tag: "Explore",
+    why: "Same as G2; full trailing chip = yellow on black.",
+    timeoutChip: "yellow-on-ink",
+    fiveRemain: "yellow",
+  },
+  {
+    id: "G2t",
+    title: "G2t · Weekly tape · ink-on-yellow times only",
+    tag: "Explore",
+    why: "Same as G2; countdown + datetime black on yellow as “2h 11m at 20:58”; “Resets in” stays muted.",
+    timeoutMark: "ink-on-yellow",
+    fiveRemain: "yellow",
+  },
+  {
+    id: "G2tg",
+    title: "G2tg · G2t + grey 5h remain",
+    tag: "Explore",
+    why: "Same as G2t; 5h elapsed remain is quiet grey (no yellow) for side-by-side with G2t.",
+    timeoutMark: "ink-on-yellow",
+    fiveRemain: null,
+  },
+  {
+    id: "G2tk",
+    title: "G2tk · Weekly tape · yellow-on-ink times only",
+    tag: "Explore",
+    why: "Same as G2; countdown + datetime yellow on black as “2h 11m at 20:58”; “Resets in” stays muted.",
+    timeoutMark: "yellow-on-ink",
+    fiveRemain: "yellow",
+  },
+  {
+    id: "G2s",
+    title: "G2s · Left-tape · static",
+    tag: "Explore",
+    why: "Same as G2; leftover tape uses static copy; full ink-on-yellow timeout chip.",
+    timeoutChip: "ink-on-yellow",
+    fiveRemain: "yellow",
+  },
+  {
+    id: "G2p",
+    title: "G2p · Left-tape · scroll",
+    tag: "Explore",
+    why: "Same as G2; full ink-on-yellow timeout chip.",
+    timeoutChip: "ink-on-yellow",
+    fiveRemain: "yellow",
+  },
+  {
+    id: "G",
+    title: "G · Tape 5h only",
+    tag: "Explore",
+    why: "Full yellow tape on exhausted 5h; Weekly stays B+C lock + caption.",
+  },
+  {
+    id: "BC",
+    title: "B+C · Color + lock + caption",
+    tag: "Prior chosen",
+    why: "Keep over/orange fill; one lock on the used frontier; light wash; caption names the lock.",
+  },
+  {
+    id: "E",
+    title: "E · Lock field + caption",
+    tag: "Alt",
+    why: "Tiled locks across the used fill.",
+  },
+  {
+    id: "F",
+    title: "F · Chicken wire wrap",
+    tag: "Alt",
+    why: "Hex mesh wraps the whole usage bar.",
+  },
+  {
+    id: "0",
+    title: "0 · Prior grey stripes",
+    tag: "Superseded",
+    why: "Forced grey + moving stripes.",
+  },
+];
+
+let selected = "G2e";
+let showFive = true;
+
+function elapsedHTML(frac, { remain = null } = {}) {
+  const n = 24;
+  const onCount = Math.round(frac * n);
+  let html = "";
+  for (let i = 0; i < n; i++) {
+    const on = i < onCount;
+    let cls = on ? "on" : "";
+    if (!on && remain === "red") cls = "remain-red";
+    if (!on && remain === "yellow") cls = "remain-yellow";
+    if (!on && remain === "tape") cls = "remain-tape";
+    html += `<i class="${cls}"></i>`;
+  }
+  return `<div class="elapsed" aria-hidden="true">${html}</div>`;
+}
+
+const LOCK_SVG = `<svg viewBox="0 0 12 13" fill="none"><path d="M3.25 5.5V3.75a2.75 2.75 0 0 1 5.5 0V5.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><rect x="1.5" y="5.5" width="9" height="6.5" rx="1.6" fill="currentColor"/></svg>`;
+
+function usageBar({ fill, used = USED, mode }) {
+  const left = 100 - used;
+  const soft =
+    mode === "soft-hatch" ? `<div class="hatch-soft" style="--used:${used}%"></div>` : "";
+  const striped = mode === "grey-hatch" ? " is-striped" : "";
+  const lock = mode === "lock"
+    ? `<span class="usage-lock" aria-hidden="true">${LOCK_SVG}</span>`
+    : "";
+  const lockField =
+    mode === "lock-field" ? `<div class="lock-field" aria-hidden="true"></div>` :
+    mode === "lock-field-dense" ? `<div class="lock-field is-dense" aria-hidden="true"></div>` :
+    mode === "lock-field-march" ? `<div class="lock-field is-diagonal is-march" aria-hidden="true"></div>` :
+    "";
+  const wire =
+    mode === "chicken-wire" ? `<div class="chicken-wire" aria-hidden="true"></div>` :
+    mode === "chicken-wire-diamond" ? `<div class="chicken-wire is-diamond" aria-hidden="true"></div>` :
+    mode === "chicken-wire-fill" ? `<div class="chicken-wire is-fill-only" style="--used:${used}%" aria-hidden="true"></div>` :
+    "";
+  const wiredClass = wire && !mode.includes("fill") ? " is-wired" : (mode === "chicken-wire-fill" ? " is-wired" : "");
+  return `
+    <div class="markers" aria-hidden="true">
+      <span class="dot orange" style="left:${used}%"></span>
+      <span class="dot red"></span>
+    </div>
+    <div class="usage${wiredClass}" style="--used:${used}%; --fill:${fill}">
+      <div class="usage-fill${striped}">${lock}${lockField}</div>
+      ${soft}
+      ${wire}
+      <div class="usage-labels">
+        <span class="used">${used}% used</span>
+        <span class="mid">Weekly</span>
+        <span class="left">${left}% left</span>
+      </div>
+    </div>`;
+}
+
+function hazardTape(message, {
+  blocked = false,
+  staticText = false,
+  progress = null,
+  leftSegment = false,
+  chromeSpan = false,
+} = {}) {
+  // Pack many units per half so each half is wider than the bar — seamless loop, no empty run.
+  const unit = `${message} · `;
+  const half = Array(8).fill(unit).join("");
+  const progressLayers = progress
+    ? `<div class="legend-fill"></div><div class="legend-left"></div>`
+    : "";
+  const copy = staticText
+    ? `<div class="static">${message}</div>`
+    : `<div class="scroll" aria-hidden="true"><span>${half}</span><span>${half}</span></div>`;
+  const legendStyle = progress
+    ? ` style="--used:${progress.used}%; --fill:${progress.fill}"`
+    : "";
+  const seg = leftSegment ? " is-left-segment" : "";
+  const span = chromeSpan ? " is-chrome-span" : "";
+  return `
+    <div class="hazard-tape${blocked ? " is-blocked" : ""}${seg}${span}" role="img" aria-label="${message}">
+      <div class="rail" aria-hidden="true"></div>
+      <div class="legend${progress ? " has-progress" : ""}"${legendStyle}>
+        ${progressLayers}
+        ${copy}
+      </div>
+      <div class="rail" aria-hidden="true"></div>
+    </div>`;
+}
+
+function fiveTapeOpts(id) {
+  return {
+    staticText: id === "G2s",
+    progress: id === "G2p"
+      ? { used: 100, fill: "var(--red)" }
+      : null,
+  };
+}
+
+/** Weekly: org used fill + tape only on leftover quota (G2e: chrome spans used). */
+function weeklyLeftTapeBar(id) {
+  const v = variants.find((x) => x.id === id);
+  const spanChrome = !!v?.tapeSpanChrome;
+  const tape = hazardTape("WEEKLY BLOCKED — WAITS ON 5-HOUR RESET", {
+    blocked: true,
+    staticText: id === "G2s",
+    leftSegment: !spanChrome,
+    chromeSpan: spanChrome,
+  });
+  if (spanChrome) {
+    // Grey used + yellow leftover stay; rails + text cover full width; no % used.
+    return `
+    <div class="markers" aria-hidden="true">
+      <span class="dot orange" style="left:${USED}%"></span>
+      <span class="dot red"></span>
+    </div>
+    <div class="usage has-span-tape" style="--used:${USED}%; --fill:var(--grey)">
+      <div class="usage-fill"></div>
+      ${tape}
+    </div>`;
+  }
+  // When leftover is taped, drop Weekly / % left — tape owns that segment.
+  return `
+    <div class="markers" aria-hidden="true">
+      <span class="dot orange" style="left:${USED}%"></span>
+      <span class="dot red"></span>
+    </div>
+    <div class="usage has-left-tape" style="--used:${USED}%; --fill:var(--grey)">
+      <div class="usage-fill"></div>
+      ${tape}
+      <div class="usage-labels">
+        <span class="used">${USED}% used</span>
+      </div>
+    </div>`;
+}
+
+function fiveOrgRedBar() {
+  return `
+    <div class="markers" aria-hidden="true">
+      <span class="dot red" style="left:100%"></span>
+    </div>
+    <div class="usage" style="--used:100%; --fill:var(--red)">
+      <div class="usage-fill"></div>
+      <div class="usage-labels">
+        <span class="used">100% used</span>
+        <span class="mid">5-hour</span>
+        <span class="left" style="color:#fff;opacity:.85">0% left</span>
+      </div>
+    </div>`;
+}
+
+function fiveTimeoutChip(id) {
+  const v = variants.find((x) => x.id === id);
+  if (v?.timeoutMark) {
+    // Prefix stays muted; countdown + datetime get hazard paint.
+    return `<span class="timeout-line"><span class="timeout-prefix">Resets in</span><span class="timeout-mark is-${v.timeoutMark}">2h 11m</span><span class="timeout-prefix">at</span><span class="timeout-mark is-${v.timeoutMark}">20:58</span></span>`;
+  }
+  const style = v?.timeoutChip;
+  if (!style) return `<span>resets 20:58</span>`;
+  // Full chip: one badge; soft “Resets in” / “at”; bold countdown + stamp.
+  return `<span class="timeout-chip is-${style}"><span class="chip-soft">Resets in</span><span class="chip-strong">2h 11m</span><span class="chip-soft">at</span><span class="chip-strong">20:58</span></span>`;
+}
+
+function isG2Family(id) {
+  return id === "G2" || id === "G2e" || id === "G2k" || id === "G2t" || id === "G2tg"
+    || id === "G2tk" || id === "G2s" || id === "G2p";
+}
+
+function fiveBlock(id) {
+  // G2 family: org exhausted red usage; clock remain = tape yellow (G2tg = grey).
+  // Black/yellow hazard stripes stay on Weekly leftover only. G alone explores full 5h tape.
+  const fullTape = id === "G";
+  const v = variants.find((x) => x.id === id);
+  const bar = fullTape
+    ? hazardTape("5-HOUR EXHAUSTED — WAIT UNTIL 5 DEC 19:20", fiveTapeOpts(id))
+    : fiveOrgRedBar();
+  const remain = fullTape ? "tape" : (v?.fiveRemain ?? "yellow");
+  return `
+    <div class="window-block">
+      <p class="window-label">5-hour <span>· exhausted</span></p>
+      ${bar}
+      ${elapsedHTML(FIVE_REMAIN_START, { remain })}
+      <div class="timing"><span>58% elapsed · 2h 49m</span>${fiveTimeoutChip(id)}</div>
+    </div>`;
+}
+
+function weeklyBlock(id) {
+  const tone =
+    (id === "BC" || id === "E" || id === "F" || id === "G") ? " is-wash" : "";
+  let bar;
+  if (isG2Family(id)) {
+    bar = weeklyLeftTapeBar(id);
+  } else if (id === "0") bar = usageBar({ fill: "var(--grey)", mode: "grey-hatch" });
+  else if (id === "BC" || id === "G") bar = usageBar({ fill: "var(--orange)", mode: "lock" });
+  else if (id === "E") bar = usageBar({ fill: "var(--orange)", mode: "lock-field" });
+  else if (id === "F") bar = usageBar({ fill: "var(--orange)", mode: "chicken-wire" });
+  else bar = usageBar({ fill: "var(--orange)", mode: "plain" });
+  const caption = (id === "BC" || id === "E" || id === "F" || id === "G")
+    ? `<p class="caption"><strong>Blocked</strong> · waits on 5-hour</p>`
+    : "";
+  // Weekly elapsed keeps original grey corridor colors (no yellow leftover).
+  return `
+    <div class="window-block${tone}">
+      <p class="window-label">Weekly <span>· blocked</span></p>
+      ${bar}
+      ${elapsedHTML(ELAPSED_FRAC)}
+      <div class="timing"><span>4d 1h left</span><span>resets Tue</span></div>
+      ${caption}
+    </div>`;
+}
+
+/** One Codex card: 5-hour + Weekly separated by a horizontal rule (matches Cards). */
+function codexPairCard(id) {
+  if (!showFive) {
+    return `<div class="quota-card">${weeklyBlock(id)}</div>`;
+  }
+  return `
+    <div class="quota-card">
+      <div class="quota-title">Codex <span>one card</span></div>
+      ${fiveBlock(id)}
+      ${weeklyBlock(id)}
+    </div>`;
+}
+
+function staleCard() {
+  return `
+    <div class="quota-card">
+      <div class="quota-title">Any quota · stale <span>awaiting refresh</span></div>
+      ${usageBar({ fill: "var(--grey)", used: 41, mode: "grey-hatch" })}
+      ${elapsedHTML(0.41)}
+      <div class="timing"><span>last reading</span><span>refresh due</span></div>
+    </div>`;
+}
+
+function normalWeekly() {
+  return `
+    <div class="quota-card">
+      <div class="quota-title">Codex · Weekly <span>spendable</span></div>
+      ${usageBar({ fill: "var(--orange)", mode: "plain" })}
+      ${elapsedHTML(ELAPSED_FRAC)}
+      <div class="timing"><span>4d 1h left</span><span>resets Tue</span></div>
+    </div>`;
+}
+
+function renderRefs() {
+  document.getElementById("refs").innerHTML =
+    normalWeekly() + staleCard();
+}
+
+function renderMatrix() {
+  const matrix = document.getElementById("matrix");
+  matrix.innerHTML = variants.map((v) => `
+    <button type="button" class="variant${selected === v.id ? " is-selected" : ""}" data-id="${v.id}">
+      <div class="variant-head">
+        <h3>${v.title}</h3>
+        <span class="tag ${v.tagClass || ""}">${v.tag}</span>
+      </div>
+      <div class="card-stack">
+        ${codexPairCard(v.id)}
+      </div>
+      <p class="why">${v.why}</p>
+    </button>
+  `).join("");
+
+  matrix.querySelectorAll(".variant").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selected = btn.dataset.id;
+      renderMatrix();
+      renderPick();
+    });
+  });
+}
+
+function renderPick() {
+  const v = variants.find((x) => x.id === selected);
+  document.getElementById("pick").innerHTML =
+    `Selected: <strong>${v.title}</strong> — ${v.why}`;
+}
+
+document.getElementById("theme-seg").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-theme]");
+  if (!btn) return;
+  document.documentElement.dataset.theme = btn.dataset.theme;
+  [...e.currentTarget.querySelectorAll("button")].forEach((b) =>
+    b.classList.toggle("active", b === btn)
+  );
+});
+
+document.getElementById("five-seg").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-five]");
+  if (!btn) return;
+  showFive = btn.dataset.five === "1";
+  [...e.currentTarget.querySelectorAll("button")].forEach((b) =>
+    b.classList.toggle("active", b === btn)
+  );
+  renderRefs();
+  renderMatrix();
+});
+
+renderRefs();
+renderMatrix();
+renderPick();
+</script>

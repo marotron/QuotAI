@@ -22,6 +22,12 @@ struct QuotAIPanelPreviewApp: App {
         .windowResizability(.contentSize)
         .defaultSize(width: 470, height: 720)
 
+        WindowGroup("Blocked sibling · Swift proto", id: BlockedSiblingChromeSceneID.window) {
+            BlockedSiblingChromePrototypeRoot()
+        }
+        .windowResizability(.contentSize)
+        .defaultSize(width: 470, height: 780)
+
         MenuBarExtra {
             PreviewMenuBarPanel(session: session)
                 .modifier(MenuBarWindowChrome())
@@ -197,6 +203,7 @@ private struct PanelPreviewRoot: View {
     @State private var appearance: PreviewAppearance = .system
     @AppStorage("quotaView") private var quotaView: QuotaViewLayout = .cards
     @AppStorage("showPaceChart") private var showPaceChart = true
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(spacing: 0) {
@@ -222,6 +229,12 @@ private struct PanelPreviewRoot: View {
                     Text("Exhausted").tag("Exhausted")
                 }
                 .frame(width: 130)
+
+                Button("Blocked tape…") {
+                    openWindow(id: BlockedSiblingChromeSceneID.window)
+                }
+                .font(.system(size: 11))
+                .help("Open G2 / B+C Swift prototype for blocked sibling chrome")
 
                 Spacer(minLength: 4)
 

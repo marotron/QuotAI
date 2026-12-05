@@ -9,9 +9,12 @@ struct QuotaElapsedSegmentBar: View {
     var elapsedFraction: Double
     var segmentCount: Int
     var awaitingReset: Bool
+    /// Exhausted quota still waiting on reset: paint remaining time solid blocked-tape yellow.
+    var exhaustedRemaining: Bool = false
     /// When set with Settings → Color elapsed by corridor, paint under/over used-% bands.
     var corridorThresholds: PaceAlertThresholds? = nil
 
+    @AppStorage(RingIcon.Reading.timeRemainingKey) private var highlightTimeLeft = false
     @AppStorage("blinkIncompleteElapsedSegments") private var blinkIncomplete = false
     @AppStorage("colorElapsedByCorridor") private var colorByCorridor = false
     @AppStorage(CardsBarMarkerMetrics.showCurrentElapsedKey) private var showCurrentElapsed = true
@@ -29,6 +32,15 @@ struct QuotaElapsedSegmentBar: View {
         colorScheme == .dark
             ? Color(red: 0xa1 / 255, green: 0xa1 / 255, blue: 0xa6 / 255)
             : Color(red: 0x6e / 255, green: 0x6e / 255, blue: 0x73 / 255)
+    }
+
+    /// Same yellow as blocked-sibling leftover tape (`#ffcc33`).
+    private var exhaustedRemainYellow: Color {
+        QuotaBlockedSiblingPalette.tapeBlocked
+    }
+
+    private var showExhaustedRemaining: Bool {
+        exhaustedRemaining && !awaitingReset && elapsedFraction < 1
     }
 
     private var blinkActive: Bool {
@@ -49,7 +61,10 @@ struct QuotaElapsedSegmentBar: View {
 
     var body: some View {
         let count = max(segmentCount, 1)
-        TimelineView(.periodic(from: .now, by: blinkActive ? 1.0 : 3600)) { context in
+        TimelineView(.animation(
+            minimumInterval: blinkActive ? 1.0 : 3600,
+            paused: !blinkActive
+        )) { context in
             let blinkOn = inProgressBlinkOn(at: context.date)
             HStack(spacing: 3) {
                 ForEach(0..<count, id: \.self) { index in
@@ -92,23 +107,45 @@ struct QuotaElapsedSegmentBar: View {
                         index: index,
                         count: count,
                         fillFraction: fraction,
-                        blinkOn: blinkOn
+                        blinkOn: blinkOn,
+                        width: geo.size.width,
+                        height: geo.size.height
                     )
                 } else {
                     Rectangle()
                         .fill(track)
-                    if fraction >= 1 {
+                    if showExhaustedRemaining,
+                       let rem = remainingSlice(index: index, count: count) {
+                        Rectangle()
+                            .fill(exhaustedRemainYellow)
+                            .frame(width: max(geo.size.width * rem.width, 0), height: geo.size.height)
+                            .offset(x: geo.size.width * rem.start)
+                    } else if highlightTimeLeft, !awaitingReset,
+                              let rem = remainingSlice(index: index, count: count) {
                         Rectangle()
                             .fill(fill)
-                            .overlay {
-                                if awaitingReset {
-                                    StripeOverlayLite()
+                            .frame(width: max(geo.size.width * rem.width, 0), height: geo.size.height)
+                            .offset(x: geo.size.width * rem.start)
+                            .opacity(blinkOn ? 1 : 0)
+                    } else if !highlightTimeLeft {
+                        if fraction >= 1 {
+                            Rectangle()
+                                .fill(fill)
+                                .overlay {
+                                    if awaitingReset {
+                                        StripeOverlayLite()
+                                    }
                                 }
-                            }
-                    } else if fraction > 0, blinkOn {
+                        } else if fraction > 0, blinkOn {
+                            Rectangle()
+                                .fill(fill)
+                                .frame(width: max(geo.size.width * fraction, 0))
+                        }
+                    }
+                    if awaitingReset, highlightTimeLeft {
                         Rectangle()
                             .fill(fill)
-                            .frame(width: max(geo.size.width * fraction, 0))
+                            .overlay { StripeOverlayLite() }
                     }
                 }
             }
@@ -118,11 +155,26 @@ struct QuotaElapsedSegmentBar: View {
         .frame(height: 4)
     }
 
+    /// Local 0…1 slice of this segment that sits after the current elapsed mark.
+    private func remainingSlice(index: Int, count: Int) -> (start: CGFloat, width: CGFloat)? {
+        let segStart = Double(index) / Double(count)
+        let segEnd = Double(index + 1) / Double(count)
+        let remStart = max(min(max(elapsedFraction, 0), 1), segStart)
+        guard segEnd > remStart else { return nil }
+        let span = segEnd - segStart
+        guard span > 0 else { return nil }
+        let localStart = (remStart - segStart) / span
+        let localWidth = (segEnd - remStart) / span
+        return (CGFloat(localStart), CGFloat(localWidth))
+    }
+
     private func corridorSegment(
         index: Int,
         count: Int,
         fillFraction: Double,
-        blinkOn: Bool
+        blinkOn: Bool,
+        width: CGFloat,
+        height: CGFloat
     ) -> some View {
         let start = Double(index) / Double(count)
         let end = Double(index + 1) / Double(count)
@@ -135,22 +187,40 @@ struct QuotaElapsedSegmentBar: View {
         let fillStops = gradientStops(from: stops, saturated: true)
         return ZStack(alignment: .leading) {
             LinearGradient(stops: washStops, startPoint: .leading, endPoint: .trailing)
-            if fillFraction >= 1 || (fillFraction > 0 && blinkOn) {
-                GeometryReader { geo in
-                    let full = geo.size.width
-                    let width = max(full * CGFloat(min(max(fillFraction, 0), 1)), 0)
-                    LinearGradient(stops: fillStops, startPoint: .leading, endPoint: .trailing)
-                        .frame(width: full, height: geo.size.height)
-                        .mask(alignment: .leading) {
-                            Rectangle().frame(width: width, height: geo.size.height)
+            if showExhaustedRemaining, let rem = remainingSlice(index: index, count: count) {
+                Rectangle()
+                    .fill(exhaustedRemainYellow)
+                    .frame(width: max(width * rem.width, 0), height: height)
+                    .offset(x: width * rem.start)
+            } else if highlightTimeLeft, !awaitingReset,
+                      let rem = remainingSlice(index: index, count: count),
+                      blinkOn || fillFraction >= 1 {
+                LinearGradient(stops: fillStops, startPoint: .leading, endPoint: .trailing)
+                    .frame(width: width, height: height)
+                    .mask(alignment: .leading) {
+                        HStack(spacing: 0) {
+                            Color.clear.frame(width: max(width * rem.start, 0))
+                            Rectangle().frame(width: max(width * rem.width, 0), height: height)
+                            Spacer(minLength: 0)
                         }
-                        .overlay {
-                            if awaitingReset, fillFraction >= 1 {
-                                StripeOverlayLite()
-                                    .frame(width: width, alignment: .leading)
-                            }
+                    }
+            } else if !highlightTimeLeft, fillFraction >= 1 || (fillFraction > 0 && blinkOn) {
+                let filled = max(width * CGFloat(min(max(fillFraction, 0), 1)), 0)
+                LinearGradient(stops: fillStops, startPoint: .leading, endPoint: .trailing)
+                    .frame(width: width, height: height)
+                    .mask(alignment: .leading) {
+                        Rectangle().frame(width: filled, height: height)
+                    }
+                    .overlay {
+                        if awaitingReset, fillFraction >= 1 {
+                            StripeOverlayLite()
+                                .frame(width: filled, alignment: .leading)
                         }
-                }
+                    }
+            }
+            if awaitingReset, highlightTimeLeft {
+                LinearGradient(stops: fillStops, startPoint: .leading, endPoint: .trailing)
+                    .overlay { StripeOverlayLite() }
             }
         }
     }
@@ -237,13 +307,15 @@ private struct RGB {
 }
 
 private struct StripeOverlayLite: View {
+    var offset: CGFloat = 0
+
     var body: some View {
         Canvas { ctx, size in
             let stripe = Color.white.opacity(0.25)
             let cell: CGFloat = 8
             var path = Path()
-            var x: CGFloat = -cell
-            while x < size.width + cell {
+            var x: CGFloat = -cell * 2 + offset
+            while x < size.width + cell * 2 {
                 path.move(to: CGPoint(x: x, y: 0))
                 path.addLine(to: CGPoint(x: x + cell / 2, y: 0))
                 path.addLine(to: CGPoint(x: x + cell / 2 - size.height, y: size.height))

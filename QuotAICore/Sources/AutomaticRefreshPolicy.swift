@@ -20,3 +20,29 @@ public enum AutomaticRefreshPolicy {
         return end
     }
 }
+
+/// While a quota window is exhausted and waiting on a known future reset, automatic polling
+/// slows to a fixed cadence (early provider-side resets are still catchable) instead of
+/// Fixed/Dynamic/high-usage acceleration. Post-reset pull-forward remains separate.
+public enum ExhaustedQuotaRefresh {
+    public static let intervalWhileExhausted: TimeInterval = 15 * 60
+
+    public static func isWaiting(percentUsed: Double?, periodEnd: Date?, now: Date) -> Bool {
+        guard let used = percentUsed, used.isFinite, used >= 100,
+              let end = periodEnd, end > now else { return false }
+        return true
+    }
+
+    public static func isWaiting(meters: [QuotaMeter], now: Date) -> Bool {
+        meters.contains { isWaiting(percentUsed: $0.percentUsed, periodEnd: $0.periodEnd, now: now) }
+    }
+
+    public static func isWaiting(windows: [CodexQuotaWindow], now: Date) -> Bool {
+        windows.contains { isWaiting(percentUsed: $0.usedPercent, periodEnd: $0.resetsAt, now: now) }
+    }
+
+    /// Exhausted waiting replaces Fixed/Dynamic/high-usage; otherwise keep `base`.
+    public static func interval(base: TimeInterval, waiting: Bool) -> TimeInterval {
+        waiting ? intervalWhileExhausted : base
+    }
+}

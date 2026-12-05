@@ -1,7 +1,8 @@
 import SwiftUI
 import QuotAICore
 
-/// Split-color usage track: white labels over the fill, dark grey over the remainder.
+/// Split-color usage track: white labels over the bright fill, dark grey over the dim side.
+/// Settings → Highlight quota left paints the remaining (right) side; otherwise used (left).
 struct QuotaUsageSplitBar: View {
     var title: String
     var percentUsed: Double?
@@ -12,7 +13,8 @@ struct QuotaUsageSplitBar: View {
     var elapsedFraction: Double? = nil
     var corridorThresholds: PaceAlertThresholds? = nil
 
-    @AppStorage("washUnusedUsageTrack") private var washUnused = false
+    @AppStorage(RingIcon.Reading.quotaRemainingKey) private var highlightQuotaLeft = true
+    @AppStorage("washUnusedUsageTrack") private var washUnused = true
     @AppStorage("showCorridorBorderLines") private var showBorderLines = false
     @AppStorage("corridorMarkerStyle") private var markerStyle = ""
     @AppStorage(CardsBarMarkerMetrics.showCurrentElapsedKey) private var showCurrentElapsed = true
@@ -27,7 +29,8 @@ struct QuotaUsageSplitBar: View {
         usedDisplay.map(ProviderCardPresentation.displayedLeft(usedDisplay:))
     }
 
-    private var fillFraction: CGFloat {
+    /// Used/elapsed boundary as a 0…1 fraction (same edge as rings).
+    private var boundaryFraction: CGFloat {
         guard let percentUsed else { return 0 }
         return CGFloat(ProviderCardPresentation.usageFillFraction(percentUsed))
     }
@@ -56,12 +59,17 @@ struct QuotaUsageSplitBar: View {
             : Color.primary.opacity(0.12)
     }
 
-    private var trackColor: Color {
+    /// Lighter pace wash for the dim (non-highlighted) span.
+    /// Highlight used → wash on the right (unused). Highlight remaining → wash on the left (used).
+    private var dimTrackColor: Color {
         guard washUnused, let mix = ProviderCardPresentation.usageTrackWashMix(for: status) else {
             return neutralTrackColor
         }
         return fillRGB.mixed(with: panelRGB, amount: mix).color
     }
+
+    /// Grey marching stripes are reserved for stale / awaiting refresh.
+    private var showStripes: Bool { awaitingRefresh }
 
     /// Dark grey track-side labels.
     private var trackLabelColor: Color {
@@ -81,6 +89,9 @@ struct QuotaUsageSplitBar: View {
     private var accessibilityAmounts: String {
         let reading = atLastReading ? " at last reading" : ""
         if let usedDisplay, let leftDisplay {
+            if highlightQuotaLeft {
+                return "\(leftDisplay)% left, \(usedDisplay)% used\(reading)"
+            }
             return "\(usedDisplay)% used, \(leftDisplay)% left\(reading)"
         }
         return "unavailable\(reading)"
@@ -99,32 +110,22 @@ struct QuotaUsageSplitBar: View {
     var body: some View {
         GeometryReader { geo in
             let width = geo.size.width
-            let fillWidth = width * fillFraction
+            let boundaryX = width * boundaryFraction
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .fill(trackColor)
+                    .fill(dimTrackColor)
 
                 // Straight progress edge (same as elapsed segment fills). Outer
                 // clip below only rounds the track shell, not the fill frontier.
-                fillLayer(width: fillWidth, height: geo.size.height)
+                fillLayer(boundaryX: boundaryX, totalWidth: width, height: geo.size.height)
 
-                // Keep both rows full-width; mask at the fill edge (narrowing
+                // Keep both rows full-width; mask at the boundary (narrowing
                 // the white row's frame reflows mid-fill labels into a double print).
                 labelRow(foreground: trackLabelColor)
-                    .mask(
-                        HStack(spacing: 0) {
-                            Color.clear.frame(width: max(fillWidth, 0))
-                            Rectangle().fill(.white)
-                        }
-                    )
+                    .mask(labelMask(boundaryX: boundaryX, bright: false))
 
                 labelRow(foreground: .white)
-                    .mask(
-                        HStack(spacing: 0) {
-                            Rectangle().fill(.white).frame(width: max(fillWidth, 0))
-                            Color.clear
-                        }
-                    )
+                    .mask(labelMask(boundaryX: boundaryX, bright: true))
 
             }
             .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
@@ -146,28 +147,63 @@ struct QuotaUsageSplitBar: View {
         }
         .help(helpText)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title) allowance used")
+        .accessibilityLabel(highlightQuotaLeft ? "\(title) allowance left" : "\(title) allowance used")
         .accessibilityValue(accessibilityAmounts)
     }
 
     private var helpText: String {
         let reading = atLastReading ? " at last reading" : ""
         if let usedDisplay, let leftDisplay {
+            if highlightQuotaLeft {
+                return "\(title): \(leftDisplay)% left · \(usedDisplay)% used\(reading)"
+            }
             return "\(title): \(usedDisplay)% used · \(leftDisplay)% left\(reading)"
         }
         return "\(title): unavailable\(reading)"
     }
 
+    /// White over the bright corridor fill; clear over the dim side.
     @ViewBuilder
-    private func fillLayer(width: CGFloat, height: CGFloat) -> some View {
-        ZStack {
+    private func labelMask(boundaryX: CGFloat, bright: Bool) -> some View {
+        let leftIsBright = !highlightQuotaLeft
+        HStack(spacing: 0) {
+            maskChip(show: bright == leftIsBright)
+                .frame(width: max(boundaryX, 0))
+            maskChip(show: bright != leftIsBright)
+        }
+    }
+
+    @ViewBuilder
+    private func maskChip(show: Bool) -> some View {
+        if show {
+            Rectangle().fill(.white)
+        } else {
+            Color.clear
+        }
+    }
+
+    @ViewBuilder
+    private func fillLayer(boundaryX: CGFloat, totalWidth: CGFloat, height: CGFloat) -> some View {
+        let brightWidth = highlightQuotaLeft
+            ? max(totalWidth - boundaryX, 0)
+            : max(boundaryX, 0)
+        let bright = ZStack {
             Rectangle()
                 .fill(fillColor)
-            if awaitingRefresh {
+            if showStripes {
                 StripeOverlay(base: fillColor, reduceMotion: reduceMotion)
             }
         }
-        .frame(width: max(width, 0), height: height)
+        .frame(width: brightWidth, height: height)
+
+        if highlightQuotaLeft {
+            HStack(spacing: 0) {
+                Color.clear.frame(width: max(boundaryX, 0))
+                bright
+            }
+        } else {
+            bright
+        }
     }
 
     private func labelRow(foreground: Color) -> some View {
