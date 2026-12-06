@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## 0.27.4 — 2026-12-06
+
 ### Fixed
 
 - **Hide 5-hour window until started** also treats a shortened Codex countdown as started (used % > 0 **or** remaining under ≈5h, e.g. 4h 55m still at 0%), so tiny first uses are not left hidden behind a floating full-length idle poll.
