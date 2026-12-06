@@ -8,9 +8,6 @@ struct PaceHistoryChart: View {
     var grokThresholds: PaceAlertThresholds
     var series: [PaceHistoryMeterId: [PaceHistorySample]]
     var showOtherModels: Bool
-    /// Precomputed discrepancy clusters (hover tip only; bands live in History → Events).
-    var discrepancyClusters: [CursorDiscrepancyCluster] = []
-    var cursorPeriod: ClosedRange<Date>? = nil
     /// When the Quota Chart window is open but not key, show a focus control.
     var focusDetachedQuotaHistory: (() -> Void)? = nil
     /// Closed Codex 5h→7d ratio records; enrich current-week 5-hour rows.
@@ -112,9 +109,6 @@ struct PaceHistoryChart: View {
     private static let underFill = Color(red: 0x0a / 255, green: 0x84 / 255, blue: 1)
     private static let tertiary = Color(red: 0x8e / 255, green: 0x8e / 255, blue: 0x93 / 255)
     private static let codexBandColor = Color(red: 0x14 / 255, green: 0xb8 / 255, blue: 0xa6 / 255)
-    /// ~1.5pt min band width in elapsed-% space at `plotW`.
-    private var discMinElapsedSpan: Double { Double(1.5 / plotW * 100) }
-
     private enum ChipTitleVisibility {
         case always
         case never
@@ -1188,12 +1182,6 @@ struct PaceHistoryChart: View {
         }
     }
 
-    private func paintedDiscSpan(for cluster: CursorDiscrepancyCluster) -> (lo: Double, hi: Double) {
-        let lo = cluster.elapsedLo
-        let hi = max(cluster.elapsedHi, lo + discMinElapsedSpan)
-        return (lo, min(hi, 100))
-    }
-
     private func chartSpan(for row: CodexAdvancedWindow) -> (lo: Double, hi: Double)? {
         guard let week = displayedCodexWeek, let interval = row.interval else { return nil }
         return CodexFiveHourWeeklyRatioChartSpan.elapsedPercentSpan(
@@ -1219,17 +1207,6 @@ struct PaceHistoryChart: View {
             selectedCodexWindowID = nil
         }
     }
-
-    /// Cluster under the cursor for the hover tip (bands live in History → Events).
-    private func hoverDiscCluster(at elapsed: Double) -> CursorDiscrepancyCluster? {
-        guard !discrepancyClusters.isEmpty else { return nil }
-        let pad = 0.4
-        return discrepancyClusters.first(where: {
-            let span = paintedDiscSpan(for: $0)
-            return elapsed >= span.lo - pad && elapsed <= span.hi + pad
-        })
-    }
-
 
     private static let advancedHistoryMaxHeight: CGFloat = 120
     private static let advancedHistoryRowHeight: CGFloat = 26
@@ -1474,12 +1451,11 @@ struct PaceHistoryChart: View {
         String(Int(n.rounded())) + "%"
     }
 
-    /// Proto tip: Elapsed line → when readings → per-series rows → disc (if any) → over / under.
+    /// Proto tip: Elapsed line → when readings → per-series rows → over / under.
     private func tipView(elapsed: Double) -> some View {
         let t = elapsed / 100
         let values = hoverReadings
         let readings = tipWhenReadings(atElapsed: elapsed, meterIDs: values.map(\.id))
-        let discCluster = hoverDiscCluster(at: elapsed)
         let families = visibleCorridorFamilies
         let showBands = visibleLayers.contains(.over) || visibleLayers.contains(.under)
 
@@ -1513,10 +1489,6 @@ struct PaceHistoryChart: View {
                 .padding(.top, 2)
             }
 
-            if let discCluster {
-                tipDiscSection(discCluster, atElapsed: elapsed)
-            }
-
             if showBands, !families.isEmpty {
                 // Divider between the used list and the corridor bands.
                 Rectangle()
@@ -1543,89 +1515,6 @@ struct PaceHistoryChart: View {
         .fixedSize(horizontal: true, vertical: true)
         .modifier(HoverTipSurface())
         .allowsHitTesting(false)
-    }
-
-    @ViewBuilder
-    private func tipDiscSection(_ cluster: CursorDiscrepancyCluster, atElapsed elapsed: Double) -> some View {
-        let events = tipDiscEvents(in: cluster, atElapsed: elapsed)
-        if !events.isEmpty {
-            Rectangle()
-                .fill(Color.secondary.opacity(0.35))
-                .frame(height: 1)
-                .padding(.top, 6)
-                .padding(.bottom, 4)
-
-            VStack(alignment: .leading, spacing: 2) {
-                ForEach(Array(events.enumerated()), id: \.offset) { _, event in
-                    Text(shortDiscEventLine(event))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
-        }
-    }
-
-    /// Closest event in the cluster to the hover clock, plus its in-cluster neighbors (1–3 rows).
-    private func tipDiscEvents(
-        in cluster: CursorDiscrepancyCluster,
-        atElapsed elapsed: Double
-    ) -> [CursorDiscrepancyEvent] {
-        let ordered = cluster.events.sorted { $0.timestamp < $1.timestamp }
-        guard !ordered.isEmpty else { return [] }
-
-        let pivotIndex: Int = {
-            guard let at = tipDateForDiscMatch(atElapsed: elapsed) else { return 0 }
-            var best = 0
-            var bestDelta = abs(ordered[0].timestamp.timeIntervalSince(at))
-            for i in ordered.indices.dropFirst() {
-                let delta = abs(ordered[i].timestamp.timeIntervalSince(at))
-                if delta < bestDelta {
-                    best = i
-                    bestDelta = delta
-                }
-            }
-            return best
-        }()
-
-        var picked: [CursorDiscrepancyEvent] = []
-        if pivotIndex > 0 {
-            picked.append(ordered[pivotIndex - 1])
-        }
-        picked.append(ordered[pivotIndex])
-        if pivotIndex + 1 < ordered.count {
-            picked.append(ordered[pivotIndex + 1])
-        }
-        return picked
-    }
-
-    private func tipDateForDiscMatch(atElapsed elapsed: Double) -> Date? {
-        // Prefer Cursor billing window — discrepancy meters live there.
-        tipWhenReadings(atElapsed: elapsed)
-            .first(where: { $0.family == nil || $0.family == .cursor })?
-            .at
-            ?? tipWhenReadings(atElapsed: elapsed).first?.at
-    }
-
-    /// Strip-style row, compressed for the tip: `unbilled · other claude-4.5-sonnet 09:18`.
-    private func shortDiscEventLine(_ event: CursorDiscrepancyEvent) -> String {
-        let kind: String = {
-            switch event.kind {
-            case .unbilledActivity: return "unbilled"
-            case .unattributedQuotaChange: return "unattributed"
-            }
-        }()
-        let meter: String = {
-            switch event.meter {
-            case .cursorModels: return "cursor"
-            case .otherModels: return "other"
-            }
-        }()
-        let models = event.displayModelLabel
-        let time = event.timestamp.formatted(.dateTime.hour().minute())
-        if models == "—" {
-            return "\(kind) · \(meter) \(time)"
-        }
-        return "\(kind) · \(meter) \(models) \(time)"
     }
 
     @ViewBuilder

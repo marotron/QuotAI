@@ -2050,6 +2050,8 @@
           `<span class="ago">Elapsed ${elapsed.toFixed(0)}%</span>` +
           `</div>`;
 
+        // Live tip: elapsed / readings / corridors only — discrepancy event lines
+        // moved to History → Events → Discrepancies (0.27.4).
         tip.innerHTML =
           when +
           rows
@@ -2420,9 +2422,10 @@ SERIES_KEYS.push('codex5','codex7'); SERIES.codex5=[[0,0],[8,8],[16,15],[24.67,2
   chart.append(advanced);
   const tabs = advanced.querySelector('.region-tabs');
   const list = advanced.querySelector('.region-samples');
+  // Live Advanced: current-week Codex 5h only. Discrepancies / resets / full 5h
+  // archive live under History → Events (quotas baseline); tip no longer lists disc rows.
   const groups = [
-    { name: 'Discrepancies', key: 'disc', color: '#7c3aed', rows: ['Unattributed · Cursor Models · 28 Nov 16:30', 'Unattributed · Cursor Models · 28 Nov 23:26'], spans: [[28, 31]] },
-    { name: 'Codex 5-hour windows', key: 'codexWindows', color: '#14b8a6', rows: ['28 Nov 16:28 – 21:28 · 58% used', '29 Nov 21:03 – 30 Nov 02:03 · 65% used', '30 Nov 08:58 – 13:58 · 100% used'], spans: [[0, 2.1]] },
+    { name: '5-hour windows', key: 'codexWindows', color: '#14b8a6', rows: ['28 Nov 16:28 – 21:28 · 58% used', '29 Nov 21:03 – 30 Nov 02:03 · 65% used', '30 Nov 08:58 – 13:58 · 100% used'], spans: [[0, 2.1]] },
   ];
   const svg = chart.querySelector('.chart-host svg');
   const axis = svg.querySelector('.axis');

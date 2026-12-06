@@ -28,6 +28,8 @@ Candidate decision 2026-12-04 (0.27.0-rc.3). `QuotaHistoryModel.selectEventsTab`
 
 Candidate decision 2026-12-05 (0.27.3). `ensureResetBrowsed` keeps the browsed window only when `hostsResets` is true; otherwise it browses `windowMatching` for the first (newest) reset event that has a saved curve, then falls back to current/first Cursor Models.
 
+Candidate decision 2026-12-06 (0.27.4). Live `PaceHistoryChart` no longer takes or tips discrepancy clusters. `HistoryChartWell` tip appends discrepancy event lines while Events → Discrepancies is open, using `eventsDiscrepancyClustersForBrowsed` (same clusters as soft purple bands).
+
 Candidate decision 2026-12-04 (0.27.0-rc.4). Expanding a collapsed Events → 5-hour week header calls `browseFiveHourWeek` (browse that curve, clear row highlight). Soft teal bands use the browsed week’s list-group rows, not every archive row that merely intersects the period.
 
 Candidate decision 2026-12-04 (0.27.0-rc.5). Events → Discrepancies: selecting a cluster row does not expand children (chevron-only); the selected badge includes the chevron. Selecting a child event still reveals its cluster.

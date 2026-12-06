@@ -753,6 +753,7 @@ struct HistoryChartWell: View {
     private func tipView(elapsed: Double) -> some View {
         let values = hoverReadings(at: elapsed)
         let readings = tipWhenReadings(atElapsed: elapsed, meterIDs: values.map(\.window.id.meter))
+        let discCluster = hoverDiscCluster(at: elapsed)
 
         return VStack(alignment: .leading, spacing: 0) {
             Text("Elapsed \(Int(elapsed.rounded()))%")
@@ -787,6 +788,10 @@ struct HistoryChartWell: View {
                 .padding(.top, 2)
             }
 
+            if let discCluster {
+                tipDiscSection(discCluster, atElapsed: elapsed)
+            }
+
             if values.contains(where: \.approximate) {
                 Text("* Estimated")
                     .font(.system(size: 9))
@@ -802,6 +807,100 @@ struct HistoryChartWell: View {
         .fixedSize(horizontal: true, vertical: true)
         .modifier(HistoryHoverTipSurface())
         .allowsHitTesting(false)
+    }
+
+    /// Cluster under the cursor while Events → Discrepancies is open.
+    private func hoverDiscCluster(at elapsed: Double) -> CursorDiscrepancyCluster? {
+        let clusters = eventsDiscrepancyClustersForBrowsed
+        guard !clusters.isEmpty else { return nil }
+        let pad = 0.4
+        return clusters.first { cluster in
+            let lo = cluster.elapsedLo
+            let hi = max(cluster.elapsedHi, lo + Self.discMinElapsedSpan)
+            return elapsed >= lo - pad && elapsed <= min(hi, 100) + pad
+        }
+    }
+
+    @ViewBuilder
+    private func tipDiscSection(_ cluster: CursorDiscrepancyCluster, atElapsed elapsed: Double) -> some View {
+        let events = tipDiscEvents(in: cluster, atElapsed: elapsed)
+        if !events.isEmpty {
+            Rectangle()
+                .fill(Color.secondary.opacity(0.35))
+                .frame(height: 1)
+                .padding(.top, 6)
+                .padding(.bottom, 4)
+
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Array(events.enumerated()), id: \.offset) { _, event in
+                    Text(shortDiscEventLine(event))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        }
+    }
+
+    /// Closest event in the cluster to the hover clock, plus its in-cluster neighbors (1–3 rows).
+    private func tipDiscEvents(
+        in cluster: CursorDiscrepancyCluster,
+        atElapsed elapsed: Double
+    ) -> [CursorDiscrepancyEvent] {
+        let ordered = cluster.events.sorted { $0.timestamp < $1.timestamp }
+        guard !ordered.isEmpty else { return [] }
+
+        let pivotIndex: Int = {
+            guard let at = tipDateForDiscMatch(atElapsed: elapsed) else { return 0 }
+            var best = 0
+            var bestDelta = abs(ordered[0].timestamp.timeIntervalSince(at))
+            for i in ordered.indices.dropFirst() {
+                let delta = abs(ordered[i].timestamp.timeIntervalSince(at))
+                if delta < bestDelta {
+                    best = i
+                    bestDelta = delta
+                }
+            }
+            return best
+        }()
+
+        var picked: [CursorDiscrepancyEvent] = []
+        if pivotIndex > 0 {
+            picked.append(ordered[pivotIndex - 1])
+        }
+        picked.append(ordered[pivotIndex])
+        if pivotIndex + 1 < ordered.count {
+            picked.append(ordered[pivotIndex + 1])
+        }
+        return picked
+    }
+
+    private func tipDateForDiscMatch(atElapsed elapsed: Double) -> Date? {
+        tipWhenReadings(atElapsed: elapsed, meterIDs: [.cursor, .other])
+            .first(where: { $0.family == nil || $0.family == .cursor })?
+            .at
+            ?? tipWhenReadings(atElapsed: elapsed, meterIDs: [.cursor, .other]).first?.at
+    }
+
+    /// Strip-style row for the tip: `unbilled · other claude-4.5-sonnet 09:18`.
+    private func shortDiscEventLine(_ event: CursorDiscrepancyEvent) -> String {
+        let kind: String = {
+            switch event.kind {
+            case .unbilledActivity: return "unbilled"
+            case .unattributedQuotaChange: return "unattributed"
+            }
+        }()
+        let meter: String = {
+            switch event.meter {
+            case .cursorModels: return "cursor"
+            case .otherModels: return "other"
+            }
+        }()
+        let models = event.displayModelLabel
+        let time = event.timestamp.formatted(.dateTime.hour().minute())
+        if models == "—" {
+            return "\(kind) · \(meter) \(time)"
+        }
+        return "\(kind) · \(meter) \(models) \(time)"
     }
 
     private func tipWhenReadings(
@@ -975,9 +1074,10 @@ struct HistoryChartWell: View {
         }
     }
 
-    /// Soft purple bands for discrepancy clusters on the browsed Cursor/Other period.
-    private var eventsSoftDiscrepancySpans: [(id: String, lo: Double, hi: Double)] {
-        guard history.eventsTab == .discrepancies,
+    /// Clusters for soft bands + hover tip on the browsed Cursor/Other period (Discrepancies tab).
+    private var eventsDiscrepancyClustersForBrowsed: [CursorDiscrepancyCluster] {
+        guard history.mode == .events,
+              history.eventsTab == .discrepancies,
               let window = history.browsedCursorFamily,
               let end = window.end ?? window.trace?.last.timestamp,
               end > window.id.start
@@ -988,7 +1088,12 @@ struct HistoryChartWell: View {
             events: events,
             periodStart: window.id.start,
             periodEnd: end
-        ).map { cluster in
+        )
+    }
+
+    /// Soft purple bands for discrepancy clusters on the browsed Cursor/Other period.
+    private var eventsSoftDiscrepancySpans: [(id: String, lo: Double, hi: Double)] {
+        eventsDiscrepancyClustersForBrowsed.map { cluster in
             (
                 cluster.id,
                 cluster.elapsedLo,

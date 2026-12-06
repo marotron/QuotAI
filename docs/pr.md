@@ -38,6 +38,8 @@ Follow-up 2026-12-04 (0.27.0-rc.3): Events tab click clears the row selection, r
 
 Follow-up 2026-12-05 (0.27.3): Events → Resets tab keeps the browsed curve only when it already hosts mid-window resets; otherwise it browses the newest reset’s saved window (else current Cursor Models) so amber soft bands appear without requiring a row click.
 
+Follow-up 2026-12-06 (0.27.4 candidate): Live pace hover tip no longer lists discrepancy event rows. History → Events → Discrepancies chart hover tip shows the cluster under the cursor (1–3 nearest `unattributed` / `unbilled` lines), matching the soft purple bands.
+
 Follow-up 2026-12-04 (0.27.0-rc.4): Expanding a collapsed Events → 5-hour week header browses that weekly curve and soft-plots that group’s rows with no row highlight; soft teal bands follow the browsed week’s list membership (not every geometrically overlapping archive window).
 
 Follow-up 2026-12-04 (0.27.0-rc.5): Events → Discrepancies cluster rows select without expanding; chevron-only expand/collapse; selected badge includes the chevron.

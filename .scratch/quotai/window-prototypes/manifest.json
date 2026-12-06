@@ -235,7 +235,7 @@
       "quotas": "7671cacaf47d0ba7c4eb2012992f532d451f07c825f9a136e4c6f3b3255bbd4f"
     },
     "question": "Live current-week 5h only; History Events for full archives; notice deep-links into Events?",
-    "status": "approved 2026-12-04; native on feature/history-events-mode (0.27.0-rc.1); baseline promote after dogfood"
+    "status": "promoted 2026-12-06 into baselines/dropdown + baselines/quotas (0.27.4-rc.1 lineage)"
   },
   "historyEventsWindowRegionsExperiment": {
     "date": "2026-12-04",
@@ -243,6 +243,25 @@
     "lineage": "experiments/history-events-mode/index.html",
     "question": "Paint all 5h bands for the browsed weekly curve (Live parity); group Events 5h list by weekly chart window (A/B/C)?",
     "decision": "Approved B (collapsible weeks) + Live soft/selected band styling; native 0.27.0-rc.2",
-    "status": "approved 2026-12-04; native on feature/history-events-mode"
+    "status": "promoted 2026-12-06 into baselines/quotas Events soft bands (seeded)"
+  },
+  "discrepancyHoverTipHistory": {
+    "candidate": "0.27.4-rc.1",
+    "date": "2026-12-06",
+    "references": [
+      "baselines/dropdown/index.html",
+      "baselines/quotas/index.html"
+    ],
+    "baselineSHA256": {
+      "dropdown": "a8267129ffd278ed353dc33ff719f19728cedcb2ff4a109e7b16bf911f43b339",
+      "quotas": "94f5352af4314dc8c9cc93042735b88aaf1a17482c7761ce6bca11118bd089a6"
+    },
+    "sources": {
+      "QuotAI/PaceHistoryChart.swift": "40ae26091de59200a23faf372d67d680f77bfd42f4ebebb0a23bac0ccc298140",
+      "QuotAI/QuotaHistoryView.swift": "e465efa988166fcf925e2645a869efbdbd3ca45b38b60d404f63bc7c0015f242",
+      "QuotAI/MenuBarWindowPanel.swift": "3e008f81428be78b2d11929b8701aaedfcf06d76c467508d5bc3bf6ac04b674c"
+    },
+    "decision": "Live pace tip drops discrepancy event rows; History → Events → Discrepancies tip shows 1–3 nearest unattributed/unbilled lines under the soft purple cluster.",
+    "verification": "make test passed on fix/discrepancy-hover-tip-history. Browser baselines updated; native dogfood of tip placement pending."
   }
 }
