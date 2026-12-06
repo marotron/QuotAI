@@ -610,7 +610,6 @@ struct MenuBarWindowPanel: View {
         let observations = store.codexHistoryObservations
         let weeks = CodexWeeklyHistoryPeriod.history(records: observations, live: weekly)
         let currentWeek = store.codexCurrentWeek
-        let cursorPeriod = cursorChartPeriod
         let accountID = store.codex.activeAccountID
         return VStack(alignment: .leading, spacing: 0) {
             PaceHistoryChart(
@@ -618,8 +617,6 @@ struct MenuBarWindowPanel: View {
                 grokThresholds: grokThresholds,
                 series: historySeries,
                 showOtherModels: showOtherModels,
-                discrepancyClusters: discrepancyClustersForChart(in: cursorPeriod),
-                cursorPeriod: cursorPeriod,
                 // Detached → Focus chart only while the Quota Chart is not key.
                 focusDetachedQuotaHistory: historyBrowser.showsFocusDetachedChartControl
                     ? { MenuBarActivationPolicy.focusQuotaChartWindow() }
@@ -702,15 +699,6 @@ struct MenuBarWindowPanel: View {
               let end = store.cursorModels.periodEnd ?? store.otherModels.periodEnd,
               start < end else { return nil }
         return start...end
-    }
-
-    private func discrepancyClustersForChart(in period: ClosedRange<Date>?) -> [CursorDiscrepancyCluster] {
-        guard store.discrepancyDetectionEnabled, let period else { return [] }
-        return CursorDiscrepancyClusterer.cluster(
-            events: store.cursorDiscrepancyEvents,
-            periodStart: period.lowerBound,
-            periodEnd: period.upperBound
-        )
     }
 
     /// Live Cards/list windows: meter id + billing `periodStart` for notice relevance.

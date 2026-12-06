@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Discrepancy hover-tip rows (`unattributed` / `unbilled` …) move from the Live pace chart to History → Events → **Discrepancies** (same cluster under the cursor, 1–3 nearest events).
+
 ## 0.27.3 — 2026-12-05
 
 ### Fixed
