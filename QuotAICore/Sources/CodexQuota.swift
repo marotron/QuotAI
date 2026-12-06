@@ -183,7 +183,7 @@ public enum CodexFiveHourResetRefresh {
         var soonest: Date?
         for window in windows {
             guard CodexFiveHourWeeklyRatioWindows.isApproximateShortWindow(window),
-                  !CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(window),
+                  !CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(window, at: now),
                   let reset = window.resetsAt,
                   reset.timeIntervalSinceReferenceDate.isFinite
             else { continue }
@@ -219,7 +219,7 @@ public enum CodexFiveHourLockoutReveal {
     /// True when this window should show lockout recovery instead of ordinary quota fill.
     public static func isActive(_ window: CodexQuotaWindow, now: Date = Date()) -> Bool {
         guard CodexFiveHourWeeklyRatioWindows.isApproximateShortWindow(window),
-              !CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(window),
+              !CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(window, at: now),
               let used = window.usedPercent, used >= 100,
               let reset = window.resetsAt, reset > now,
               reset.timeIntervalSinceReferenceDate.isFinite

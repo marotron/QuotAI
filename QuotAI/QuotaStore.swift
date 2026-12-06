@@ -982,7 +982,7 @@ final class QuotaStore: ObservableObject {
             return
         }
         let weeklyHistory = week.map { paceHistoryStore.weeklySeries(for: $0, accountID: accountID) } ?? []
-        let samples = anchoredWindows.filter { !CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow($0) }
+        let samples = anchoredWindows.filter { !CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow($0, at: stamp) }
             .compactMap { window -> PaceHistorySample? in
                 guard var sample = window.paceHistorySample(at: stamp) else { return nil }
                 sample.accountID = accountID

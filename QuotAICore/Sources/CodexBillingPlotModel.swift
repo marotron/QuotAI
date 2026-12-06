@@ -143,7 +143,7 @@ public enum CodexBillingPlotModel {
                   let resetsAt = window.resetsAt,
                   let used = window.usedPercent
             else { continue }
-            if kind == .short, CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(window) {
+            if kind == .short, CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(window, at: asOf) {
                 continue
             }
             let start = resetsAt.addingTimeInterval(-duration)
