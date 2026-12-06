@@ -2,9 +2,19 @@
 
 ## [Unreleased]
 
+## 0.27.4 — 2026-12-06
+
+### Fixed
+
+- **Hide 5-hour window until started** also treats a shortened Codex countdown as started (used % > 0 **or** remaining under ≈5h, e.g. 4h 55m still at 0%), so tiny first uses are not left hidden behind a floating full-length idle poll.
+
 ### Changed
 
 - Discrepancy hover-tip rows (`unattributed` / `unbilled` …) move from the Live pace chart to History → Events → **Discrepancies** (same cluster under the cursor, 1–3 nearest events).
+
+- Panel header uses one 6 pt gap for layout icons, dividers, and the version chip (selected backgrounds no longer sit flush).
+
+- Cards provider headers keep monochrome (primary) lab avatars; List meters and the pace chart keep series tones.
 
 ## 0.27.3 — 2026-12-05
 

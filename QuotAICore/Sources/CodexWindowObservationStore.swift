@@ -495,7 +495,8 @@ public final class CodexWindowObservationStore: @unchecked Sendable {
         for window in windows {
             // Codex starts the ≈5h window on first use; idle polls drift resetsAt with 0% used.
             // Do not invent short-window history from that floating countdown (same rule as 5h→7d).
-            if CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(window) || window.hasFloatingWeeklyReset(at: stamp) {
+            if CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(window, at: stamp)
+                || window.hasFloatingWeeklyReset(at: stamp) {
                 continue
             }
             let previous = records.last {
@@ -560,16 +561,13 @@ public final class CodexWindowObservationStore: @unchecked Sendable {
         records = kept
     }
 
-    /// Idle ≈5h observations (used % ≤ 0 / missing) from floating pre-start polls.
+    /// Idle ≈5h observations (used % ≤ 0 / missing with a full-length countdown) from pre-start polls.
     static func isIdleUnstartedShortRecord(_ record: CodexWindowObservationRecord) -> Bool {
-        guard let duration = record.durationSeconds, duration > 0, duration.isFinite else {
-            return false
-        }
-        let target = CodexFiveHourWeeklyRatioWindows.shortTarget
-        let tol = CodexFiveHourWeeklyRatioWindows.durationTolerance
-        guard abs(duration - target) / target <= tol else { return false }
-        guard let used = record.usedPercent, used.isFinite else { return true }
-        return used <= 0
+        let window = CodexQuotaWindow(
+            id: record.windowID, bucketName: record.bucketName, slot: "",
+            usedPercent: record.usedPercent, duration: record.durationSeconds, resetsAt: record.resetsAt
+        )
+        return CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(window, at: record.observedAt)
     }
 
     private static func isFloatingWeeklyRecord(_ record: CodexWindowObservationRecord) -> Bool {

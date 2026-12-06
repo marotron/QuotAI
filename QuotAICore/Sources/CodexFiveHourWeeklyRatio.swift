@@ -142,7 +142,7 @@ public enum CodexFiveHourWeeklyRatioWindows {
         for windowID: CodexQuotaWindow.ID, in windows: [CodexQuotaWindow], at now: Date
     ) -> Date? {
         guard let pair = selectPair(from: windows), pair.short.id == windowID,
-              !isUnstartedShortWindow(pair.short),
+              !isUnstartedShortWindow(pair.short, at: now),
               let shortEnd = pair.short.resetsAt, let shortDuration = pair.short.duration,
               let weeklyEnd = pair.long.resetsAt,
               shortEnd.timeIntervalSinceReferenceDate.isFinite, weeklyEnd.timeIntervalSinceReferenceDate.isFinite,
@@ -175,9 +175,9 @@ public enum CodexFiveHourWeeklyRatioWindows {
     }
 
     public static func menuBarSplitLayout(
-        short: CodexQuotaWindow, hideUnstartedShort: Bool, expandIdle: Bool
+        short: CodexQuotaWindow, hideUnstartedShort: Bool, expandIdle: Bool, at now: Date = Date()
     ) -> MenuBarSplitLayout {
-        guard isUnstartedShortWindow(short) else { return .split(showShort: true) }
+        guard isUnstartedShortWindow(short, at: now) else { return .split(showShort: true) }
         return expandIdle ? .fullWeekly : .split(showShort: !hideUnstartedShort)
     }
 
@@ -187,20 +187,32 @@ public enum CodexFiveHourWeeklyRatioWindows {
         return abs(duration - shortTarget) / shortTarget <= durationTolerance
     }
 
-    /// Codex does not start the ≈5h window until first use; idle polls often report 0% (or missing) used.
-    public static func isUnstartedShortWindow(_ window: CodexQuotaWindow) -> Bool {
+    /// Idle floating polls keep remaining ≈ full duration; first use anchors a shorter countdown.
+    /// Slack absorbs a few seconds of response/eval latency without treating idle as started.
+    public static let shortStartedRemainingSlack: TimeInterval = 60
+
+    /// Codex does not start the ≈5h window until first use; idle polls often report 0% (or missing)
+    /// used with a floating full-length countdown. Treat as started once used % > 0 **or** remaining
+    /// time is materially under the window length (e.g. 4h 55m left).
+    public static func isUnstartedShortWindow(_ window: CodexQuotaWindow, at now: Date = Date()) -> Bool {
         guard isApproximateShortWindow(window) else { return false }
-        guard let used = window.usedPercent, used.isFinite else { return true }
-        return used <= 0
+        if let used = window.usedPercent, used.isFinite, used > 0 { return false }
+        guard let duration = window.duration, let end = window.resetsAt,
+              duration > 0, duration.isFinite,
+              end.timeIntervalSinceReferenceDate.isFinite
+        else { return true }
+        let remaining = end.timeIntervalSince(now)
+        return remaining + shortStartedRemainingSlack >= duration
     }
 
     /// Menu-bar / dropdown display set. Refresh rules and billing math keep the raw list.
     public static func displayWindows(
         _ windows: [CodexQuotaWindow],
-        hideUnstartedShort: Bool
+        hideUnstartedShort: Bool,
+        at now: Date = Date()
     ) -> [CodexQuotaWindow] {
         guard hideUnstartedShort else { return windows }
-        return windows.filter { !isUnstartedShortWindow($0) }
+        return windows.filter { !isUnstartedShortWindow($0, at: now) }
     }
 
     private static func nearest(
@@ -244,8 +256,9 @@ enum CodexRatioWeeklyBaseline {
     }
 }
 
-/// In-memory observer: opens only after short-window usage > 0 (Codex starts the 5h window on first use),
-/// closes when that window's `resetsAt` changes. Idle floating `resetsAt` values are ignored.
+/// In-memory observer: opens after the short window starts (used % > 0 or shortened countdown;
+/// Codex starts the 5h window on first use), closes when that window's `resetsAt` changes.
+/// Idle floating full-length `resetsAt` values are ignored.
 public final class CodexFiveHourWeeklyRatioTracker: @unchecked Sendable {
     private struct OpenPeriod {
         var accountID: String?
@@ -288,7 +301,7 @@ public final class CodexFiveHourWeeklyRatioTracker: @unchecked Sendable {
            !CodexWindowObservationClassifier.anchorsMatch(current.shortResetsAt, shortReset) {
             if stamp < current.shortResetsAt {
                 // An idle response cannot close an active window early.
-                guard !CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(pair.short) else { return nil }
+                guard !CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(pair.short, at: stamp) else { return nil }
                 // An active schedule correction supersedes the previous anchor.
                 open = Self.startIfActive(pair: pair, accountID: accountID, at: stamp, weeklyHistory: weeklyHistory)
                 return nil
@@ -303,7 +316,7 @@ public final class CodexFiveHourWeeklyRatioTracker: @unchecked Sendable {
             return nil
         }
 
-        if !CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(pair.short) {
+        if !CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(pair.short, at: stamp) {
             applyObservation(pair: pair, at: stamp)
         }
         return nil
@@ -352,11 +365,18 @@ public final class CodexFiveHourWeeklyRatioTracker: @unchecked Sendable {
         weeklyHistory: [PaceHistorySample]
     ) -> OpenPeriod? {
         guard let shortReset = pair.short.resetsAt, shortReset >= stamp,
-              let shortUsed = pair.short.usedPercent,
-              shortUsed.isFinite,
-              shortUsed > 0
+              !CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(pair.short, at: stamp)
         else { return nil }
-        var missing = false
+        let shortUsed: Double
+        let missingUsageFromShort: Bool
+        if let used = pair.short.usedPercent, used.isFinite {
+            shortUsed = max(0, used)
+            missingUsageFromShort = false
+        } else {
+            shortUsed = 0
+            missingUsageFromShort = true
+        }
+        var missing = missingUsageFromShort
         let weekly: Double?
         if let used = pair.long.usedPercent, used.isFinite {
             weekly = used

@@ -560,12 +560,11 @@ struct ProviderAllowanceCard<HeaderTrailing: View, Content: View, Notice: View>:
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
-                Image(nsImage: BarIcon.tintedAvatar(
-                    avatar,
-                    ink: NSColor.labelColor,
-                    pointSize: 12
-                ))
-                .frame(width: 12, height: 12)
+                Image(nsImage: BarIcon.templateAvatar(avatar, pointSize: 12))
+                    .renderingMode(.template)
+                    .foregroundStyle(Color.primary)
+                    .frame(width: 12, height: 12)
+                    .accessibilityHidden(true)
                 Text(title)
                     .font(.system(size: 10, weight: .semibold))
                     .lineLimit(1)

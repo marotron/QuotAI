@@ -155,7 +155,8 @@ struct MenuBarWindowPanel: View {
     }
 
     private var statusRow: some View {
-        HStack(spacing: 5) {
+        // One spacing for refresh · freshness · layout icons · version (dividers are bare 1pt).
+        HStack(spacing: Self.statusToolbarSpacing) {
             Button {
                 guard !store.isRefreshingAll, !store.isRefreshing, !store.codex.isRefreshing else { return }
                 Task { await store.refresh(.all) }
@@ -202,6 +203,7 @@ struct MenuBarWindowPanel: View {
             Spacer(minLength: 4)
             statusDivider
             quotaLayoutControls
+            statusDivider
             VersionChangelogButton(idleForeground: secondaryText)
         }
         .font(.system(size: 10))
@@ -211,15 +213,18 @@ struct MenuBarWindowPanel: View {
         .frame(minHeight: 20)
     }
 
+    /// Gap between header toolbar peers (icons, dividers, version chip).
+    private static let statusToolbarSpacing: CGFloat = 6
+
     private var statusDivider: some View {
-        Rectangle().fill(divider).frame(width: 1, height: 12).padding(.horizontal, 2)
+        Rectangle().fill(divider).frame(width: 1, height: 12)
             .accessibilityHidden(true)
     }
 
     /// List / Cards / Pace chart / History — between freshness and version; display-only (no refresh).
     private var quotaLayoutControls: some View {
-        HStack(spacing: 4) {
-            HStack(spacing: 4) {
+        HStack(spacing: Self.statusToolbarSpacing) {
+            HStack(spacing: Self.statusToolbarSpacing) {
                 quotaLayoutButton(
                     layout: .list,
                     icon: .system("list.bullet"),
@@ -236,7 +241,6 @@ struct MenuBarWindowPanel: View {
 
             quotaChartToggleButton
             quotaHistoryHeaderButton
-            statusDivider
         }
     }
 

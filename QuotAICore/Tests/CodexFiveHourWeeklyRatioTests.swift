@@ -92,12 +92,13 @@ final class CodexFiveHourWeeklyRatioTests: XCTestCase {
 
     func testEarlierWeeklyResetIgnoresIdleAndUnrelatedWindows() {
         var short = window(id: "codex.secondary", slot: "secondary", used: 0,
-            duration: shortDuration, resetsAt: t0.addingTimeInterval(12_600))
+            duration: shortDuration, resetsAt: t0.addingTimeInterval(shortDuration))
         var weekly = window(id: "codex.primary", slot: "primary", used: 70,
             duration: longDuration, resetsAt: t0.addingTimeInterval(180))
         XCTAssertNil(CodexFiveHourWeeklyRatioWindows.earlierWeeklyReset(
             for: short.id, in: [short, weekly], at: t0))
         short.usedPercent = 68
+        short.resetsAt = t0.addingTimeInterval(12_600)
         XCTAssertEqual(CodexFiveHourWeeklyRatioWindows.earlierWeeklyReset(
             for: short.id, in: [short, weekly], at: t0), weekly.resetsAt)
         weekly.id = "research.primary"
@@ -124,12 +125,17 @@ final class CodexFiveHourWeeklyRatioTests: XCTestCase {
         XCTAssertEqual(pair?.short.id, short.id)
         XCTAssertEqual(pair?.long.id, weekly.id)
         XCTAssertNil(CodexFiveHourWeeklyRatioWindows.menuBarSplitPair(from: [extraShort, weekly]))
-        let visible = CodexFiveHourWeeklyRatioWindows.displayWindows(windows, hideUnstartedShort: true)
+        let visible = CodexFiveHourWeeklyRatioWindows.displayWindows(
+            windows, hideUnstartedShort: true, at: t0
+        )
         XCTAssertNil(CodexFiveHourWeeklyRatioWindows.menuBarSplitPair(from: visible))
     }
 
     func testIdleMenuBarLayoutCanExpandOrKeepEitherSplitPresentation() {
-        let idle = window(id: "codex.primary", slot: "primary", used: 0, duration: shortDuration, resetsAt: nil)
+        let idle = window(
+            id: "codex.primary", slot: "primary", used: 0, duration: shortDuration,
+            resetsAt: t0.addingTimeInterval(shortDuration)
+        )
         var unavailable = idle
         unavailable.usedPercent = nil
         var started = idle
@@ -137,14 +143,14 @@ final class CodexFiveHourWeeklyRatioTests: XCTestCase {
 
         for hide in [false, true] {
             XCTAssertEqual(CodexFiveHourWeeklyRatioWindows.menuBarSplitLayout(
-                short: idle, hideUnstartedShort: hide, expandIdle: true), .fullWeekly)
+                short: idle, hideUnstartedShort: hide, expandIdle: true, at: t0), .fullWeekly)
             XCTAssertEqual(CodexFiveHourWeeklyRatioWindows.menuBarSplitLayout(
-                short: unavailable, hideUnstartedShort: hide, expandIdle: true), .fullWeekly)
+                short: unavailable, hideUnstartedShort: hide, expandIdle: true, at: t0), .fullWeekly)
             XCTAssertEqual(CodexFiveHourWeeklyRatioWindows.menuBarSplitLayout(
-                short: idle, hideUnstartedShort: hide, expandIdle: false), .split(showShort: !hide))
+                short: idle, hideUnstartedShort: hide, expandIdle: false, at: t0), .split(showShort: !hide))
             for expand in [false, true] {
                 XCTAssertEqual(CodexFiveHourWeeklyRatioWindows.menuBarSplitLayout(
-                    short: started, hideUnstartedShort: hide, expandIdle: expand), .split(showShort: true))
+                    short: started, hideUnstartedShort: hide, expandIdle: expand, at: t0), .split(showShort: true))
             }
         }
     }
@@ -166,11 +172,11 @@ final class CodexFiveHourWeeklyRatioTests: XCTestCase {
         )
         let raw = [short, long]
         XCTAssertEqual(
-            CodexFiveHourWeeklyRatioWindows.displayWindows(raw, hideUnstartedShort: false).map(\.id),
+            CodexFiveHourWeeklyRatioWindows.displayWindows(raw, hideUnstartedShort: false, at: t0).map(\.id),
             ["codex.primary", "codex.secondary"]
         )
         XCTAssertEqual(
-            CodexFiveHourWeeklyRatioWindows.displayWindows(raw, hideUnstartedShort: true).map(\.id),
+            CodexFiveHourWeeklyRatioWindows.displayWindows(raw, hideUnstartedShort: true, at: t0).map(\.id),
             ["codex.secondary"]
         )
     }
@@ -191,9 +197,48 @@ final class CodexFiveHourWeeklyRatioTests: XCTestCase {
             resetsAt: t0.addingTimeInterval(longDuration)
         )
         XCTAssertEqual(
-            CodexFiveHourWeeklyRatioWindows.displayWindows([short, long], hideUnstartedShort: true).map(\.id),
+            CodexFiveHourWeeklyRatioWindows.displayWindows(
+                [short, long], hideUnstartedShort: true, at: t0
+            ).map(\.id),
             ["codex.primary", "codex.secondary"]
         )
+    }
+
+    func testDisplayWindowsKeepsShortWhenCountdownUnderFullDuration() {
+        // 4h 55m remaining with 0% used → Codex already anchored the short window.
+        let short = window(
+            id: "codex.primary",
+            slot: "primary",
+            used: 0,
+            duration: shortDuration,
+            resetsAt: t0.addingTimeInterval(shortDuration - 5 * 60)
+        )
+        let long = window(
+            id: "codex.secondary",
+            slot: "secondary",
+            used: 28,
+            duration: longDuration,
+            resetsAt: t0.addingTimeInterval(longDuration)
+        )
+        XCTAssertFalse(CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(short, at: t0))
+        XCTAssertEqual(
+            CodexFiveHourWeeklyRatioWindows.displayWindows(
+                [short, long], hideUnstartedShort: true, at: t0
+            ).map(\.id),
+            ["codex.primary", "codex.secondary"]
+        )
+    }
+
+    func testUnstartedShortKeepsNearFullCountdownAsIdle() {
+        let slack = CodexFiveHourWeeklyRatioWindows.shortStartedRemainingSlack
+        let short = window(
+            id: "codex.primary",
+            slot: "primary",
+            used: 0,
+            duration: shortDuration,
+            resetsAt: t0.addingTimeInterval(shortDuration - slack + 1)
+        )
+        XCTAssertTrue(CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(short, at: t0))
     }
 
     func testUnstartedShortTreatsMissingUsageAsIdle() {
@@ -204,7 +249,7 @@ final class CodexFiveHourWeeklyRatioTests: XCTestCase {
             duration: shortDuration,
             resetsAt: t0.addingTimeInterval(shortDuration)
         )
-        XCTAssertTrue(CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(short))
+        XCTAssertTrue(CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(short, at: t0))
         XCTAssertFalse(
             CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(
                 window(
@@ -213,7 +258,8 @@ final class CodexFiveHourWeeklyRatioTests: XCTestCase {
                     used: 0,
                     duration: longDuration,
                     resetsAt: t0.addingTimeInterval(longDuration)
-                )
+                ),
+                at: t0
             )
         )
     }

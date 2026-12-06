@@ -172,7 +172,8 @@ final class CodexQuotaTests: XCTestCase {
     }
 
     func testIdleFiveHourWindowDoesNotAnticipateResetRefresh() {
-        let idle = window("primary", used: 0, reset: 60)
+        // Full-length floating countdown (not a shortened started window).
+        let idle = window("primary", used: 0, reset: 18_000)
         XCTAssertNil(
             CodexFiveHourResetRefresh.anticipatedFire(
                 windows: [idle], lastSuccessfulRefresh: now.addingTimeInterval(-30), now: now
