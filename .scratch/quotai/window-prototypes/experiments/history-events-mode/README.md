@@ -19,4 +19,9 @@ Should Advanced stay on the live pace chart for all event kinds, or should Live 
 
 ## Status
 
-Approved 2026-12-04. Native implementation in progress on `feature/history-events-mode` (0.27.0-rc.1). Promote to baseline after dogfood verification.
+Approved 2026-12-04. Native shipped from 0.27.0. Baselines promoted 2026-12-06:
+
+- `baselines/dropdown/index.html` — Live Advanced = current-week 5h only (no disc/reset archives)
+- `baselines/quotas/index.html` — History | Compare | Events; Discrepancies tip rows (0.27.4-rc.1)
+
+Keep this experiment as lineage; do not treat it as the live reference.

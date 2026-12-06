@@ -16,6 +16,7 @@
     <section class="qh-well" aria-label="Quota history chart">
       <div class="qh-chart">
         <svg class="qh-plot" role="img" aria-label="Quota used versus percentage of allowance window elapsed" tabindex="0"></svg>
+        <div class="qh-chart-tip" hidden></div>
         <p class="qh-empty" hidden>Add a window to plot its quota history.</p>
       </div>
       <div class="qh-chart-toolbar">
@@ -31,10 +32,20 @@
           <div class="qh-views" role="group" aria-label="Window selection layout">
             <button type="button" data-view="browse" aria-pressed="true">History</button>
             <button type="button" data-view="pickers" aria-pressed="false">Compare</button>
+            <button type="button" data-view="events" aria-pressed="false">Events</button>
           </div>
         </div>
         <aside class="qh-browser" aria-label="Saved quota windows"></aside>
         <div class="qh-curves" aria-label="Plotted windows"></div>
+        <div class="qh-events" aria-label="Events" hidden>
+          <div class="qh-event-tabs" role="group" aria-label="Events">
+            <button type="button" data-events-tab="fiveHour" aria-pressed="false">5-hour windows <span class="qh-event-count">6</span></button>
+            <button type="button" data-events-tab="disc" aria-pressed="true">Discrepancies <span class="qh-event-count disc">3</span></button>
+            <button type="button" data-events-tab="resets" aria-pressed="false">Resets <span class="qh-event-count reset">2</span></button>
+          </div>
+          <ul class="qh-event-list" aria-label="Event rows"></ul>
+          <p class="qh-event-hint">Hover a purple soft band to see discrepancy tip rows (unattributed / unbilled).</p>
+        </div>
       </div>
     </section>
     </div>
@@ -154,9 +165,52 @@
 #quotai-history-prototype .qh-ellipsis { font-weight: 700; margin-right: 2px; }
 #quotai-history-prototype .qh-advanced-heading { display: flex; flex-wrap: wrap; gap: 5px; justify-content: space-between; align-items: center; }
 #quotai-history-prototype #qh-advanced-controls { border-top: 1px solid var(--qh-line); padding-top: 7px; margin-top: 7px; }
-#quotai-history-prototype .qh-views { display: flex; gap: 1px; padding: 2px; border-radius: 6px; background: var(--qh-soft); }
-#quotai-history-prototype .qh-views button { background: transparent; font-size: 11px; min-height: 21px; border-color: transparent; }
+#quotai-history-prototype .qh-views { display: flex; gap: 1px; padding: 2px; border-radius: 10px; background: var(--qh-soft); }
+#quotai-history-prototype .qh-views button { background: transparent; font-size: 11px; min-height: 21px; border-color: transparent; border-radius: 8px; }
 #quotai-history-prototype .qh-views button[aria-pressed="true"] { background: var(--qh-raised); border-color: var(--qh-line); font-weight: 600; }
+#quotai-history-prototype .qh-events { margin-top: 8px; }
+#quotai-history-prototype .qh-event-tabs {
+  display: flex; gap: 0; padding: 2px; border-radius: 10px;
+  background: color-mix(in srgb, var(--qh-ink) 3.5%, transparent);
+  border: 0.5px solid color-mix(in srgb, var(--qh-muted) 25%, transparent);
+}
+#quotai-history-prototype .qh-event-tabs button {
+  flex: 1; background: transparent; border-color: transparent; border-radius: 8px;
+  font-size: 11px; min-height: 22px; color: var(--qh-muted);
+}
+#quotai-history-prototype .qh-event-tabs button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--qh-ink) 6%, transparent); color: var(--qh-ink); font-weight: 600;
+}
+#quotai-history-prototype .qh-event-count {
+  margin-left: 4px; padding: 0 5px; border-radius: 8px; font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--qh-muted) 18%, transparent); font-size: 10px;
+}
+#quotai-history-prototype .qh-event-count.disc { background: color-mix(in srgb, #7c3aed 28%, transparent); }
+#quotai-history-prototype .qh-event-count.reset { background: color-mix(in srgb, #f59e0b 28%, transparent); }
+#quotai-history-prototype .qh-event-list { list-style: none; padding: 0; margin: 8px 0 0; max-height: 140px; overflow: auto; }
+#quotai-history-prototype .qh-event-list li {
+  display: flex; justify-content: space-between; gap: 8px; padding: 5px 4px;
+  border-top: 1px solid var(--qh-line); font-size: 11px; cursor: pointer;
+}
+#quotai-history-prototype .qh-event-list li[aria-selected="true"] { background: var(--qh-selection); font-weight: 600; }
+#quotai-history-prototype .qh-event-list .meta { color: var(--qh-muted); white-space: nowrap; }
+#quotai-history-prototype .qh-event-hint { margin: 8px 2px 0; font-size: 10px; color: var(--qh-muted); }
+#quotai-history-prototype .qh-plot .soft-band { opacity: .12; }
+#quotai-history-prototype .qh-plot .soft-band.selected { opacity: .34; }
+#quotai-history-prototype .qh-chart-tip {
+  position: absolute; z-index: 3; min-width: 148px; max-width: 220px; padding: 6px 8px;
+  border-radius: 8px; font-size: 10px; line-height: 1.35; pointer-events: none;
+  background: color-mix(in srgb, var(--qh-sheet) 88%, transparent);
+  border: 0.5px solid color-mix(in srgb, var(--qh-line) 80%, transparent);
+  box-shadow: 0 6px 18px light-dark(#24293b22,#0006); color: var(--qh-muted);
+}
+#quotai-history-prototype .qh-chart-tip .tip-elapsed { color: color-mix(in srgb, var(--qh-muted) 85%, transparent); margin-bottom: 4px; }
+#quotai-history-prototype .qh-chart-tip .tip-row { display: flex; gap: 6px; justify-content: space-between; margin-top: 2px; }
+#quotai-history-prototype .qh-chart-tip .tip-disc {
+  margin-top: 6px; padding-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--qh-muted) 35%, transparent);
+}
+#quotai-history-prototype .qh-chart-tip .tip-disc div { margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #quotai-history-prototype .qh-browser { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 5px 8px; align-items: center; margin-top: 6px; }
 #quotai-history-prototype .qh-browser h3 { font-weight: 500; font-size: 11px; }
 #quotai-history-prototype .qh-browser ol { grid-column: 1/-1; list-style: none; padding: 0; margin: 0; }
@@ -306,13 +360,46 @@
       return window;
     });
   });
-  const defaultMode = new URLSearchParams(location.search).get('variant') === 'pickers' ? 'pickers' : 'browse';
+  const defaultMode = (() => {
+    const v = new URLSearchParams(location.search).get('variant');
+    if (v === 'pickers') return 'pickers';
+    if (v === 'events') return 'events';
+    return 'browse';
+  })();
   let mode = defaultMode;
   let browseQuota = 'codex';
   let browsed = 'codex-0';
   let selected = [];
   let cursor = null;
   let cursorLayer;
+  let eventsTab = 'disc';
+  let eventsSelection = 'disc-1';
+  const discClusters = [
+    {
+      id: 'c1', lo: 40, hi: 52,
+      events: [
+        { id: 'disc-1', kind: 'unattributed', meter: 'cursor', model: 'auto', time: '00:31', title: '6 Dec, 00:31', meta: 'unattributed · Models' },
+        { id: 'disc-1b', kind: 'unattributed', meter: 'cursor', model: 'auto', time: '09:00', title: '6 Dec, 09:00', meta: 'unattributed · Models' },
+        { id: 'disc-1c', kind: 'unattributed', meter: 'cursor', model: 'auto', time: '18:39', title: '5 Dec, 18:39', meta: 'unattributed · Models' },
+      ]
+    },
+    {
+      id: 'c2', lo: 26, hi: 34,
+      events: [
+        { id: 'disc-2', kind: 'unbilled', meter: 'cursor', model: 'claude-sonnet-5-5-medium', time: '11:18', title: '4 Dec, 11:18', meta: 'unbilled · Models' },
+      ]
+    },
+  ];
+  const eventsCatalog = {
+    fiveHour: [
+      { id: '5h-1', title: '4 Dec 10:12–15:12', meta: '54% · this week', lo: 58, hi: 72 },
+      { id: '5h-2', title: '4 Dec 04:40–09:40', meta: '99% · this week', lo: 40, hi: 52 },
+    ],
+    disc: discClusters.flatMap(c => c.events.map(e => ({ ...e, lo: c.lo, hi: c.hi, cluster: c.id }))),
+    resets: [
+      { id: 'reset-1', title: '3 Dec, 21:05', meta: 'Cursor · −12 pts', lo: 54, hi: 62 },
+    ],
+  };
   const plottedClass = index => index === 0 ? 'Current' : index === 1 ? 'Previous' : 'Archived';
   const resolution = item => item.isCompact ? '1% steps' : 'Full resolution';
   const dateLabel = item => plottedClass(item.index) + ' · ' + item.date;
@@ -331,7 +418,7 @@
     selected = [...new Set(data.selected.filter(id => windows.has(id)))];
     if (quotaByID.has(data.browseQuota)) browseQuota = data.browseQuota;
     browsed = quotaByID.get(browseQuota).windows[0].id;
-    if (['browse','pickers'].includes(data.mode)) mode = data.mode;
+    if (['browse','pickers','events'].includes(data.mode)) mode = data.mode;
     if (typeof data.detached === 'boolean') detached = data.detached;
     styles.clear();
     for (const id of selected) {
@@ -371,6 +458,50 @@
       field.append(option);
     }
     return field;
+  }
+
+  function softBandsForEvents() {
+    if (mode !== 'events') return [];
+    if (eventsTab === 'disc') {
+      return discClusters.map(c => ({
+        id: c.id, lo: c.lo, hi: c.hi, color: '#7c3aed',
+        selected: c.events.some(e => e.id === eventsSelection) || c.id === eventsSelection
+      }));
+    }
+    if (eventsTab === 'fiveHour') {
+      return eventsCatalog.fiveHour.map(r => ({
+        id: r.id, lo: r.lo, hi: r.hi, color: '#14b8a6', selected: r.id === eventsSelection
+      }));
+    }
+    return eventsCatalog.resets.map(r => ({
+      id: r.id, lo: r.lo, hi: r.hi, color: '#f59e0b', selected: r.id === eventsSelection
+    }));
+  }
+
+  function renderEvents() {
+    const panel = root.querySelector('.qh-events');
+    panel.hidden = mode !== 'events';
+    if (panel.hidden) return;
+    for (const button of panel.querySelectorAll('[data-events-tab]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.eventsTab === eventsTab));
+    }
+    const list = panel.querySelector('.qh-event-list');
+    const rows = eventsCatalog[eventsTab] ?? [];
+    list.replaceChildren(...rows.map(row => {
+      const item = $('li', { 'aria-selected': row.id === eventsSelection });
+      const title = $('span');
+      title.textContent = row.title;
+      const meta = $('span', { class: 'meta' });
+      meta.textContent = row.meta;
+      item.append(title, meta);
+      item.addEventListener('click', () => {
+        eventsSelection = row.id;
+        if (row.quota) browseQuota = row.quota;
+        commit();
+      });
+      return item;
+    }));
+    panel.querySelector('.qh-event-hint').hidden = eventsTab !== 'disc';
   }
 
   function renderBrowser() {
@@ -423,7 +554,7 @@
     return element;
   }
 
-  const visibleWindows = () => mode === 'browse' ? [browsed] : selected;
+  const visibleWindows = () => mode === 'pickers' ? selected : [browsed];
 
   function renderChart() {
     const width = Math.max(240, Math.round(chart.getBoundingClientRect().width));
@@ -439,6 +570,15 @@
     }
     nodes.push(mark('text',{ class:'axis-label', x:bounds.left, y:10 },'Quota used'));
     nodes.push(mark('text',{ class:'axis-label', x:bounds.right, y:198, 'text-anchor':'end' },'Window elapsed'));
+    for (const band of softBandsForEvents()) {
+      const lo = Math.max(0, band.lo);
+      const hi = Math.min(100, Math.max(band.hi, lo + 1.5));
+      nodes.push(mark('rect', {
+        class: 'soft-band' + (band.selected ? ' selected' : ''),
+        x: x(lo), y: bounds.top, width: x(hi) - x(lo), height: bounds.bottom - bounds.top,
+        fill: band.color, 'data-band': band.id
+      }));
+    }
     for (const id of visibleWindows()) {
       const item = windows.get(id);
       const path = item.points.map((point,index) => {
@@ -499,6 +639,8 @@
   }
 
   function renderLegend() {
+    legend.hidden = mode === 'events';
+    if (legend.hidden) return;
     const header = $('header');
     const title = $('h3');
     title.textContent = mode === 'browse' ? quotaByID.get(windows.get(browsed).quota).name : 'Plotted windows';
@@ -506,7 +648,7 @@
     header.append(title,cursorLabel);
     if (mode === 'pickers') {
       const button = $('button', { type:'button', class:'cursor-interaction' });
-      button.textContent = 'Add curve';
+      button.textContent = 'Add window';
       button.disabled = selected.length === windows.size;
       button.addEventListener('click', () => {
         const next = quotas.flatMap(quota => quota.windows).find(item => !selected.includes(item.id));
@@ -592,10 +734,60 @@
     legend.replaceChildren(header, ...rows);
   }
 
+  function tipDiscLines(atElapsed) {
+    if (mode !== 'events' || eventsTab !== 'disc') return [];
+    const pad = 0.4;
+    const cluster = discClusters.find(c => atElapsed >= c.lo - pad && atElapsed <= c.hi + pad);
+    if (!cluster) return [];
+    return cluster.events.slice(0, 3).map(e => {
+      const model = e.model && e.model !== '—' ? ' ' + e.model : '';
+      return e.kind + ' · ' + e.meter + model + ' ' + e.time;
+    });
+  }
+
+  function renderHoverTip() {
+    const tip = root.querySelector('.qh-chart-tip');
+    if (!tip || !cursorLayer) return;
+    if (cursor === null) {
+      tip.hidden = true;
+      return;
+    }
+    const ids = visibleWindows();
+    const readings = ids.map(id => {
+      const item = windows.get(id);
+      const last = item.points.at(-1);
+      const missing = cursor > last.x || cursor < item.points[0].x;
+      const reading = missing ? null : [...item.points].reverse().find(point => point.x <= cursor + 0.00001);
+      return { id, item, reading };
+    }).filter(row => row.reading);
+    if (!readings.length) {
+      tip.hidden = true;
+      return;
+    }
+    const disc = tipDiscLines(cursor);
+    tip.innerHTML =
+      '<div class="tip-elapsed">Elapsed ' + cursor + '%</div>' +
+      readings.map(row => {
+        const name = quotaByID.get(row.item.quota).name;
+        return '<div class="tip-row"><span>' + name + '</span><span>' +
+          row.reading.y.toFixed(row.item.isCompact ? 0 : 2) + '% used</span></div>';
+      }).join('') +
+      (disc.length
+        ? '<div class="tip-disc">' + disc.map(line => '<div>' + line + '</div>').join('') + '</div>'
+        : '');
+    tip.hidden = false;
+    const mid = (bounds.left + bounds.right) / 2;
+    const guideX = x(cursor);
+    const host = root.querySelector('.qh-chart');
+    const tipW = tip.offsetWidth || 148;
+    tip.style.top = '8px';
+    tip.style.left = (guideX >= mid ? Math.max(4, guideX - tipW - 38) : Math.min(host.clientWidth - tipW - 4, guideX + 38)) + 'px';
+  }
+
   function renderCursor() {
     cursorLayer.replaceChildren();
     const indicator = legend.querySelector('.qh-cursor-label');
-    indicator.textContent = cursor === null ? 'Last saved readings' : cursor + '% elapsed';
+    if (indicator) indicator.textContent = cursor === null ? 'Last saved readings' : cursor + '% elapsed';
     if (cursor !== null) cursorLayer.append(mark('line',{
       class:'guide', x1:x(cursor),x2:x(cursor),y1:bounds.top,y2:bounds.bottom
     }));
@@ -605,13 +797,15 @@
       const missing = cursor !== null && (cursor > last.x || cursor < item.points[0].x);
       const reading = cursor === null ? last : (missing ? null : [...item.points].reverse().find(point => point.x <= cursor + 0.00001));
       const label = legend.querySelector('[data-reading="' + id + '"]');
-      if (!label) continue;
-      label.textContent = reading ? reading.y.toFixed(item.isCompact ? 0 : 1) + '%' : '—';
-      label.setAttribute('aria-label', reading ? label.textContent + ' used at ' + reading.x.toFixed(item.isCompact ? 0 : 1) + '% elapsed' : 'No recorded reading here');
+      if (label) {
+        label.textContent = reading ? reading.y.toFixed(item.isCompact ? 0 : 1) + '%' : '—';
+        label.setAttribute('aria-label', reading ? label.textContent + ' used at ' + reading.x.toFixed(item.isCompact ? 0 : 1) + '% elapsed' : 'No recorded reading here');
+      }
       if (cursor !== null && reading) {
         cursorLayer.append(mark('circle',{ cx:x(reading.x),cy:y(reading.y),r:4,fill:ink(id),stroke:'var(--qh-sheet)','stroke-width':1.5 }));
       }
     }
+    renderHoverTip();
   }
   function renderWindowPosition() {
     root.classList.toggle('qh-is-detached', detached);
@@ -628,6 +822,7 @@
       if (button.tagName === 'BUTTON') button.setAttribute('aria-pressed',String(button.dataset.view === mode));
     }
     renderBrowser();
+    renderEvents();
     renderChart();
     renderLegend();
     renderCursor();
@@ -668,6 +863,27 @@
     const button = event.target.closest('button[data-view]');
     if (!button) return;
     mode = button.dataset.view;
+    if (mode === 'events') {
+      browseQuota = 'cursor';
+      browsed = quotaByID.get('cursor').windows[0].id;
+      if (!eventsCatalog[eventsTab].some(r => r.id === eventsSelection)) {
+        eventsSelection = eventsCatalog[eventsTab][0]?.id ?? null;
+      }
+    }
+    commit();
+  });
+  root.querySelector('.qh-event-tabs').addEventListener('click', event => {
+    const button = event.target.closest('button[data-events-tab]');
+    if (!button) return;
+    eventsTab = button.dataset.eventsTab;
+    eventsSelection = eventsCatalog[eventsTab][0]?.id ?? null;
+    if (eventsTab === 'disc' || eventsTab === 'resets') {
+      browseQuota = 'cursor';
+      browsed = quotaByID.get('cursor').windows[0].id;
+    } else {
+      browseQuota = 'codex';
+      browsed = quotaByID.get('codex').windows[0].id;
+    }
     commit();
   });
   chart.addEventListener('pointermove', event => {

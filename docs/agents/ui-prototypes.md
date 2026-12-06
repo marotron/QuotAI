@@ -10,7 +10,8 @@ Open `.scratch/quotai/window-prototypes/index.html` for the catalog. One command
 open .scratch/quotai/window-prototypes/index.html
 ```
 
-- `baselines/dropdown/`: copied from the existing `.scratch/quotai/pace-history-menu-prototype/` dropdown and updated for rc.11 after the rc.10 native light/dark preview comparison. Native source: `QuotAI/MenuBarWindowPanel.swift`, plus `CodexQuotaViews.swift`. The real native reference is also available with `make preview`.
+- `baselines/dropdown/`: Live pace panel. Advanced = current-week Codex 5h only; discrepancy tip rows are not on Live (0.27.4-rc.1). Native source: `QuotAI/MenuBarWindowPanel.swift`, plus `CodexQuotaViews.swift`. The real native reference is also available with `make preview`.
+- `baselines/quotas/`: History | Compare | Events. Events → Discrepancies soft bands + hover tip event lines (0.27.4-rc.1). Native: `QuotAI/QuotaHistoryView.swift` / `QuotaHistoryModel.swift`.
 - `baselines/settings/`: six-tab seeded HTML reference for `SettingsView.swift`. Initial coverage; rc.11 places Codex rules below Grok. Native Settings comparison, secondary controls and detailed notes need reconciliation.
 - `baselines/about/`: source-based HTML reference for `QuotAIAboutView`; application icon is a placeholder until captured.
 - `baselines/changelog/`: working-tree changelog content in a browser approximation of `QuotAIChangelogView`.

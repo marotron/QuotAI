@@ -26,6 +26,10 @@ Native: `0.27.0-rc.2` on `feature/history-events-mode`.
 - Discrepancies: Cursor avatar; switch to Cursor Models when needed; purple soft clusters for the browsed meter; list = chart window → cluster → events; cluster header selects the full span.
 - Resets: amber soft bands for resets on the browsed window; keep compatible Cursor/Other/Codex browse when possible.
 
+## Baseline promote
+
+2026-12-06: soft band + Events chrome seeded into `baselines/quotas/index.html` (SHA-256 `94f5352a…`). Hover tip discrepancy rows added there for 0.27.4-rc.1.
+
 ## Variants (for reference)
 
 | Control | Meaning |
