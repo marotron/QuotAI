@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## 0.27.3 — 2026-12-05
+
+### Fixed
+
+- History → Events → **Resets** browses a curve that hosts mid-window resets (keep current when it already does; otherwise the newest matching saved window) so amber soft bands show on tab click, not only after selecting a row.
+
+### Changed
+
+- History Events tab bar uses the same 10 pt group radius and hover/selection chrome as History / Compare / Events; tab avatars flip to white on the menu-blue hover.
+
+- Compare’s **Add window** control (was **Add curve**) uses the same compact pill chrome as the row remove button.
+
 ## 0.27.2 — 2026-12-05
 
 ### Fixed

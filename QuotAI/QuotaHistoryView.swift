@@ -69,8 +69,8 @@ struct HistoryChartWell: View {
     @State private var zoomBadgeHovered = false
     @State private var idealPaceHovered = false
     @State private var readingsHovered = false
-    @State private var addCurveHovered = false
     @State private var modeHover: QuotaHistoryModel.Mode?
+    @State private var eventsTabHover: QuotaHistoryModel.EventsTab?
     /// Same Live pace preference: Readings marks default hidden.
     @AppStorage("paceHistoryHiddenLayers") private var hiddenLayersRaw =
         PaceHistoryChartLayer.defaultHiddenLayersRaw
@@ -1133,12 +1133,12 @@ struct HistoryChartWell: View {
         }
         .padding(2)
         .background {
-            PanelChrome.fill(Color.primary.opacity(0.035), minimum: PanelChrome.trackMinimum)
+            PanelChrome.fill(Color.primary.opacity(0.035), minimum: PanelChrome.buttonRadius + 2)
                 .overlay {
-                    PanelChrome.strokeBorder(Color.secondary.opacity(0.25), lineWidth: 0.5, minimum: PanelChrome.trackMinimum)
+                    PanelChrome.strokeBorder(Color.secondary.opacity(0.25), lineWidth: 0.5, minimum: PanelChrome.buttonRadius + 2)
                 }
         }
-        .containerShape(PanelChrome.continuous(minimum: PanelChrome.trackMinimum))
+        .containerShape(PanelChrome.continuous(minimum: PanelChrome.buttonRadius + 2))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Events")
     }
@@ -1150,19 +1150,25 @@ struct HistoryChartWell: View {
         avatar: BarIcon.Avatar? = nil
     ) -> some View {
         let selected = history.eventsTab == tab
+        let hovered = eventsTabHover == tab
         let labelInk = selected ? Color.primary : Color.secondary
+        // Pre-tinted NSImage ignores ButtonStyle foreground — match menu-blue white labels.
+        let avatarInk = hovered ? Color.white : labelInk
         return Button {
-            history.selectEventsTab(tab, browsedHostsResets: browsedHostsResets)
+            history.selectEventsTab(
+                tab,
+                browsedHostsResets: browsedHostsResets,
+                resetEvents: eventsResets
+            )
         } label: {
             HStack(spacing: 4) {
                 if let avatar {
-                    Image(nsImage: BarIcon.tintedAvatar(avatar, ink: NSColor(labelInk), pointSize: 11))
+                    Image(nsImage: BarIcon.tintedAvatar(avatar, ink: NSColor(avatarInk), pointSize: 11))
                         .frame(width: 11, height: 11)
                         .accessibilityHidden(true)
                 }
                 Text(tab.rawValue)
                     .fontWeight(selected ? .semibold : .regular)
-                    .foregroundStyle(labelInk)
                 Text("\(count)")
                     .font(.system(size: 10, weight: .semibold).monospacedDigit())
                     .foregroundStyle(selected ? color : Color.secondary)
@@ -1171,12 +1177,19 @@ struct HistoryChartWell: View {
                     .background(Capsule().fill(color.opacity(selected ? 0.22 : 0.08)))
             }
             .padding(.horizontal, 8)
-            .padding(.vertical, 4)
+            .padding(.vertical, 3)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .background {
-            PanelChrome.fill(selected ? Color.primary.opacity(0.10) : Color.clear, minimum: PanelChrome.buttonRadius)
+        .buttonStyle(PanelActionButtonStyle(
+            isHovered: hovered,
+            idleBackground: selected ? Color.primary.opacity(0.06) : .clear
+        ))
+        .onContinuousHover { phase in
+            switch phase {
+            case .active: eventsTabHover = tab
+            case .ended:
+                if eventsTabHover == tab { eventsTabHover = nil }
+            }
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -1823,17 +1836,11 @@ struct HistoryChartWell: View {
                     Button {
                         history.addToComparison(available.id)
                     } label: {
-                        Label("Add curve", systemImage: "plus")
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 3)
+                        Label("Add window", systemImage: "plus")
                     }
-                    .buttonStyle(PanelActionButtonStyle(isHovered: addCurveHovered))
-                    .onContinuousHover { phase in
-                        switch phase {
-                        case .active: addCurveHovered = true
-                        case .ended: addCurveHovered = false
-                        }
-                    }
+                    .buttonStyle(CompactPlotChromeButtonStyle(horizontalPadding: 8))
+                    .help("Add a window to Compare")
+                    .accessibilityLabel("Add window to Compare")
                 }
             }
             if history.curves.isEmpty { Text("Add windows from History to compare them.").foregroundStyle(.secondary) }
