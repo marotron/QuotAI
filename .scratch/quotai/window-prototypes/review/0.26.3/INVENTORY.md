@@ -12,7 +12,7 @@ User directed freeze of the HTML dropdown Cards review as the current design blu
 
 Do not treat this as full catalog lock or a `baselines/dropdown` fingerprint promotion — only the review Cards surface is frozen.
 
-**Experiment (not locked):** [Other Models Rankings](../../experiments/other-models-rankings/index.html?state=cards) — Cursor card Rankings → CursorBench cost×score scatter (HTML only).
+**2026-12-07 targeted promotion:** The Cards review now reflects the implemented Models header with labelled star Favourites and outlined trophy Rankings controls, and seeded views for both. Settings Display includes Reduce transparency. The user confirmed the running app checks passed; the HTML remains an approximation with sample data. This does not resolve the remaining Cards parity gaps or promote the entire review to `baselines/dropdown`.
 
 | Surface | Native entry points | Review states |
 | --- | --- | --- |

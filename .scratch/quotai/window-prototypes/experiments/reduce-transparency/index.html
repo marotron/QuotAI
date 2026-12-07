@@ -25,19 +25,11 @@
   }
   settings.addEventListener('load', () => {
     const doc = settings.contentDocument;
-    const content = doc.querySelector('#content');
-    function insert() {
-      if (!content.querySelector('#menu-bar-style') || content.querySelector('#reduce-transparency')) return;
-      const row = doc.createElement('div');
-      row.className = 'row row-with-help';
-      row.innerHTML = '<label class="row-control"><span>Reduce transparency</span><input id="reduce-transparency" type="checkbox"></label><div class="row-help">Use solid backgrounds throughout QuotAI.</div>';
-      content.querySelector('fieldset').append(row);
-      const control = row.querySelector('input');
-      control.checked = reduced;
-      control.addEventListener('change', () => { reduced = control.checked; apply(); });
-    }
-    new MutationObserver(insert).observe(content, { childList: true });
-    insert();
+    doc.addEventListener('change', event => {
+      if (event.target.id !== 'reduce-transparency') return;
+      reduced = event.target.checked;
+      apply();
+    });
   });
   dropdown.addEventListener('load', apply);
 </script>

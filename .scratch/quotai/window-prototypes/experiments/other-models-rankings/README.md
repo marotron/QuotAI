@@ -31,4 +31,4 @@ open '.scratch/quotai/window-prototypes/experiments/other-models-rankings/index.
 
 ## Status
 
-Swift port in progress (`CursorBenchRankingsView` on Cards Cursor **Rankings**). No baseline promotion until dogfood confirms.
+Implemented in the app. User confirmed running app checks passed; the Models header and seeded Favourites and Rankings views were promoted to the Cards review on 2026-12-07. The HTML remains an approximation, not a full native parity verification.
