@@ -63,6 +63,29 @@
   cards.className = 'review-cards';
   cards.dataset.prototypePart = 'Provider cards';
   meters.after(cards);
+  const modelButtonControl = document.createElement('label');
+  modelButtonControl.innerHTML = 'Model buttons <select aria-label="Model buttons"><option value="icons">Icons only</option><option value="labels">Icons + labels</option></select>';
+  document.querySelector('.proto-controls').append(modelButtonControl);
+  const modelButtonStyle = modelButtonControl.querySelector('select');
+  modelButtonStyle.value = url.searchParams.get('modelButtons') === 'labels' ? 'labels' : 'icons';
+  modelButtonStyle.addEventListener('change', () => {
+    if (modelButtonStyle.value === 'labels') url.searchParams.set('modelButtons', 'labels');
+    else url.searchParams.delete('modelButtons');
+    paintCards();
+    remember(document.documentElement.dataset.prototypeState);
+  });
+  const rankingIconControl = document.createElement('label');
+  rankingIconControl.innerHTML = 'Rankings icon <select aria-label="Rankings icon"><option value="chart">Chart and star</option><option value="trophy">Trophy</option><option value="medal">Medal</option></select>';
+  document.querySelector('.proto-controls').append(rankingIconControl);
+  const rankingIconStyle = rankingIconControl.querySelector('select');
+  const requestedRankingIcon = url.searchParams.get('rankingIcon');
+  rankingIconStyle.value = ['trophy', 'medal'].includes(requestedRankingIcon) ? requestedRankingIcon : 'chart';
+  rankingIconStyle.addEventListener('change', () => {
+    if (rankingIconStyle.value === 'chart') url.searchParams.delete('rankingIcon');
+    else url.searchParams.set('rankingIcon', rankingIconStyle.value);
+    paintCards();
+    remember(document.documentElement.dataset.prototypeState);
+  });
   // Corridor fill hues from QuotaUsageSplitBar (under / on / over / exhausted).
   const corridor = {
     under: { color: '#0a84ff', wash: '20%' },
@@ -237,8 +260,17 @@
       + '<button type="button" class="card-subtle" data-codex-month aria-pressed="' + showMonthlyBilling + '" aria-label="Monthly billing cycle" title="Monthly billing cycle">Monthly billing cycle</button>';
   }
   function cursorTrailing() {
-    return '<button type="button" class="card-subtle" data-cursor-favourites aria-pressed="' + showFavourites + '" aria-label="Favourites" title="Favourites">Favourites</button>'
-      + '<button type="button" class="card-subtle" data-cursor-rankings aria-pressed="' + showRankings + '" aria-label="Other Models Rankings" title="Other Models Rankings">Rankings</button>';
+    const labels = modelButtonStyle.value === 'labels';
+    const star = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5 l2.0 4.5 l4.8 0.3 l-3.6 3.1 l1.1 4.7 l-4.3 -2.6 l-4.3 2.6 l1.1 -4.7 l-3.6 -3.1 l4.8 -0.3 z" /></svg>';
+    const rankingPaths = {
+      chart: '<path d="M2.5 1.5v12h12" /><path d="M2.5 13.5v-3h4v3 M6.5 13.5v-7h4v7 M10.5 13.5v-5h4v5" /><path d="M8.5 1.0 l0.6 1.6 l1.8 0 l-1.4 1.0 l0.6 1.8 l-1.6 -1.0 l-1.6 1.0 l0.6 -1.8 l-1.4 -1.0 l1.8 0 z" fill="currentColor" stroke="none" />',
+      trophy: '<path d="M4.5 2.5h7v3.4a3.5 3.5 0 0 1-7 0zM4.5 3.6H2.4v.9a2.8 2.8 0 0 0 2.5 2.8M11.5 3.6h2.1v.9a2.8 2.8 0 0 1-2.5 2.8M8 9.5v2.7M5.2 13.5h5.6M6.1 12.2h3.8" />',
+      medal: '<path d="M3.7 2h3l1.3 3.5L5.5 7M12.3 2h-3L8 5.5 10.5 7" /><circle cx="8" cy="10" r="3.5" /><path d="M8 7.7l.5 1.4 1.5.1-1.2.9.4 1.4-1.2-.8-1.2.8.4-1.4-1.2-.9 1.5-.1z" fill="currentColor" stroke="none" />'
+    };
+    const ranking = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + rankingPaths[rankingIconStyle.value] + '</svg>';
+    return '<span class="models-label">Models:</span>'
+      + '<button type="button" class="card-subtle model-button' + (labels ? ' with-label' : '') + '" data-cursor-favourites aria-pressed="' + showFavourites + '" aria-label="Favourites" title="Favourites">' + star + (labels ? 'Favourites' : '') + '</button>'
+      + '<button type="button" class="card-subtle model-button' + (labels ? ' with-label' : '') + '" data-cursor-rankings aria-pressed="' + showRankings + '" aria-label="Other Models Rankings" title="Other Models Rankings">' + ranking + (labels ? 'Rankings' : '') + '</button>';
   }
   function formatMoney(value) {
     return '$' + (Math.round(value * 100) / 100).toFixed(2);
@@ -849,6 +881,22 @@
       clearRankBrushUI();
     };
   }
+  function toggleModelView(view) {
+    if (view === 'rankings') {
+      showRankings = !showRankings;
+      if (showRankings) showFavourites = false;
+      else {
+        rankingsFocusName = null;
+        rankingsXLo = 0;
+        rankingsXHi = RANK_COST_FULL;
+      }
+    } else {
+      showFavourites = !showFavourites;
+      if (showFavourites) showRankings = false;
+      rankingsFocusName = null;
+    }
+    resetFavouriteUI();
+  }
   cards.addEventListener('click', event => {
     const rankings = event.target.closest('[data-cursor-rankings]');
     const favouritesMode = event.target.closest('[data-cursor-favourites]');
@@ -870,22 +918,12 @@
     const days = event.target.closest('[data-monthly-days]');
     const calendar = event.target.closest('[data-monthly-calendar]');
     if (rankings) {
-      showRankings = !showRankings;
-      if (showRankings) showFavourites = false;
-      if (!showRankings) {
-        rankingsFocusName = null;
-        rankingsXLo = 0;
-        rankingsXHi = RANK_COST_FULL;
-      }
-      resetFavouriteUI();
+      toggleModelView('rankings');
       paintCards();
       remember(cards.hidden ? 'list' : 'cards');
     }
     else if (favouritesMode) {
-      showFavourites = !showFavourites;
-      if (showFavourites) showRankings = false;
-      rankingsFocusName = null;
-      resetFavouriteUI();
+      toggleModelView('favourites');
       paintCards();
       remember(cards.hidden ? 'list' : 'cards');
     }

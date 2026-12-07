@@ -74,6 +74,7 @@ struct HistoryChartWell: View {
     /// Same Live pace preference: Readings marks default hidden.
     @AppStorage("paceHistoryHiddenLayers") private var hiddenLayersRaw =
         PaceHistoryChartLayer.defaultHiddenLayersRaw
+    @AppStorage(AppearancePreferences.reduceTransparencyKey) private var reduceTransparency = false
 
     /// Same Y ticks as live pace chart; 87.5 hosts the rotated "Used" title.
     private let axisTicksY: [Double] = [0, 25, 50, 75, 87.5, 100]
@@ -638,7 +639,7 @@ struct HistoryChartWell: View {
         .frame(height: 22)
         .background(
             Capsule()
-                .fill(Color(nsColor: .windowBackgroundColor).opacity(0.92))
+                .fill(Color(nsColor: .windowBackgroundColor).opacity(reduceTransparency ? 1 : 0.92))
                 .shadow(color: .black.opacity(0.10), radius: 5, y: 2)
         )
         .overlay(
@@ -805,7 +806,7 @@ struct HistoryChartWell: View {
         .padding(.vertical, 6)
         .frame(minWidth: 148, alignment: .leading)
         .fixedSize(horizontal: true, vertical: true)
-        .modifier(HistoryHoverTipSurface())
+        .modifier(QuotAITipSurface(usesGlass: true))
         .allowsHitTesting(false)
     }
 
@@ -2115,36 +2116,6 @@ struct HistoryChartWell: View {
             ForEach(CurvePattern.allCases) { Text($0.rawValue).tag($0) }
         }
         .fixedSize()
-    }
-}
-
-/// Hover tip chrome to match the live chart tip surface.
-private struct HistoryHoverTipSurface: ViewModifier {
-    private static let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
-
-    func body(content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(macOS 26.0, *) {
-            content.glassEffect(.clear, in: Self.shape)
-        } else {
-            tinted(content)
-        }
-        #else
-        tinted(content)
-        #endif
-    }
-
-    private func tinted(_ content: Content) -> some View {
-        content
-            .background(
-                Self.shape
-                    .fill(.regularMaterial.opacity(0.75))
-                    .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
-            )
-            .overlay(
-                Self.shape
-                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
-            )
     }
 }
 

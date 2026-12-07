@@ -64,11 +64,7 @@ struct PercentDial: View {
                         .font(.caption2.monospacedDigit())
                         .padding(.horizontal, 8)
                         .padding(.vertical, 5)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
-                        )
+                        .modifier(QuotAITipSurface())
                         .fixedSize()
                         .offset(y: -36)
                         .allowsHitTesting(false)

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- Settings → Display → **Reduce transparency** uses solid app backgrounds and chart tips for easier reading.
+
+### Changed
+
+- Cards → Cursor groups **Favourites** and **Rankings** under **Models:**, with a star and trophy beside their labels.
+- Rankings vendor pills keep their **Show** / **Connect** / **Off** state across relaunches and card rebuilds, so the chart reopens with the same connected lines and faded vendors.
+
 ## 0.28.0 — 2026-12-07
 
 ### Added

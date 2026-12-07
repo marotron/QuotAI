@@ -33,6 +33,7 @@ struct PaceHistoryChart: View {
     /// Family corridor visibility (separate from over/under/even chips). Default: Cursor only.
     @AppStorage("paceHistoryShowCursorCorridor") private var showCursorCorridor = true
     @AppStorage("paceHistoryShowGrokCorridor") private var showGrokCorridor = false
+    @AppStorage(AppearancePreferences.reduceTransparencyKey) private var reduceTransparency = false
     @State private var previousCodexSamples: [PaceHistorySample]?
     @State private var hoverElapsed: Double?
     /// Live brush while dragging (session-only; cleared on release).
@@ -391,7 +392,7 @@ struct PaceHistoryChart: View {
         .frame(height: 22)
         .background(
             Capsule()
-                .fill(Color(nsColor: .windowBackgroundColor).opacity(0.92))
+                .fill(Color(nsColor: .windowBackgroundColor).opacity(reduceTransparency ? 1 : 0.92))
                 .shadow(color: .black.opacity(0.10), radius: 5, y: 2)
         )
         .overlay(
@@ -1513,7 +1514,7 @@ struct PaceHistoryChart: View {
         .padding(.vertical, 6)
         .frame(minWidth: 148, alignment: .leading)
         .fixedSize(horizontal: true, vertical: true)
-        .modifier(HoverTipSurface())
+        .modifier(QuotAITipSurface(usesGlass: true))
         .allowsHitTesting(false)
     }
 
@@ -1729,37 +1730,6 @@ private struct ChartToolbarButtonStyle: ButtonStyle {
                 .contentShape(Rectangle())
                 .onHover { hovered = $0 }
         }
-    }
-}
-
-/// Hover tip chrome: clear Liquid Glass on macOS 26+, window-colour tint before that (deployment target is 14).
-private struct HoverTipSurface: ViewModifier {
-    private static let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
-
-    func body(content: Content) -> some View {
-        // `glassEffect` only exists in the macOS 26 SDK (Swift 6.2+); CI builds with Xcode 16.4.
-        #if compiler(>=6.2)
-        if #available(macOS 26.0, *) {
-            content.glassEffect(.clear, in: Self.shape)
-        } else {
-            tinted(content)
-        }
-        #else
-        tinted(content)
-        #endif
-    }
-
-    private func tinted(_ content: Content) -> some View {
-        content
-            .background(
-                Self.shape
-                    .fill(.regularMaterial.opacity(0.75))
-                    .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
-            )
-            .overlay(
-                Self.shape
-                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
-            )
     }
 }
 

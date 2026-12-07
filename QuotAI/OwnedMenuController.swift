@@ -116,7 +116,7 @@ final class OwnedMenuController: NSObject, ObservableObject {
                 }
         }
         .scrollIndicators(.never)
-        .background(shape.fill(.ultraThinMaterial))
+        .modifier(QuotAIMenuSurface(cornerRadius: PanelChrome.windowRadius))
         .clipShape(shape)
         .overlay(shape.strokeBorder(.white.opacity(0.4), lineWidth: 0.5).allowsHitTesting(false))
         if let panelView {

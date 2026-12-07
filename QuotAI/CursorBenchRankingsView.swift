@@ -5,6 +5,7 @@ import QuotAICore
 /// Cursor card body: CursorBench score × cost/task scatter (cached / filtered fixture).
 struct CursorBenchRankingsView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @AppStorage(AppearancePreferences.reduceTransparencyKey) private var reduceTransparency = false
 
     @AppStorage(CursorBenchFavoritesStore.storageKey) private var favoriteModelsRaw = ""
     @AppStorage(CursorBenchPreferences.maxCostPerTaskKey)
@@ -18,8 +19,7 @@ struct CursorBenchRankingsView: View {
     @State private var fullFixture: CursorBenchFixture?
     @State private var loadFailed = false
     @State private var otherOnly = false
-    @State private var connectedFamilies: Set<CursorBenchModelFamily> = []
-    @State private var offFamilies: Set<CursorBenchModelFamily> = []
+    @AppStorage(CursorBenchFamilyLegendStore.storageKey) private var familyLegendRaw = ""
     @State private var xDomain: ClosedRange<Double> = CursorBenchChartZoom.fullDomain
     @State private var focusedID: String?
     @State private var hoverID: String?
@@ -191,12 +191,19 @@ struct CursorBenchRankingsView: View {
         }
     }
 
-    private func familyState(for family: CursorBenchModelFamily) -> RankingFamilyState {
-        if connectedFamilies.contains(family) { return .connect }
-        return offFamilies.contains(family) ? .off : .show
+    private var familyModes: [CursorBenchModelFamily: CursorBenchLegendMode] {
+        CursorBenchFamilyLegendStore.decode(familyLegendRaw)
     }
 
-    /// One click on a vendor pill: Show → Connect → Off → Show.
+    private func familyState(for family: CursorBenchModelFamily) -> RankingFamilyState {
+        switch familyModes[family] {
+        case .connect: return .connect
+        case .off: return .off
+        case nil: return .show
+        }
+    }
+
+    /// One click on a vendor pill: Show → Connect → Off → Show. The state persists across relaunches.
     private func cycleFamily(_ family: CursorBenchModelFamily) {
         let next: RankingFamilyState
         switch familyState(for: family) {
@@ -204,13 +211,13 @@ struct CursorBenchRankingsView: View {
         case .connect: next = .off
         case .off: next = .show
         }
-        connectedFamilies.remove(family)
-        offFamilies.remove(family)
+        var modes = familyModes
         switch next {
-        case .connect: connectedFamilies.insert(family)
-        case .off: offFamilies.insert(family)
-        case .show: break
+        case .connect: modes[family] = .connect
+        case .off: modes[family] = .off
+        case .show: modes[family] = nil
         }
+        familyLegendRaw = CursorBenchFamilyLegendStore.encode(modes)
         focusedID = nil
         hoverID = nil
         hoverPoint = nil
@@ -261,6 +268,7 @@ struct CursorBenchRankingsView: View {
     ) -> some View {
         let activeID = focusedID ?? hoverID
         let favorites = favoriteNames
+        let modes = familyModes
         let lines = rankingLines(from: plotted)
         return Chart {
             ForEach(lines) { line in
@@ -279,7 +287,7 @@ struct CursorBenchRankingsView: View {
                 let active = model.id == activeID
                 let favorite = favorites.contains(model.model)
                 // Off vendor: washed-out dots, no connect line (still hoverable).
-                let dim: Double = offFamilies.contains(family) ? 0.3 : 1
+                let dim: Double = modes[family] == .off ? 0.3 : 1
                 if favorite {
                     PointMark(
                         x: .value("Cost", model.costPerTask),
@@ -606,7 +614,7 @@ struct CursorBenchRankingsView: View {
         .frame(height: 22)
         .background(
             Capsule()
-                .fill(Color(nsColor: .windowBackgroundColor).opacity(0.92))
+                .fill(Color(nsColor: .windowBackgroundColor).opacity(reduceTransparency ? 1 : 0.92))
                 .shadow(color: .black.opacity(0.10), radius: 5, y: 2)
         )
         .overlay(
@@ -660,11 +668,12 @@ struct CursorBenchRankingsView: View {
 
     /// Connected model lines: one series per model line (effort variants), only for connected families.
     private func rankingLines(from plotted: [CursorBenchModel]) -> [RankingLine] {
+        let modes = familyModes
         var groups: [String: [(effort: Int, model: CursorBenchModel)]] = [:]
         var families: [String: CursorBenchModelFamily] = [:]
         for model in plotted {
             let family = CursorBenchModelFamily.classify(model.model)
-            guard connectedFamilies.contains(family),
+            guard modes[family] == .connect,
                   let parsed = CursorBenchModelLine.parse(model.model) else { continue }
             groups[parsed.line, default: []].append((parsed.effort, model))
             families[parsed.line] = family
@@ -801,7 +810,7 @@ struct CursorBenchRankingsView: View {
         .padding(.vertical, 3)
         .background(
             RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .fill(Color(nsColor: .windowBackgroundColor).opacity(0.94))
+                .fill(Color(nsColor: .windowBackgroundColor).opacity(reduceTransparency ? 1 : 0.94))
                 .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
         )
         .overlay(
