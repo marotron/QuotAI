@@ -2,6 +2,70 @@
 
 ## [Unreleased]
 
+## 0.28.0 — 2026-12-07
+
+### Added
+
+- Cards Cursor card **Rankings** subtle swaps the card body for a CursorBench score×cost scatter (bundled top-80 full list, family legend, **Other only**, drag X zoom ≤×10).
+
+- Rankings vendor pills: each vendor in the legend is one pill with a zig-zag motif. Click cycles **Show** (dots only) → **Connect** (the same model line, such as Haiku 5.5 High / Medium / Low, is joined by a thin line in the vendor colour) → **Off** (washed-out dots, no line). The state resets on relaunch.
+
+- Rankings **Meta** family: Muse models are grouped under Meta (blue) instead of Other.
+
+- Rankings and the Favourites card remember whether **Best overall** and the Rankings **Favourites** list are expanded or collapsed, across relaunches.
+
+- Rankings legend labels take their vendor colour, matching the chart points.
+
+- Rankings Claude colour is the Claude mascot's clay orange, replacing the Cursor violet.
+
+- Rankings Meta is rose and Non-US (formerly Chinese) is gold, so they no longer look like Gemini or Claude.
+
+- Rankings vendor pills never change background on hover or press. Show has no fill or border, Connect adds a vendor-coloured border, and Off fades the pill.
+
+- Rankings Non-US covers non-US labs beyond China (for example Mistral and Cohere) and matches whole name words anywhere in a model name, so refreshed models such as Qwen or Kimi land in the right family.
+
+- Rankings legend: the vendor-coloured zig-zag motif sits before each vendor name inside one 16 pt pill, with 2 pt spacing between pills. The chip dot is removed.
+
+- Rankings favourites: star the clicked model, family-colored star marks on the chart, list under the detail strip.
+
+- Cursor card **Favourites** subtle (always next to **Rankings**) swaps the body for favourited models (score / cost badges, optional ≤32-char note badge).
+
+- Settings → Display → **CursorBench**: max cost/task, model count, and full-list refresh interval (default weekly).
+
+- Cursor **Rankings** and **Favourites** show a **Best overall** reference above the favourites list: a label over a sub-card with the highest score in the unfiltered CursorBench list, formatted like the favourite rows (family pill, score and price badges, tokens and steps on line 2).
+
+### Changed
+
+- Rankings caches a full top-80 CursorBench list (auto-refresh on the Display interval), then keeps a filtered projection from max cost + model count (defaults **$10** / **50**) until the next refresh or a settings change; scatter X domain follows the max-cost setting.
+
+- Rankings detail strip is click-only; hover shows a small on-plot tooltip. The detail strip is a 41 pt sub-card matching **Best overall** (star toggle, name, family pill, score and price badges, tokens and steps on line 2).
+
+- Cursor **Favourites** / **Rankings** are mutually exclusive card-body modes.
+
+- Cursor **Favourites** card: **Best overall** now sits above **Favourite models**, with the **CursorBench 4.1 · as of** date and the **CursorBench 4.1** name links to the original ranking (same link style as **Rankings**); the list header's **Edit list** reads **Done** while editing; header and label text is 9 pt. The same **Edit list** / **Done** toggle appears on the favourites list under **Rankings**. When that list is collapsed, its header shows the item count on the right. **Best overall** and the Rankings **Favourites** header are buttons that show or hide their sections (Favourites hides the list; Best overall hides its sub-card, and the label stays). Both labels show a chevron: down when shown, right when collapsed.
+
+- Cursor **Rankings** card title is **Models**; **CursorBench 4.1** links to the original ranking, and the family legend pills (Claude, Gemini, GPT, Grok, Meta, Non-US, Other) cycle Show / Connect / Off on the scatter; Off fades a vendor's dots instead of hiding them.
+
+- Favourites rows: right-align note → score → price on line 1 (note truncates only when the row is tight); header **Edit list** (rightmost) reveals pen + × on every row; expanded adds tokens / steps on line 2; list is score-sorted best→worst.
+
+### Fixed
+
+- **Hide 5-hour window until started** judges remaining from the last Codex quota **read**, not live local countdown — so a floating idle ≈5h `resetsAt` no longer unhides the bar or ticks elapsed after a few minutes while used is still 0%.
+
+- Rankings hover tooltip sits beside the mark (not on top of it) so the point stays visible.
+
+- Favourites score / cost badges no longer duplicate `%` / `$` icons next to already-formatted values.
+
+- Favourites note max length is **32** chars.
+
+- Rankings scatter points use family colors again (custom star symbol had forced accent blue).
+
+- Favourite stars (chart, detail strip, lists) use family colors; detail-strip and list stars share one size.
+
+- Rankings **Other only** drops only Composer and Grok (Haiku / Opus / Sonnet stay).
+
+- Rankings loads the bundled `cursorbench-top80.json` (Copy Bundle Resources + postbuild embed; XcodeGen `resources:` alone was not copying it).
+
 ## 0.27.4 — 2026-12-06
 
 ### Fixed

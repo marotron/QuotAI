@@ -177,6 +177,7 @@ public enum CodexFiveHourWeeklyRatioWindows {
     public static func menuBarSplitLayout(
         short: CodexQuotaWindow, hideUnstartedShort: Bool, expandIdle: Bool, at now: Date = Date()
     ) -> MenuBarSplitLayout {
+        // `at` = successful read stamp (same rule as displayWindows / isUnstartedShortWindow).
         guard isUnstartedShortWindow(short, at: now) else { return .split(showShort: true) }
         return expandIdle ? .fullWeekly : .split(showShort: !hideUnstartedShort)
     }
@@ -193,7 +194,11 @@ public enum CodexFiveHourWeeklyRatioWindows {
 
     /// Codex does not start the ≈5h window until first use; idle polls often report 0% (or missing)
     /// used with a floating full-length countdown. Treat as started once used % > 0 **or** remaining
-    /// time is materially under the window length (e.g. 4h 55m left).
+    /// at the successful quota **read** is materially under the window length (e.g. 4h 55m left).
+    ///
+    /// Pass the read stamp as `at` (last successful fetch / observation time). Do **not** pass live
+    /// wall-clock `Date()` for display or scheduling: local countdown alone must not unhide an idle
+    /// floating `resetsAt` that was still ≈ full length when the quota was read.
     public static func isUnstartedShortWindow(_ window: CodexQuotaWindow, at now: Date = Date()) -> Bool {
         guard isApproximateShortWindow(window) else { return false }
         if let used = window.usedPercent, used.isFinite, used > 0 { return false }
@@ -206,6 +211,7 @@ public enum CodexFiveHourWeeklyRatioWindows {
     }
 
     /// Menu-bar / dropdown display set. Refresh rules and billing math keep the raw list.
+    /// `at` must be the successful Codex read stamp (see `isUnstartedShortWindow`).
     public static func displayWindows(
         _ windows: [CodexQuotaWindow],
         hideUnstartedShort: Bool,

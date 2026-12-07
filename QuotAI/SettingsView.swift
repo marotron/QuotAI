@@ -18,6 +18,12 @@ struct SettingsView: View {
     @AppStorage("ringCenterContent") private var ringCenterContent: RingCenterContent = .icon
     @AppStorage("showOtherModels") private var showOtherModels = true
     @AppStorage(IconLook.nestCursorRingsKey) private var nestCursorRings = true
+    @AppStorage(CursorBenchPreferences.maxCostPerTaskKey)
+    private var cursorBenchMaxCostPerTask = CursorBenchPreferences.defaultMaxCostPerTask
+    @AppStorage(CursorBenchPreferences.modelCountKey)
+    private var cursorBenchModelCount = CursorBenchPreferences.defaultModelCount
+    @AppStorage(CursorBenchPreferences.refreshIntervalDaysKey)
+    private var cursorBenchRefreshIntervalDays = CursorBenchPreferences.defaultRefreshIntervalDays
     @AppStorage("quotaView") private var quotaView: QuotaViewLayout = .cards
     @AppStorage("blinkIncompleteElapsedSegments") private var blinkIncompleteElapsedSegments = false
     @AppStorage("colorElapsedByCorridor") private var colorElapsedByCorridor = false
@@ -190,6 +196,63 @@ struct SettingsView: View {
                 }
             } header: {
                 Text("Cursor")
+            }
+
+            Section {
+                settingsRow(help: "Rankings keeps models at or under this cost per task, then takes the best scores.") {
+                    HStack {
+                        Text("Max cost / task")
+                        Spacer()
+                        Text(CursorBenchChartZoom.moneyTickLabel(cursorBenchMaxCostPerTask))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                        Stepper(
+                            "",
+                            value: $cursorBenchMaxCostPerTask,
+                            in: CursorBenchPreferences.maxCostRange,
+                            step: 1
+                        )
+                        .labelsHidden()
+                    }
+                }
+                settingsRow(help: "After applying the cost ceiling, plot at most this many models (from the cached top \(CursorBenchPreferences.fullListLimit)).") {
+                    HStack {
+                        Text("Model count")
+                        Spacer()
+                        Text("\(cursorBenchModelCount)")
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                        Stepper(
+                            "",
+                            value: $cursorBenchModelCount,
+                            in: CursorBenchPreferences.modelCountRange
+                        )
+                        .labelsHidden()
+                    }
+                }
+                settingsRow(help: "How often QuotAI re-downloads the full CursorBench top \(CursorBenchPreferences.fullListLimit) list. The filtered chart cache rebuilds when this refresh lands or when the settings above change.") {
+                    menuPicker("Full list refresh", selection: $cursorBenchRefreshIntervalDays) {
+                        ForEach(CursorBenchPreferences.refreshIntervalDayChoices, id: \.self) { days in
+                            Text(days == 1 ? "Every day" : "Every \(days) days").tag(days)
+                        }
+                    }
+                }
+            } header: {
+                Text("CursorBench")
+            } footer: {
+                settingsInfo("Cards → Cursor → Rankings uses these filters. Offline or failed refreshes keep the last good cache, then the bundled list.")
+            }
+            .onChange(of: cursorBenchMaxCostPerTask) { _, value in
+                let clamped = CursorBenchPreferences.clampMaxCost(value)
+                if clamped != value { cursorBenchMaxCostPerTask = clamped }
+            }
+            .onChange(of: cursorBenchModelCount) { _, value in
+                let clamped = CursorBenchPreferences.clampModelCount(value)
+                if clamped != value { cursorBenchModelCount = clamped }
+            }
+            .onChange(of: cursorBenchRefreshIntervalDays) { _, value in
+                let clamped = CursorBenchPreferences.clampRefreshIntervalDays(value)
+                if clamped != value { cursorBenchRefreshIntervalDays = clamped }
             }
 
             CodexDisplaySettings(store: store.codex, showsRings: showsRingReadings)

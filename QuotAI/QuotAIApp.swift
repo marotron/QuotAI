@@ -636,8 +636,12 @@ private struct MenuBarIconLabel: View {
             )
         }
         let weeklyPeriod = period(weekly)
-        let layout = CodexFiveHourWeeklyRatioWindows.menuBarSplitLayout(short: short,
-            hideUnstartedShort: store.codex.hideUnstartedFiveHourWindow, expandIdle: codexExpandIdleWeeklyRing)
+        let layout = CodexFiveHourWeeklyRatioWindows.menuBarSplitLayout(
+            short: short,
+            hideUnstartedShort: store.codex.hideUnstartedFiveHourWindow,
+            expandIdle: codexExpandIdleWeeklyRing,
+            at: store.codex.lastRefreshed ?? clock
+        )
         let dial: RingIcon.Dial
         switch layout {
         case .split(let showShort):

@@ -112,7 +112,7 @@ struct CodexDisplaySettings: View {
             Section("Codex") {
                 if store.enabled {
                     Toggle("Show Codex windows in menu bar", isOn: $store.showInMenuBar)
-                    settingsRow(help: "Keep the 5-hour window out of the menu bar and dropdown until usage begins.") {
+                    settingsRow(help: "Keep the 5-hour window out of the menu bar and dropdown until the last quota read shows used % > 0 or remaining under ≈5 hours (local countdown alone does not count).") {
                         Toggle("Hide 5-hour window until started", isOn: $store.hideUnstartedFiveHourWindow)
                     }
                 }

@@ -1,0 +1,17 @@
+---
+description: Restate the ask in a few bullets and wait for confirmation before implementing
+globs:
+alwaysApply: true
+---
+
+# Refer back before implement
+
+Before writing or editing product code, prototypes, scripts, or specs for a requested change:
+
+1. Restate the ask in a few clear bullets (scope, target surface, out-of-scope).
+2. Wait for an explicit OK (e.g. “go”, “OK”, “proceed”) before implementing.
+3. If the ask is ambiguous or branched, surface the fork — do not pick silently.
+
+Clarifying questions and plan restatements are fine before the OK. Do not start implementation, scaffolding, or version bumps until confirmed.
+
+Exceptions: pure Q&A / read-only investigation; the user already confirmed a restated plan in the same thread and is continuing that exact slice.

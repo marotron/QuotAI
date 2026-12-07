@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="prototype-states" content="default">
+  <title>About QuotAI · 0.26.3 review</title>
+  <link rel="stylesheet" href="../shared/inspector.css">
+  <link rel="stylesheet" href="../shared/window.css">
+  <style>
+    .about { width: 400px; }
+    .about-content { padding: 28px; display: grid; justify-items: center; gap: 16px; text-align: center; }
+    .about-icon { display: block; width: 96px; height: 96px; }
+    .about h1 { font-size: 26px; margin: 0; }
+    .about p { margin: 0; }
+    .about-info, .about-description, .about-actions { display: grid; gap: 4px; justify-items: center; }
+    .about-description { gap: 6px; max-width: 340px; }
+    .about-actions { gap: 8px; }
+    .about-actions .button {
+      color: inherit; text-decoration: none; font-size: 13px; border-radius: 5px;
+      padding: 3px 10px; background: light-dark(white, #4b4b4d);
+      border: 1px solid light-dark(#c6c6c9, #656566);
+    }
+  </style>
+</head>
+<body>
+  <main class="native-window about" data-prototype-part="About window">
+    <header class="titlebar"><span class="traffic" aria-hidden="true"></span>About</header>
+    <div class="about-content" data-prototype-part="About content">
+      <img class="about-icon" data-prototype-part="Application icon" src="app-icon.png" width="96" height="96" alt="">
+      <div class="about-info">
+        <h1>QuotAI</h1>
+        <p class="secondary">Version 0.26.3 (build 273)</p>
+        <p class="secondary">Commit f64a633</p>
+      </div>
+      <div class="about-description">
+        <p>Cursor Spending quotas in the menu bar.</p>
+        <p class="secondary callout">Cursor Models, Other Models, and Grok Bot — pace as rings and blinks. Data stays on this Mac.</p>
+      </div>
+      <div class="about-actions" data-prototype-part="About actions">
+        <a class="button" href="../changelog/index.html">Changelog</a>
+        <a href="https://github.com/marotron/QuotAI/releases">GitHub release notes</a>
+      </div>
+      <small>Copyright © 2026 marotron. Licensed under MIT.</small>
+    </div>
+  </main>
+  <a class="catalog-link" href="../../../index.html">Review catalog</a>
+  <script>document.documentElement.dataset.prototypeState = "default";</script>
+  <script src="../shared/inspector.js"></script>
+</body>
+</html>

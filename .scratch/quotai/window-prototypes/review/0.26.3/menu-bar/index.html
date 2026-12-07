@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="prototype-states" content="bars rings nested-cursor split-codex idle-weekly lockout unavailable">
+  <title>QuotAI menu bar · 0.26.3 review</title>
+  <link rel="stylesheet" href="../shared/inspector.css">
+  <link rel="stylesheet" href="menu-bar.css">
+</head>
+<body>
+  <main>
+    <h1>Menu bar</h1>
+    <form aria-label="Menu bar preview controls">
+      <label>Appearance <select id="appearance">
+        <option value="system">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select></label>
+      <label>State <select id="state">
+        <option value="bars">Bars</option>
+        <option value="rings">Separate rings</option>
+        <option value="nested-cursor">Nested Cursor</option>
+        <option value="split-codex">Split Codex</option>
+        <option value="idle-weekly">Idle · full weekly</option>
+        <option value="lockout">5-hour lockout</option>
+        <option value="unavailable">Unavailable</option>
+      </select></label>
+      <label><input type="checkbox" id="pace"> Color by pace</label>
+      <label><input type="checkbox" id="other"> Other Models</label>
+      <label><input type="checkbox" id="nest"> Nest Cursor rings</label>
+      <label><input type="checkbox" id="quota-left"> Quota left</label>
+      <label><input type="checkbox" id="time-left"> Time left</label>
+      <label><input type="checkbox" id="segments"> Segment elapsed</label>
+    </form>
+    <div class="specimen">
+      <div class="bar-rail" data-prototype-part="Menu bar rail">
+        <a id="meter" class="meter" href="../dropdown/index.html" data-prototype-part="Status item" aria-label="Open QuotAI dropdown"></a>
+      </div>
+    </div>
+    <p>22-point native drawing size. Select a state or click the status item to open the dropdown.</p>
+    <a href="../../../index.html">Review catalog</a>
+  </main>
+  <script src="menu-bar.js"></script>
+  <script src="../shared/inspector.js"></script>
+</body>
+</html>

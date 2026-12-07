@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="prototype-states" content="display display-rings display-combined account account-disconnected account-disabled account-no-renewal account-token account-trim account-delete refresh refresh-fixed refresh-quiet alerts alerts-grok alerts-notifications email menu-pins">
+<title>QuotAI Settings · 0.26.3 review</title>
+<link rel="stylesheet" href="../shared/window.css">
+<link rel="stylesheet" href="../shared/inspector.css">
+<link rel="stylesheet" href="../shared/symbols.css">
+<link rel="stylesheet" href="settings.css">
+</head><body>
+<main class="native-window settings" data-prototype-part="Settings window">
+<header class="titlebar"><span class="traffic" aria-hidden="true"></span><span id="title">Display</span></header>
+<nav class="tabs" role="tablist" aria-label="Settings tabs" data-prototype-part="Settings tabs"><button role="tab" aria-controls="content" type="button" data-tab="Display"><span class="native-icon" data-symbol="paintpalette" aria-hidden="true"></span>Display</button><button role="tab" aria-controls="content" type="button" data-tab="Account"><span class="native-icon" data-symbol="person.crop.circle" aria-hidden="true"></span>Account</button><button role="tab" aria-controls="content" type="button" data-tab="Refresh"><span class="native-icon" data-symbol="arrow.clockwise" aria-hidden="true"></span>Refresh</button><button role="tab" aria-controls="content" type="button" data-tab="Alerts"><span class="native-icon" data-symbol="bell" aria-hidden="true"></span>Alerts</button><button role="tab" aria-controls="content" type="button" data-tab="Email"><span class="native-icon" data-symbol="envelope" aria-hidden="true"></span>Email</button><button role="tab" aria-controls="content" type="button" data-tab="Menu pins"><span class="native-icon" data-symbol="pin" aria-hidden="true"></span>Menu pins</button></nav>
+<div class="content" id="content" role="tabpanel" data-prototype-part="Settings content"></div>
+<output id="feedback" role="status" hidden></output>
+</main>
+<a class="catalog-link" href="../../../index.html">Review catalog</a>
+<dialog id="codex-trim-dialog" aria-labelledby="codex-trim-title">
+<form method="dialog"><h2 id="codex-trim-title">Trim older Codex history?</h2>
+<p>This permanently removes older Codex weekly readings, window observations, and ratio records for this account.</p>
+<button value="cancel">Cancel</button> <button value="confirm">Trim history</button></form></dialog><dialog id="quota-history-delete" aria-labelledby="quota-delete-title"><form method="dialog"><h2 id="quota-delete-title">Delete quota reading history?</h2><p>This permanently removes current and archived quota chart readings.</p><button value="cancel">Cancel</button> <button value="confirm">Delete history</button></form></dialog><dialog id="cursor-token" aria-labelledby="cursor-token-title"><form method="dialog"><h2 id="cursor-token-title">Paste Cursor access token</h2><p>Optional refresh token on the second line. Tokens stay in Keychain only.</p><label>Sample token<textarea rows="2" placeholder="accessToken&#10;refreshToken"></textarea></label><p><button value="cancel">Cancel</button> <button value="confirm">Save</button></p></form></dialog>
+<script src="fixtures.js"></script>
+<script src="settings.js"></script>
+<script src="../shared/inspector.js"></script>
+</body></html>

@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="prototype-states" content="default minimum">
+  <title>QuotAI Changelog · 0.26.3 review</title>
+  <link rel="stylesheet" href="../shared/inspector.css">
+  <link rel="stylesheet" href="../shared/window.css">
+  <style>
+    .changelog { width: 520px; height: 589px; min-width: 480px; min-height: 449px; resize: both; }
+    .changelog.minimum { width: 480px; height: 449px; }
+    .notes { padding: 20px; overflow: auto; font-size: 12px; }
+    .release + .release { margin-top: 28px; }
+    h2 { font-size: 13px; margin: 0 0 12px; }
+    h3 { font-size: 12px; margin: 0 0 8px; color: light-dark(#68686e, #a8a8ae); }
+    .release div + div { margin-top: 12px; }
+    ul { padding-left: 13px; margin: 0; }
+    li + li { margin-top: 8px; }
+    li::marker { color: light-dark(#68686e, #a8a8ae); }
+  </style>
+</head>
+<body>
+  <main class="native-window changelog" data-prototype-part="Changelog window">
+    <header class="titlebar"><span class="traffic" aria-hidden="true"></span>Changelog</header>
+    <article class="notes" tabindex="0" data-prototype-part="Release notes">
+<section class="release" id="unreleased"><h2>Unreleased</h2></section>
+<section class="release" id="0.26.3"><h2>0.26.3 — 2026-12-03</h2>
+<div><h3>Changed</h3><ul>
+<li>Pace chart Readings marks start hidden for new preferences; existing preferences are preserved.</li>
+<li>Reset regions cover the gap between the last pre-drop and first post-drop readings.</li>
+<li>The Advanced Codex tab shows the Codex avatar and “5-hour windows”.</li>
+</ul></div>
+</section>
+<section class="release" id="0.26.2"><h2>0.26.2 — 2026-12-03</h2>
+<div><h3>Changed</h3><ul>
+<li>Remove the extra toolbar background around Return to menu to preserve its continuous corners.</li>
+<li>Give Return to menu more space from the window&#x27;s right edge.</li>
+</ul></div>
+<div><h3>Fixed</h3><ul>
+<li>Match the Return to menu button&#x27;s hover styling to Open chart window.</li>
+<li>Make History records already added to Compare clearer with the existing accent outline and checkmark.</li>
+</ul></div>
+<div><h3>Added</h3><ul>
+<li>Browse History records from all quota series together.</li>
+<li>Keep quota provider icons visible in the History and Compare menus on macOS 27.</li>
+<li>Remove the extra separator after the final History record.</li>
+<li>Match the Compare quota and window selectors to the 8-point continuous button corners.</li>
+<li>Match the History quota selector&#x27;s 8-point continuous corners to the other buttons.</li>
+<li>Correct the History quota selector icon, label, and chevron spacing.</li>
+<li>Place Return to menu on the right side of the Quota Chart window title bar.</li>
+<li>Keep the Quota Chart title bar compact around its return control.</li>
+<li>Make the History quota selector visibly highlight on hover.</li>
+<li>Give History controls blue hover states and round chart plot corners to 4 points.</li>
+<li>Match chart toolbar hover states and grouped control corners to the approved preview, with contrast backgrounds for the pace swatches.</li>
+<li>Align the chart plot 8 points from the top of its card.</li>
+<li>Reduce card padding to 8 points, add space around the Focus chart button label, and set warning insets to 14 points with a 6-point icon gap and 8-point row gap.</li>
+</ul></div>
+</section>
+<section class="release" id="0.26.1"><h2>0.26.1 — 2026-12-03</h2>
+<div><h3>Added</h3><ul>
+<li>Open <strong>Quota history</strong> from the pace chart to browse one saved window at a time. Add windows to <strong>Compare</strong> to plot different quotas and dates together, with a color and line pattern for each curve. While History is open, the menu panel shows only the chart and history controls (no meters, pins, or Settings/Quit chrome). <strong>Open chart window</strong> detaches History into a Dock-visible <strong>Quota Chart</strong> window and returns the menu to Live pace; <strong>Return to menu</strong> reattaches. When that window is open but not focused, Live pace shows <strong>Focus chart</strong> instead of the History icon. History labels use the provider icon plus a short kind (<strong>Cursor</strong>, <strong>Other</strong>, Grok <strong>Weekly</strong>, Codex <strong>5-hour</strong> / <strong>Weekly</strong>), match Cards 10 pt type, show the reading time beside used % (with date when the window spans days), and Compare rows can show/hide a curve with an eye control. Compare eye, color, and remove controls use tighter horizontal padding (color reduced least) and match small menu-picker height; History add-to-Compare uses the same chrome. History chart axes match Live pace (inset <strong>Used</strong> / bottom <strong>Elapsed</strong>, 25% grid, hairline plot box). History/Compare stays visible without an Advanced disclosure. Ideal pace uses the Live pace dashed-capsule legend icon. <strong>Open chart window</strong> sits top-right on the History card, opposite <strong>Live pace</strong>. Compare/History chrome buttons use a shorter 20 pt height with wider horizontal padding (especially remove). History/Compare sits on the Ideal pace row; History chrome buttons use menu-blue only on hover (selected stays quiet). <strong>Browse by quota</strong> sits below History/Compare with the reading time and used % on that row (footer quota line removed). History/Compare is leading; Ideal pace stays trailing.</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>Refined menu corners and chart toolbar spacing to the approved Swift preview, with consistent compact controls in the header.</li>
+<li>Tightened the menu window’s content inset from 14 to 7 points. The outer frame and wide action highlights use continuous corners, with tighter corners on the compact header controls. Header buttons align with the card borders, and warnings align with the card text. The larger refresh button has slightly rounder corners. The window shadow meets the visible panel edge.</li>
+<li>Codex 5-hour Rings lockout reveal uses the wait-motif face and coffee-cup cutout instead of the white pie + dark Codex mark. Unrevealed cover is absolute dial critical red (by pace, <code>#fc8780</code>) or absolute gray (monochrome, <code>#c5cad3</code>) with crown/pushers and a Coffee · v3 punch-out (fit 1.18, nudge X 1.0 / Y −0.55 pt); that whole cover vanishes as the pie grows. Revealed pie shows only the Codex mark in the same light grey as the beside countdown (<code>#9aa3b5</code>) — no green face fill. Lockout time left stacks beside the dial (<code>hh</code> / <code>:mm</code> when ≥1h, else <code>mm</code> / <code>:ss</code>), right-aligned.</li>
+<li>After a Cursor or Grok quota’s scheduled reset, QuotAI automatically refreshes that family about 10 seconds later instead of waiting for the next Fixed/Dynamic cadence or a manual refresh.</li>
+</ul></div>
+<div><h3>Fixed</h3><ul>
+<li>Align the Live Pace plot 8 points from the chart card edges.</li>
+<li>Keep History visible when the menu panel resizes from Live Pace.</li>
+<li>Preserve completed Codex weeks when idle polls report floating resets. Quota charts connect successive saved readings and stop at the last reading. New compact windows use exact one-percentage-point steps.</li>
+<li>Quota history picker icons use the provider body cutouts at 12 pt (matching the live panel), history curves default to solid, compact rows say <strong>Archived · compacted</strong>, and discrepancy / mid-window-reset notices stay off the History panel.</li>
+</ul></div>
+</section>
+<section class="release" id="0.26.0"><h2>0.26.0 — 2026-12-01</h2>
+<div><h3>Added</h3><ul>
+<li>Detect mid-window quota resets when used % drops by 5 or more points inside the same billing window. QuotAI records the cliff, shows a panel notice, and adds an Advanced <strong>Resets</strong> tab with amber chart marks. Existing Grok/Cursor cliffs backfill once from saved pace history. Pace and corridor math are unchanged.</li>
+</ul></div>
+</section>
+<section class="release" id="0.25.2"><h2>0.25.2 — 2026-12-01</h2>
+<div><h3>Fixed</h3><ul>
+<li>Pace chart reading discs stay on the quota stroke: series lines use linear interpolation (matching hover), and spaced marks always keep local peaks/valleys so overview smoothing cannot float the curve above the discs.</li>
+<li>Pace chart zoom brush no longer beach-balls on dense history: zoomed reading marks keep ~5 pt spacing from the full series (instead of one disc per stored sample), each disc is a single <code>PointMark</code>, and brush previews skip sub-pixel domain updates.</li>
+</ul></div>
+</section>
+<section class="release" id="0.25.1"><h2>0.25.1 — 2026-12-01</h2>
+<div><h3>Added</h3><ul>
+<li>Quota history settings can pause recording and choose whether to keep the previous window at full resolution. Existing charts stay available when recording is paused.</li>
+<li>Keep completed windows for all quotas in a compact 100×100 chart archive. The latest completed window for each quota keeps its original readings. Advanced can browse saved windows. Account settings show quota history storage and offer a confirmed delete action.</li>
+<li>Codex saves completed weekly readings locally. Advanced can show the previous Codex week on the chart, and Account settings can trim older Codex history while keeping the current and previous weeks.</li>
+<li>When the ordinary Codex ≈5-hour window is exhausted, the Rings menu-bar dial runs a local-clock lockout reveal: weekly elapsed stays normal; a clockwise pie reveals white used fill and a dark Codex mark, with a compact critical-red countdown in the center. The arc starts when used first hit 100% (from pace history when available), not merely when QuotAI first noticed, and is persisted across relaunch. Panel Preview can still exercise the same dial offline.</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>Pace chart saved-reading marks use a quota-colored target disc (translucent plate, thin ring, solid core). End tips keep the original halo+core look. A legend Readings chip toggles the mid-line marks.</li>
+</ul></div>
+<div><h3>Fixed</h3><ul>
+<li>Pace charts show continuous traces through saved readings. Tooltips mark estimated values with an asterisk and explain it once. Zoom marks every saved reading in the window — including plateau points the zoomed line thins — and drops the empty-pad side veil that washed white over the quota line and Y labels.</li>
+<li>Grok Bot keeps its chart readings through small timestamp corrections and quota resets. Switch between saved Grok weeks in the chart’s Advanced controls after a weekly rollover.</li>
+<li>Codex keeps one 5-hour history row across a weekly reset. The expanded row shows the two time portions and shows weekly changes only where retained readings support them. Small shifts to a reset timestamp no longer close the 5-hour window early or erase the current weekly series.</li>
+<li>The active Codex 5-hour display calls out the earlier weekly reset when it falls within the short window. The 5-hour quota and its own reset stay visible in Cards.</li>
+<li>After a started Codex ≈5-hour window’s scheduled reset, QuotAI automatically refreshes about 30 seconds later instead of waiting for the next Fixed/Dynamic cadence or a manual refresh.</li>
+</ul></div>
+</section>
+<section class="release" id="0.25.0"><h2>0.25.0 — 2026-11-30</h2>
+<div><h3>Added</h3><ul>
+<li>Choose <strong>List</strong> or <strong>Cards</strong> in the dropdown header or Settings → Display. The pace chart can be shown or hidden separately. Cards show usage, segmented elapsed time and reset details for Cursor, Grok Bot and Codex.</li>
+<li>Codex Cards can show active 5-hour windows inside the weekly bar and a monthly billing timeline with Segments, Days and Calendar views. Set <strong>Plan auto-renewal date</strong> under Account → Codex to use the actual billing cycle.</li>
+<li>In Rings mode, optionally combine the ordinary Codex 5-hour and weekly quotas in one segmented dial. The weekly ring can fill the circle while the 5-hour window is idle. Independently choose whether quota and time rings highlight the amount left.</li>
+<li>Cards offer colored elapsed corridors, optional corridor border lines or dots, a lighter unused track, and a current elapsed mark.</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li><strong>Bars</strong> and <strong>Rings</strong> are the two menu-bar styles and both apply to Codex. Display has separate Cursor and Codex controls, including Cursor ring nesting and the option to hide the Codex 5-hour window until it starts.</li>
+<li><strong>By pace</strong> colors show green on pace, blue under pace, orange over pace, red when exhausted, and grey for unavailable or failed updates.</li>
+<li>Chart <strong>Advanced</strong> combines Codex window and optional 5h→7d details in one chronological list. The Discrepancies list can highlight individual events. Each count bubble controls its group&#x27;s colored chart regions while Advanced is open.</li>
+<li>Settings help appears below the relevant control.</li>
+</ul></div>
+<div><h3>Fixed</h3><ul>
+<li>Codex 5h→7d estimates use a saved weekly reading from before the 5-hour window. The app can correct understated history when the original readings are available, and omits the estimate when weekly readings are insufficient or show no measurable increase.</li>
+<li>Codex calculations ignore idle 5-hour observations, match only the ordinary allowance windows, and avoid double counting weekly windows when reset timestamps shift.</li>
+</ul></div>
+</section>
+<section class="release" id="0.24.1"><h2>0.24.1 — 2026-11-23</h2>
+<div><h3>Fixed</h3><ul>
+<li>Opening pace-chart Advanced with no discrepancy clusters no longer traps on an empty <code>discrepancyClusters[0]</code> (crash in 0.23.0 on newer macOS when measuring the popover).</li>
+</ul></div>
+</section>
+<section class="release" id="0.24.0"><h2>0.24.0 — 2026-11-19</h2>
+<div><h3>Added</h3><ul>
+<li>Experimental opt-in Codex <strong>5h→7d ratio</strong> tracker: closed 5-hour periods are recorded forever and listed under chart Advanced → Codex 5h→7d.</li>
+<li>Clicking a Codex 5h→7d Advanced row paints a teal band over that 5h slice on the pace chart when it falls inside the live Codex ≈7d window.</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>Pace-chart burn swatches use the same 16% corridor fills as the plot; Over / Under / Ideal / Discrepancies chips stay icon-only until hover.</li>
+<li>Offline / refresh failures use one discrepancy-style notice below the chart that names who failed; top and mid orange strings are removed. Failed providers’ meters dim and their age badges (plus Refresh all) use amber warning chrome. The Codex blocked-usage line uses the same notice format.</li>
+</ul></div>
+<div><h3>Fixed</h3><ul>
+<li>Pace-chart end Icons and Labels stagger vertically when tips sit close in plot space, so series markers no longer stack (tip dots stay on true data).</li>
+<li>Pace-chart hover-expand legend chips hug their label width instead of stretching to a fixed 90pt.</li>
+<li>Codex 5h→7d tracker ignores idle short windows (used % ≤ 0 / floating <code>resetsAt</code>) and opens only after first usage.</li>
+<li>Existing idle <code>peak 0%</code> Codex 5h→7d junk rows are purged from disk on launch.</li>
+</ul></div>
+</section>
+<section class="release" id="0.23.0"><h2>0.23.0 — 2026-11-16</h2>
+<div><h3>Added</h3><ul>
+<li>Display can segment menu-bar elapsed rings into hours or days for each quota window.</li>
+</ul></div>
+</section>
+<section class="release" id="0.22.0"><h2>0.22.0 — 2026-11-16</h2>
+<div><h3>Fixed</h3><ul>
+<li>Refresh icons preserve their natural proportions when rotating.</li>
+<li>Cursor credential access no longer blocks the UI during refresh; refresh indicators rotate independently of SwiftUI updates.</li>
+<li>Refresh badge animations stop when the refresh completes.</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>The Codex blocked-usage notice moves below the chart and is hidden when an exhausted Codex meter already indicates the limit.</li>
+<li>Refresh controls use the circular arrow from the approved dropdown prototype.</li>
+<li>Refresh indicators rotate smoothly through the request and for one second afterward, then settle; provider badges transition gently back to their age.</li>
+<li>Refresh badges slide down to a stationary icon on hover; provider and Refresh All icons rotate only during the corresponding refresh.</li>
+</ul></div>
+<div><h3>Added</h3><ul>
+<li>Plot Codex quota windows in the dropdown pace-history chart, with per-window filtering and reset-aware history.</li>
+</ul></div>
+</section>
+<section class="release" id="0.21.0"><h2>0.21.0 — 2026-11-15</h2>
+<div><h3>Added</h3><ul>
+<li>Optional <strong>Codex subscription quotas</strong> with native browser sign-in, separate Keychain credentials, usage and reset times for each returned window, and optional per-window menu-bar indicators. No Codex installation or helper download is required.</li>
+<li>Configurable <strong>Codex high-usage refresh rules</strong> share one request across quota windows and respect quiet hours and retry delays. Codex history and notifications remain outside this first version.</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>Refresh settings place the Codex refresh button with the other manual refresh controls, wrapping to a second row when needed.</li>
+<li>Codex high-usage refresh rules appear below Grok in the shared Refresh settings section, with matching threshold and interval controls.</li>
+<li>The dropdown aligns Codex quota windows with the shared usage, elapsed, pace and reset columns. Its compact refresh header provides per-provider refresh buttons and a refresh-all control.</li>
+<li>Ring-center icon spacing is tuned separately for Cursor, Grok and Codex.</li>
+<li>Ring-center icons have a little more space between the icon and the surrounding ring.</li>
+<li>Icons inside menu-bar rings are shown at 50% opacity.</li>
+<li>Codex indicators use the OpenAI logo in the menu bar and panel.</li>
+<li>Codex menu-bar indicators follow Display style, color, icon, label, and ring-center choices alongside Cursor and Grok.</li>
+<li>Menu-bar rings have a thicker elapsed-time outline and wider separation; Codex windows use the same ring style and show elapsed time when available.</li>
+</ul></div>
+<div><h3>Fixed</h3><ul>
+<li>The gaps between menu-bar rings are consistent across Cursor, Grok and Codex.</li>
+<li>Codex menu-bar rings, bars and labels display upright.</li>
+<li>The macOS application-menu <strong>About QuotAI</strong> opens the same About window as the dropdown, including the release-candidate label.</li>
+</ul></div>
+</section>
+<section class="release" id="0.20.0"><h2>0.20.0 — 2026-11-14</h2>
+<div><h3>Added</h3><ul>
+<li>Optional <strong>quiet hours</strong> for automatic polling and a separate <strong>Refresh on wake</strong> switch</li>
+<li><strong>High-usage refresh rules</strong> shared by Cursor Models + Other Models, with a separate Grok Bot rule; usage thresholds range from <strong>0–99%</strong></li>
+<li><strong>Vertically draggable fields</strong> for quiet-hours times and refresh-rule numbers, with added padding</li>
+<li><strong>Fastest refresh rate wins:</strong> a five-minute usage rule and one-minute Dynamic cadence refresh every minute, including when Dynamic refresh accelerates as reset approaches</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>Settings separates <strong>Account</strong> from <strong>Refresh</strong>, bringing refresh status, controls, and schedules together in a new tab</li>
+<li><strong>Refresh on wake</strong> and <strong>Quiet hours</strong> explain that wake refresh bypasses quiet hours when enabled, while scheduled polling stays paused; the notes also clarify manual, panel-open and app-launch refreshes</li>
+<li><strong>Panel version text</strong> aligns with the right edge of the meter text, including when its button is hovered</li>
+<li><strong>Pace chart hover balls</strong> are <strong>75% transparent</strong> for a clearer view of the trajectory underneath</li>
+</ul></div>
+</section>
+<section class="release" id="0.19.3"><h2>0.19.3 — 2026-11-14</h2>
+<div><h3>Changed</h3><ul>
+<li>Pace chart hover balls are 50% transparent so the trajectory remains visible underneath</li>
+<li>Pace chart hover tooltips show used quota percentages and corridor boundary percentages with two decimal places, for example <strong>95.24% used</strong></li>
+<li>Candidate builds show their <code>X.Y.Z-rc.N</code> version in About and the panel; the in-app changelog includes Unreleased changes while the public download stays on the last shipped release</li>
+</ul></div>
+<div><h3>Fixed</h3><ul>
+<li>Cursor discrepancy warnings now selectively check billing records for unmatched activity and remove explicitly Free requests from the chart and notifications; bounded background lookups and a current-period cache avoid downloading the full usage history on every refresh</li>
+<li>Zoomed pace trajectories preserve the original readings and use the same linear interpolation as hover values, keeping the curve and hover ball aligned between refresh samples</li>
+<li>Pace chart hover tooltip keeps the two-decimal <strong>Over ≥</strong> and <strong>Under ≤</strong> readings on one line inside the tooltip background</li>
+<li>Long-running Cursor turns now match quota increases throughout their activity interval; missing-increase checks wait for same-meter observations after the latest activity plus grace</li>
+<li>Cursor activity explicitly routed with <code>reason: &quot;byok-connect-routed&quot;</code> is excluded from Cursor billing discrepancy matching; existing activity is rescanned once to remove stale custom-API warnings</li>
+<li>Cursor discrepancy detection now tracks ongoing Agent Host turns across log refreshes and relaunches, preventing false “meter increased without local activity” warnings; a one-time log rescan repairs stale activity end times</li>
+<li>Incremental Cursor log reads retain unfinished lines for the next refresh and save activity before advancing log offsets, avoiding skipped activity records</li>
+</ul></div>
+</section>
+<section class="release" id="0.19.2"><h2>0.19.2 — 2026-11-12</h2>
+<div><h3>Fixed</h3><ul>
+<li>Pace chart hover tip keeps the same gap from the hover guide on both halves of the chart, whether or not the discrepancy section is shown</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>Pace chart hover tip uses a light translucent material with a faint blur on macOS 14–25 (Liquid Glass on macOS 26+ is unchanged)</li>
+</ul></div>
+</section>
+<section class="release" id="0.19.1"><h2>0.19.1 — 2026-11-12</h2>
+<div><h3>Fixed</h3><ul>
+<li>Pace chart zoom now redraws the selected elapsed range at full chart resolution, using raw Y values so the visible curve aligns with its hover readings</li>
+</ul></div>
+</section>
+<section class="release" id="0.19.0"><h2>0.19.0 — 2026-11-12</h2>
+<div><h3>Added</h3><ul>
+<li>Pace history chart X zoom: drag left↔right across the plot to select an elapsed range and expand up to ×10 (nested zooms allowed); live green/red selection feedback with a previewing ×N pill, and a <code>×N Reset</code> badge, double-click, or Esc to reset. Zoom is session-only — it survives history refresh remounts and clears when the panel closes</li>
+<li>Per-family corridor alerts: Cursor Models (+ Other) and Grok Bot each get their own corridor threshold profile; Settings → Alerts switches between the Cursor and Grok Bot profiles with independent dials, and the menu pace chart paints each family&#x27;s corridor separately (overlapping fills dim to 10%)</li>
+<li>Grok Bot corridor defaults seed wider slack (over start 35%, full-before 85%, under-after 40%, under-min-end 90%, curve 20/20)</li>
+<li>Threshold dials show a drag tip with the period split, e.g. <code>40% · 2d 21h full quota before</code> (live billing-period length via <code>PeriodDuration</code>)</li>
+</ul></div>
+</section>
+<section class="release" id="0.18.3"><h2>0.18.3 — 2026-11-12</h2>
+<div><h3>Fixed</h3><ul>
+<li>Pace history chart downsamples to 200 X-points and 1% Y-levels before building marks, which removes the menu-panel open latency from large histories; <code>.interpolationMethod(.monotone)</code> draws smooth Retina curves between the reduced points</li>
+</ul></div>
+</section>
+<section class="release" id="0.18.2"><h2>0.18.2 — 2026-11-08</h2>
+<div><h3>Added</h3><ul>
+<li>Meter avatars in the menu panel cycle the pace chart: click once to solo that series, again to hide it, again to show all</li>
+</ul></div>
+<div><h3>Fixed</h3><ul>
+<li>Advanced discrepancies open in a content-sized popover under the chart ellipsis, so expanding or collapsing the list no longer drops the menu-bar panel away from the menu bar</li>
+</ul></div>
+</section>
+<section class="release" id="0.18.1"><h2>0.18.1 — 2026-11-07</h2>
+<div><h3>Fixed</h3><ul>
+<li>Launch after Keychain no longer stalls while discrepancy detection rescans Agent Host logs: scan runs in the background, log byte offsets persist across launches, and existing activity bootstraps offsets to EOF so upgrades skip a full historical re-parse</li>
+<li>Pace chart Discrepancies strip includes unattributed meter bumps alongside unbilled activity (was unbilled-only)</li>
+<li>Fewer false “Unattributed” discrepancies: a meter bump counts as explained when a same-meter turn’s active interval overlaps the bump (start through latest Agent Host activity for that UUID, or start alone), with a 20-minute lookback for meter lag</li>
+<li>Discrepancy notice under the chart puts full date and time (day, month, year, hour, minute) on the title row, not inline in the body</li>
+</ul></div>
+</section>
+<section class="release" id="0.18.0"><h2>0.18.0 — 2026-11-07</h2>
+<div><h3>Added</h3><ul>
+<li>Optional Cursor usage discrepancy detection: compare local Agent Host activity against Cursor Models and Other Models meter changes, show the latest mismatch in the menu panel, and optionally send a macOS notification</li>
+<li>Current-billing-period-only local activity retention, with automatic reset when Cursor starts a new billing period</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>Discrepancy event list labels Cursor’s <code>default</code>/<code>auto</code> pool as <code>auto</code> (not <code>—</code>); strip kind text shortened to <code>Unbilled</code> / <code>Unattributed</code></li>
+</ul></div>
+</section>
+<section class="release" id="0.17.2"><h2>0.17.2 — 2026-11-05</h2>
+<div><h3>Changed</h3><ul>
+<li>Elapsed hover tip appends the elapsed share to the billing period, e.g. <code>Elapsed billing period: 53m of 7d → 1.23%</code>, with 2-decimal percent</li>
+</ul></div>
+</section>
+<section class="release" id="0.17.1"><h2>0.17.1 — 2026-11-05</h2>
+<div><h3>Added</h3><ul>
+<li>Pace chart <code>Icons</code> toggle: show or hide the series avatars at the end of each line and in the hover tip, independent of <code>Labels</code></li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>Pace chart legend: <code>Over corridor</code> / <code>Under corridor</code> → <code>Over burn</code> / <code>Under burn</code>; <code>Exact pace</code> → <code>Ideal pace</code>; <code>Names</code> → <code>Labels</code></li>
+<li>Burn chips use custom swatches: a blue band on top for under burn, an orange band on the bottom for over burn</li>
+<li>Legend chips grouped: <code>Over burn | Under burn | Ideal pace</code> and <code>Labels | Icons</code>, with hairline dividers between buttons; the visibility group wraps below the corridor group when the chart is narrow</li>
+<li><code>Labels</code> and <code>Icons</code> no longer show eye icons; hidden chips dim instead</li>
+</ul></div>
+<div><h3>Fixed</h3><ul>
+<li>Pace chart layer toggles stay as you set them after a reading refresh instead of resetting to all shown</li>
+</ul></div>
+</section>
+<section class="release" id="0.17.0"><h2>0.17.0 — 2026-11-04</h2>
+<div><h3>Added</h3><ul>
+<li>Menu pins: choose rows in Settings → Menu pins to show in the menu bar dropdown (Refresh all, Refresh Cursor, Refresh Grok Bot, Refresh interval, Open Cursor Spending, Menu bar style, Color mode, Show Other Models, Beside meter toggles, Center, Blink on significant pace)</li>
+<li>Pinned dropdown rows read and write the same settings as Settings, in both directions; sections are titled in the rule (<code>—— ACTIONS ——</code>), with a vertical divider between the two columns in Compact</li>
+<li>Settings → Menu pins → Dropdown layout: <code>Compact</code> (smaller text, pinned rows in two columns, switches aligned in a vertical line) or <code>Normal</code> (regular text, one column)</li>
+<li>Dropdown rows use one text size and style: Compact matches the <code>Show icons</code> size, Normal matches Settings; hover highlight is menu blue with a white label; menu pickers show their current value with an up/down chevron instead of a bordered pop-up button</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>Settings help text on every tab uses the Alerts note style (caption, secondary, bulleted) and sits under the control, group, or tab it describes; notes match current behavior</li>
+</ul></div>
+</section>
+<section class="release" id="0.16.0"><h2>0.16.0 — 2026-11-03</h2>
+<div><h3>Added</h3><ul>
+<li>Hover tooltips on meter-row facts: usage shows <code>Used quota</code> with 2-decimal percent, elapsed shows the billing period as a duration (<code>24d 21h of 30d</code>), pace shows <code>used ÷ elapsed</code> with 2-decimal percent</li>
+<li>Design-preview app target (<code>QuotAIPanelPreview</code>) with seeded meters/history for look-only panel iteration</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>Pace history chart axes: all ticks read as percentages, y title is <code>Used</code>, x title <code>Elapsed</code> sits between the 75% and 100% labels, <code>100%</code> right-aligned near the axis end</li>
+<li>Hover tip reworked: <code>Elapsed N%</code> leads on its own line, readings include clock time in compact form (<code>26 Oct 14:32</code>), divider before the corridor bands, corridor values read <code>N% used</code>, all text one shared smaller size, values same color/weight as the rest</li>
+<li>Hover circles on the chart match the current end-cap dots (halo + core) instead of oversized singles</li>
+</ul></div>
+<div><h3>Fixed</h3><ul>
+<li>Ago freshness chips no longer truncate (<code>just…</code> → <code>just now</code>) and meter titles render in full (<code>Cursor Models</code>)</li>
+<li>Meter metric cluster stays flush right across rows even with full-length titles</li>
+</ul></div>
+</section>
+<section class="release" id="0.15.4"><h2>0.15.4 — 2026-11-03</h2>
+<div><h3>Fixed</h3><ul>
+<li>Window panel meter title reads &quot;Cursor Models&quot; instead of &quot;Models&quot;, matching the label used everywhere else</li>
+<li>Pace band end label for Cursor Models reads &quot;Cursor&quot; instead of &quot;Models&quot;</li>
+</ul></div>
+</section>
+<section class="release" id="0.15.3"><h2>0.15.3 — 2026-11-02</h2>
+<div><h3>Fixed</h3><ul>
+<li>Re-auth / import works again with Cursor 3.27+ sealed editor tokens (<code>cursor-safe-storage</code>) by opening them with the local Cursor Safe Storage key</li>
+</ul></div>
+</section>
+<section class="release" id="0.15.2"><h2>0.15.2 — 2026-11-02</h2>
+<div><h3>Changed</h3><ul>
+<li>Header version chip uses the same white-on-blue hover/press as panel action rows</li>
+</ul></div>
+</section>
+<section class="release" id="0.15.1"><h2>0.15.1 — 2026-11-02</h2>
+<div><h3>Changed</h3><ul>
+<li>Status-row ago chips are per-family freshness badges: age-tinted inverse pie, hover SF Symbol refresh, click refreshes Cursor or Grok Bot without blanking the row</li>
+<li>Meter used / elapsed / pace / reset facts align in fixed trailing columns across rows</li>
+</ul></div>
+</section>
+<section class="release" id="0.15.0"><h2>0.15.0 — 2026-11-02</h2>
+<div><h3>Added</h3><ul>
+<li>Menu bar <strong>window panel</strong> (Swift Charts): per-quota meters, pace history (used % vs elapsed %), corridor filters, hover tip, and actions</li>
+<li>Pace history sample store + chart model (Cursor / Grok series, exact-pace guide, over/under corridors)</li>
+<li>Version label in the panel header opens the in-app changelog; About stays in the actions list</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>MenuBarExtra uses <code>.window</code> panel chrome instead of the native menu for meters and history</li>
+<li>Ring/bar chrome and Settings Alerts copy follow <strong>corridor alerts</strong> only (quiet → neutral; under/over/exhausted tint); on-pace band removed from chart, legend, tip, meters, and Settings</li>
+<li>About link labeled <strong>GitHub release notes</strong></li>
+</ul></div>
+</section>
+<section class="release" id="0.14.0"><h2>0.14.0 — 2026-10-26</h2>
+<div><h3>Added</h3><ul>
+<li>Per-family Dynamic refresh: one schedule, independent Cursor vs Grok Bot cadence; Refresh all / Refresh Cursor / Refresh Grok Bot</li>
+<li>Status line <code>Last refresh: Cursor {HH:mm} · Grok Bot {HH:mm}</code> (24-hour) in menu and Settings → Account</li>
+<li>Menu pins for Refresh all (on by default), Refresh Cursor, and Refresh Grok Bot</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>Dynamic help copy: each quota uses the schedule from its own time to reset (no longer “soonest reset” only)</li>
+</ul></div>
+</section>
+<section class="release" id="0.13.2"><h2>0.13.2 — 2026-10-25</h2>
+<div><h3>Fixed</h3><ul>
+<li>DMG install row: align <strong>Open QuotAI</strong> icon slot with the drag-row icons (matched padding/border; Finder overlay Y)</li>
+</ul></div>
+</section>
+<section class="release" id="0.13.1"><h2>0.13.1 — 2026-10-25</h2>
+<div><h3>Fixed</h3><ul>
+<li>DMG <strong>Open QuotAI</strong> alias survives CI: do not delete the staged bookmark before remaking when <code>/Applications/QuotAI.app</code> is missing (empty step 2 on 0.13.0)</li>
+<li>DMG <strong>Open QuotAI</strong> alias: set Finder alias bit (<code>SetFile -a A</code>) when staging so CI builds are double-clickable (blank icon / “used by macOS” without it)</li>
+</ul></div>
+</section>
+<section class="release" id="0.13.0"><h2>0.13.0 — 2026-10-25</h2>
+<div><h3>Added</h3><ul>
+<li>DMG <strong>Open QuotAI</strong> Finder alias (launches the app from Applications after drag-install)</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>DMG install row: drag → Applications (2/3) beside Open QuotAI (1/3)</li>
+</ul></div>
+</section>
+<section class="release" id="0.12.3"><h2>0.12.3 — 2026-10-25</h2>
+<div><h3>Fixed</h3><ul>
+<li>About no longer opens the Changelog window at the same time (menu click / resurrected closed window)</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>Menu labels shortened (Settings / About / Quit) with separators between them; About actions use Changelog / Release notes</li>
+</ul></div>
+</section>
+<section class="release" id="0.12.2"><h2>0.12.2 — 2026-10-25</h2>
+<div><h3>Fixed</h3><ul>
+<li>DMG step 1 card: more clearance below QuotAI / Applications icons</li>
+</ul></div>
+</section>
+<section class="release" id="0.12.1"><h2>0.12.1 — 2026-10-25</h2>
+<div><h3>Fixed</h3><ul>
+<li>Simplified DMG to drag → Applications only (unsigned helper applets were Gatekeeper-blocked too); Keychain and Open Anyway guidance stay as background copy</li>
+</ul></div>
+</section>
+<section class="release" id="0.12.0"><h2>0.12.0 — 2026-10-25</h2>
+<div><h3>Added</h3><ul>
+<li>Pretty DMG install window: Keychain flow (drag → open → <strong>Always Allow</strong>) plus optional Gatekeeper strip (<strong>Done</strong> → <strong>Privacy &amp; Security</strong> → <strong>Open Anyway</strong>), with live <strong>Open QuotAI</strong> and <strong>Privacy &amp; Security</strong> shortcuts on the disk image</li>
+</ul></div>
+</section>
+<section class="release" id="0.11.0"><h2>0.11.0 — 2026-10-21</h2>
+<div><h3>Added</h3><ul>
+<li>About QuotAI window (version, short commit SHA, in-app changelog, GitHub Releases link)</li>
+</ul></div>
+</section>
+<section class="release" id="0.10.0"><h2>0.10.0 — 2026-10-19</h2>
+<div><h3>Changed</h3><ul>
+<li>Enlarged the dual-line percentages and reset times beside menu-bar rings for easier reading</li>
+</ul></div>
+</section>
+<section class="release" id="0.9.5"><h2>0.9.5 — 2026-10-13</h2>
+<div><h3>Fixed</h3><ul>
+<li>Ring/bar chrome: smart under/over wins color (and blinks); if smart is quiet, on-pace band sets solid blue/green/orange (e.g. Other under-corridor → blue blink even when ratio is still in the on-pace band)</li>
+</ul></div>
+<div><h3>Added</h3><ul>
+<li>[Pace chrome](docs/pace-chrome.md) doc — decision order diagram + scenario matrix (linked from README)</li>
+</ul></div>
+</section>
+<section class="release" id="0.9.4"><h2>0.9.4 — 2026-10-10</h2>
+<div><h3>Changed</h3><ul>
+<li>App icon refresh (clear-b pack 6: scale 1.33, black charcoal tile <code>#2B2833</code> → <code>#000000</code>, open eyes ratio 1.41)</li>
+</ul></div>
+</section>
+<section class="release" id="0.9.3"><h2>0.9.3 — 2026-10-10</h2>
+<div><h3>Changed</h3><ul>
+<li>App icon refresh (clear-b pack: artwork scale 1.35, dark purple-black tile <code>#390424</code> → <code>#1B042F</code>, sphere look/eye tweaks)</li>
+<li>Brand pack history under <code>docs/brand/versions/</code> (archived zips + visual [<code>PROGRESSION.md</code>](docs/brand/versions/PROGRESSION.md))</li>
+</ul></div>
+</section>
+<section class="release" id="0.9.2"><h2>0.9.2 — 2026-10-09</h2>
+<div><h3>Changed</h3><ul>
+<li>App icon refresh (clear-b sphere mascot, updated gradient pack for Finder / Dock / About / notifications)</li>
+</ul></div>
+</section>
+<section class="release" id="0.9.1"><h2>0.9.1 — 2026-10-09</h2>
+<div><h3>Changed</h3><ul>
+<li>Pace alert notifications and email use compact copy (<code>Cursor · Grok over</code>, <code>▲ Cursor 74% / 66%</code>)</li>
+<li>App icon from QuotAI clear-b pack (grey mascot, frosted clear tile; dark primary for Finder / Dock / About; liquid-glass sources under docs/brand/clear-b)</li>
+</ul></div>
+</section>
+<section class="release" id="0.9.0"><h2>0.9.0 — 2026-10-09</h2>
+<div><h3>Added</h3><ul>
+<li>App icon (Finder / Dock / About) from the QuotAI icon pack</li>
+</ul></div>
+</section>
+<section class="release" id="0.8.0"><h2>0.8.0 — 2026-10-09</h2>
+<div><h3>Added</h3><ul>
+<li>Dynamic refresh: polls faster as the soonest quota reset gets closer, with a schedule edited in minutes, hours, or days (Settings → Account)</li>
+</ul></div>
+<div><h3>Fixed</h3><ul>
+<li>Smart-over (and exhausted) paints alarm orange on every ring look, not only by-pace rings</li>
+</ul></div>
+</section>
+<section class="release" id="0.7.1"><h2>0.7.1 — 2026-09-24</h2>
+<div><h3>Fixed</h3><ul>
+<li>Dropdown time to reset and the pace estimate follow the clock between refreshes, at most once a minute</li>
+<li>Menu-bar time to reset uses that same minute clock</li>
+<li>Time to reset rounds down, so the menu bar and dropdown show the same minute</li>
+<li>Quota and elapsed percents round half up (<code>15.5</code> → <code>16</code>, <code>15.49</code> → <code>15</code>)</li>
+<li>Dropdown elapsed percent uses the same two-decimal precision as quota used</li>
+</ul></div>
+</section>
+<section class="release" id="0.7.0"><h2>0.7.0 — 2026-09-23</h2>
+<div><h3>Added</h3><ul>
+<li>Cursor and Grok marks inside rings, pace-tinted, with the white holes left transparent</li>
+<li>Other Models ring shows its icon in one-per-meter when Center is Icon</li>
+<li>Significant-pace blink on the quota ring that crossed the alert (same pattern as bars)</li>
+<li>Alternate elapsed % ↔ time to reset on every ring style, including one per meter</li>
+<li>Open Cursor Spending menu pin</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>Pace rings: brighter quota green, muted under-slack, orange over; both arcs go solid orange on a smart over alert</li>
+<li>Thicker by-pace rings, thin separators between segments, white elapsed separator</li>
+<li>Tighter tracking on percent labels beside the meters</li>
+<li>A failed refresh stays in the menu notice; the rings keep the last meters (sign-in failure still replaces the icon)</li>
+</ul></div>
+<div><h3>Fixed</h3><ul>
+<li>One-per-meter Cursor dial no longer swaps its center icon</li>
+<li>Avatar tint stays on the mark</li>
+</ul></div>
+</section>
+<section class="release" id="0.6.0"><h2>0.6.0 — 2026-09-22</h2>
+<div><h3>Added</h3><ul>
+<li>Ring-dial menu-bar looks: per-quota, nested Cursor (Models + Other), and pace-segment rings</li>
+<li>Ring center options (none / time to reset / icon) and beside-meter elapsed %</li>
+<li>Alternate elapsed % ↔ time to reset in one beside slot (rings)</li>
+<li>Under↔over conflict: center/beside icon slowly pulses between the two pace colors (synced with nested used %)</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>Menu-bar fills and ring arcs use pace colors (under blue / on green / over orange) instead of fixed brand tints</li>
+<li>Over-pace tint matches smart-alarm orange (exhausted stays red)</li>
+<li>Display settings: Beside meter / Ring center groups; elapsed and center options only for ring looks</li>
+</ul></div>
+<div><h3>Fixed</h3><ul>
+<li>Nested Cursor dial used % and under↔over center icon share one blink phase</li>
+</ul></div>
+</section>
+<section class="release" id="0.5.0"><h2>0.5.0 — 2026-09-21</h2>
+<div><h3>Added</h3><ul>
+<li>Over/under curve dials (linear → parabolic); under mirrors over across even pace; curves clamped to parallels through Full quota before / Min usage by period end</li>
+</ul></div>
+<div><h3>Fixed</h3><ul>
+<li>Pace notify/email re-checks when corridor dials change (blink was live; banners were not)</li>
+<li>Alert status text only claims “sent” when delivery actually succeeded this attempt</li>
+<li>Menu-bar timeline inset and early-period fill stub so used vs elapsed share one scale</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>Band chart: square used×elapsed plot, Used % on the trailing edge, meter dots grey until under (blue) / over (orange)</li>
+<li>Corridor group titles spaced above dials</li>
+</ul></div>
+</section>
+<section class="release" id="0.4.1"><h2>0.4.1 — 2026-09-21</h2>
+<div><h3>Fixed</h3><ul>
+<li>Settings opens in front from the menu bar (LSUIElement window raise)</li>
+<li>macOS notification banners while Settings is open (foreground <code>UNUserNotificationCenter</code> delegate)</li>
+<li>Alert cooldown only after notify/email delivery succeeds</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>Narrower Settings window with denser percent dials and shorter band chart</li>
+<li>Alerts tab: test notification control grouped under the notifications toggle</li>
+</ul></div>
+</section>
+<section class="release" id="0.4.0"><h2>0.4.0 — 2026-09-21</h2>
+<div><h3>Added</h3><ul>
+<li>Smart pace-band alerts: linear over/under corridors with cooldown-gated macOS notifications and SMTP email</li>
+<li>Settings window (Display, Pace, Alerts, Email, Menu pins) with live band chart</li>
+<li>Percent dials for smart-alert threshold knobs</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>Blink and alert significance use smart bands when enabled (legacy pace ratios remain as a fallback)</li>
+<li>Menu dropdown slimmed to meters, actions, pinned prefs, Settings, and Quit</li>
+</ul></div>
+</section>
+<section class="release" id="0.3.0"><h2>0.3.0 — 2026-09-20</h2>
+<div><h3>Added</h3><ul>
+<li>Structured menu meter rows with ice/fire/on-pace band marks</li>
+<li>Secondary pace notes: projected unused quota, or empties-in / idle-days when over pace</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>Menu presentation returns <code>meters</code> + <code>notices</code> instead of plain string rows</li>
+<li>Native <code>.menu</code> style; notes rendered as separate NSMenu items so they are not stripped</li>
+<li>Menu bar always uses used + days; removed Bar mode picker / pace glance mode</li>
+<li>Dropdown pace marks: ❄ / ✓ / ♨ with pace colors via <code>NSMenuItem.attributedTitle</code></li>
+<li>Significant-pace blink half-cycle slowed to 1s (~2s full period)</li>
+</ul></div>
+</section>
+<section class="release" id="0.2.0"><h2>0.2.0 — 2026-09-20</h2>
+<div><h3>Added</h3><ul>
+<li>Live Cursor Spending fetch in the macOS menu-bar app (Keychain + <code>state.vscdb</code> import + Connect <code>URLSession</code>)</li>
+<li>Pure Connect JSON → meter parsers in <code>QuotAICore</code> (unit-tested)</li>
+<li>Auth recovery menu actions: Refresh, Re-auth from Cursor, Paste token…, Open Cursor Spending</li>
+<li>Spending-style % display, pace bar colors, and menu-bar icon toggle</li>
+<li>Thin billing-period timeline under menu-bar quota bars</li>
+<li>Live used/elapsed pace in the menu, with optional blink on significant pace</li>
+<li>Remaining time shows hours when under one day (<code>5h</code> vs <code>1d</code>)</li>
+</ul></div>
+<div><h3>Changed</h3><ul>
+<li>Menu-bar quota thickness matched for single/dual meters; Cursor stacks outlined once</li>
+<li>Dropped daily pace-sample freeze so menu math matches current usage</li>
+<li>Icon animation isolated so blink ticks do not dismiss pickers</li>
+</ul></div>
+<div><h3>Fixed</h3><ul>
+<li>Stopped tracking Xcode build output and user state in git</li>
+</ul></div>
+</section>
+<section class="release" id="0.1.0"><h2>0.1.0 — 2026-09-19</h2>
+<div><h3>Added</h3><ul>
+<li>XcodeGen Swift macOS <code>MenuBarExtra</code> scaffold + <code>QuotAICore</code> pace/presentation seams</li>
+</ul></div>
+</section>
+    </article>
+  </main>
+  <a class="catalog-link" href="../about/index.html">About</a> ·
+  <a class="catalog-link" href="../../../index.html">Review catalog</a>
+  <script>
+    const minimum = new URLSearchParams(location.search).get('state') === 'minimum';
+    document.documentElement.dataset.prototypeState = minimum ? 'minimum' : 'default';
+    if (minimum) {
+      document.querySelector('.changelog').classList.add('minimum');
+    }
+  </script>
+  <script src="../shared/inspector.js"></script>
+</body>
+</html>

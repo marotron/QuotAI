@@ -74,7 +74,7 @@ final class CodexQuotaStore: ObservableObject {
         }
     }
     static let trackFiveHourWeeklyRatioKey = "codexTrackFiveHourWeeklyRatio"
-    /// When on, hide the ≈5-hour window from menu bar and dropdown until used % > 0. On by default.
+    /// When on, hide the ≈5-hour window until used % > 0 or the last quota read reports remaining under ≈5h.
     @Published var hideUnstartedFiveHourWindow: Bool {
         didSet {
             guard !preview else { return }
@@ -86,10 +86,12 @@ final class CodexQuotaStore: ObservableObject {
     @Published private(set) var windows: [CodexQuotaWindow] = []
 
     /// Windows shown in the menu bar and dropdown (respects `hideUnstartedFiveHourWindow`).
+    /// Startedness is evaluated at `lastRefreshed`, not live wall clock.
     var displayWindows: [CodexQuotaWindow] {
         CodexFiveHourWeeklyRatioWindows.displayWindows(
             windows,
-            hideUnstartedShort: hideUnstartedFiveHourWindow
+            hideUnstartedShort: hideUnstartedFiveHourWindow,
+            at: lastRefreshed ?? Date()
         )
     }
     @Published private(set) var lastRefreshed: Date?
