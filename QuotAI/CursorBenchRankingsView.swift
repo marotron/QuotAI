@@ -1,0 +1,1008 @@
+import Charts
+import SwiftUI
+import QuotAICore
+
+/// Cursor card body: CursorBench score × cost/task scatter (cached / filtered fixture).
+struct CursorBenchRankingsView: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    @AppStorage(CursorBenchFavoritesStore.storageKey) private var favoriteModelsRaw = ""
+    @AppStorage(CursorBenchPreferences.maxCostPerTaskKey)
+    private var maxCostPerTask = CursorBenchPreferences.defaultMaxCostPerTask
+    @AppStorage(CursorBenchPreferences.modelCountKey)
+    private var modelCount = CursorBenchPreferences.defaultModelCount
+    @AppStorage(CursorBenchPreferences.refreshIntervalDaysKey)
+    private var refreshIntervalDays = CursorBenchPreferences.defaultRefreshIntervalDays
+
+    @State private var fixture: CursorBenchFixture?
+    @State private var fullFixture: CursorBenchFixture?
+    @State private var loadFailed = false
+    @State private var otherOnly = false
+    @State private var connectedFamilies: Set<CursorBenchModelFamily> = []
+    @State private var offFamilies: Set<CursorBenchModelFamily> = []
+    @State private var xDomain: ClosedRange<Double> = CursorBenchChartZoom.fullDomain
+    @State private var focusedID: String?
+    @State private var hoverID: String?
+    @State private var hoverPoint: CGPoint?
+    @State private var brush: BrushSelection?
+    @State private var zoomBadgeHovered = false
+    @State private var expandedFavoriteID: String?
+    @State private var isFavoritesListEditing = false
+    @AppStorage(CursorBenchPreferences.showBestOverallKey) private var showBestOverall = true
+    @AppStorage(CursorBenchPreferences.showFavouritesListKey) private var showFavouritesList = true
+
+    private let plotW: CGFloat = 440
+    private var plotH: CGFloat { plotW / 2 }
+    private let axisPadBottom: CGFloat = 22
+
+    private static let tertiary = Color(red: 0x8e / 255, green: 0x8e / 255, blue: 0x93 / 255)
+    private static var starPointSize: CGFloat { CursorBenchFavoriteRow.starPointSize }
+
+    private var costCeiling: Double {
+        CursorBenchPreferences.clampMaxCost(maxCostPerTask)
+    }
+
+    private var favoriteNames: Set<String> {
+        Set(CursorBenchFavoritesStore.decode(favoriteModelsRaw).map(\.model))
+    }
+
+    private struct BrushSelection {
+        var a: Double
+        var b: Double
+        var fullCost: Double
+        var lo: Double { min(a, b) }
+        var hi: Double { max(a, b) }
+        var span: Double { hi - lo }
+        var isValid: Bool {
+            CursorBenchChartZoom.isValidSelection(span: span, fullCost: fullCost)
+        }
+    }
+
+    private var chartBoxBorder: Color {
+        colorScheme == .dark
+            ? Color(red: 0x3a / 255, green: 0x3a / 255, blue: 0x3c / 255)
+            : Color(red: 0xd2 / 255, green: 0xd2 / 255, blue: 0xd7 / 255)
+    }
+
+    private var secondaryText: Color {
+        colorScheme == .dark
+            ? Color(red: 0x8e / 255, green: 0x8e / 255, blue: 0x93 / 255)
+            : Color(red: 0x6e / 255, green: 0x6e / 255, blue: 0x73 / 255)
+    }
+
+    var body: some View {
+        Group {
+            if let fixture {
+                rankingsContent(fixture)
+            } else if loadFailed {
+                emptyState
+            } else {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(maxWidth: .infinity, minHeight: 80)
+            }
+        }
+        .task(id: catalogTaskID) {
+            await reloadCatalog()
+        }
+        .onChange(of: favoriteModelsRaw) { _, newValue in
+            let encoded = CursorBenchFavoritesStore.encode(CursorBenchFavoritesStore.decode(newValue))
+            if encoded != newValue {
+                favoriteModelsRaw = encoded
+            }
+        }
+        .onChange(of: costCeiling) { _, newCeiling in
+            xDomain = CursorBenchChartZoom.fullDomain(fullCost: newCeiling)
+            brush = nil
+        }
+    }
+
+    private var catalogTaskID: String {
+        "\(costCeiling)|\(CursorBenchPreferences.clampModelCount(modelCount))|\(CursorBenchPreferences.clampRefreshIntervalDays(refreshIntervalDays))"
+    }
+
+    private var emptyState: some View {
+        Text("CursorBench list unavailable. Check network or run Scripts/fetch-cursorbench.py.")
+            .font(.system(size: 10))
+            .foregroundStyle(secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 8)
+    }
+
+    private func rankingsContent(_ fixture: CursorBenchFixture) -> some View {
+        let inScope = scopedModels(from: fixture)
+        let plotted = inScope
+        let scores = plotted.map(\.score)
+        let yDomain = CursorBenchChartZoom.scoreDomain(scores: scores)
+        let xTicks = CursorBenchChartZoom.xAxisTickValues(domain: xDomain, fullCost: costCeiling)
+        let yTicks = CursorBenchChartZoom.yAxisTickValues(domain: yDomain)
+        let xMid = xTicks.isEmpty ? nil : xTicks[xTicks.count / 2]
+        let yMid = yTicks.isEmpty ? nil : yTicks[yTicks.count / 2]
+        let familiesPresent = Set(inScope.map { CursorBenchModelFamily.classify($0.model) })
+        let detailModel = detailModel(from: fixture, plotted: plotted)
+
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Models")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(secondaryText)
+                Spacer(minLength: 8)
+                rankingsMeta(fixture)
+            }
+
+            HStack(spacing: 6) {
+                legend(familiesPresent: familiesPresent)
+                Spacer(minLength: 4)
+                QuotaSubtleToggle(title: "Other only", isOn: otherOnly) {
+                    otherOnly.toggle()
+                    focusedID = nil
+                    hoverID = nil
+                    hoverPoint = nil
+                }
+            }
+
+            chartBody(
+                plotted: plotted,
+                yDomain: yDomain,
+                xTicks: xTicks,
+                yTicks: yTicks,
+                xMid: xMid,
+                yMid: yMid
+            )
+            .frame(width: plotW, height: plotH + axisPadBottom, alignment: .top)
+            .frame(maxWidth: .infinity)
+            .geometryGroup()
+            .transaction { $0.animation = nil }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("CursorBench score versus cost per task")
+
+            detailStrip(detailModel)
+            if let best = CursorBenchBestOverall.best(in: fullFixture ?? fixture) {
+                CursorBenchBestReferenceRow(
+                    model: best,
+                    isExpanded: showBestOverall,
+                    onToggle: { showBestOverall.toggle() }
+                )
+            }
+            favoritesList(from: fixture)
+        }
+    }
+
+    /// Benchmark name links to the original ranking; the rest follows the scatter scope.
+    private func rankingsMeta(_ fixture: CursorBenchFixture) -> some View {
+        CursorBenchRankingLink.metaText(
+            benchmark: fixture.benchmark,
+            rest: " · as of \(fixture.asOf) · top \(fixture.models.count) · ≤\(CursorBenchChartZoom.moneyTickLabel(costCeiling))",
+            tint: Self.tertiary
+        )
+            .font(.system(size: 9))
+            .foregroundStyle(Self.tertiary)
+            .lineLimit(1)
+    }
+
+    /// Models in the current cost window and billing scope, before family legend toggles.
+    private func scopedModels(from fixture: CursorBenchFixture) -> [CursorBenchModel] {
+        fixture.models.filter { model in
+            model.costPerTask <= costCeiling
+                && model.costPerTask >= xDomain.lowerBound
+                && model.costPerTask <= xDomain.upperBound
+                && (!otherOnly || CursorBenchBillingLab.isOtherModelsBilling(model.model))
+        }
+    }
+
+    private func familyState(for family: CursorBenchModelFamily) -> RankingFamilyState {
+        if connectedFamilies.contains(family) { return .connect }
+        return offFamilies.contains(family) ? .off : .show
+    }
+
+    /// One click on a vendor pill: Show → Connect → Off → Show.
+    private func cycleFamily(_ family: CursorBenchModelFamily) {
+        let next: RankingFamilyState
+        switch familyState(for: family) {
+        case .show: next = .connect
+        case .connect: next = .off
+        case .off: next = .show
+        }
+        connectedFamilies.remove(family)
+        offFamilies.remove(family)
+        switch next {
+        case .connect: connectedFamilies.insert(family)
+        case .off: offFamilies.insert(family)
+        case .show: break
+        }
+        focusedID = nil
+        hoverID = nil
+        hoverPoint = nil
+    }
+
+    private func favoriteModels(from fixture: CursorBenchFixture) -> [(model: CursorBenchModel, note: String)] {
+        let lookup = fullFixture ?? fixture
+        let entries = CursorBenchFavoritesStore.decode(favoriteModelsRaw)
+        guard !entries.isEmpty else { return [] }
+        let notes = Dictionary(uniqueKeysWithValues: entries.map { ($0.model, $0.note) })
+        return lookup.models
+            .filter { notes[$0.model] != nil }
+            .sorted { lhs, rhs in
+                if lhs.score != rhs.score { return lhs.score > rhs.score }
+                return lhs.model.localizedCaseInsensitiveCompare(rhs.model) == .orderedAscending
+            }
+            .map { (model: $0, note: notes[$0.model] ?? "") }
+    }
+
+    private func isFavorite(_ model: CursorBenchModel) -> Bool {
+        favoriteNames.contains(model.model)
+    }
+
+    private func toggleFavorite(_ model: CursorBenchModel) {
+        favoriteModelsRaw = CursorBenchFavoritesStore.toggle(model: model.model, in: favoriteModelsRaw)
+    }
+
+    private func detailModel(from fixture: CursorBenchFixture, plotted: [CursorBenchModel]) -> CursorBenchModel? {
+        guard let id = focusedID else { return nil }
+        if let match = plotted.first(where: { $0.id == id }) { return match }
+        return fixture.models.first(where: { $0.id == id })
+    }
+
+    private func model(id: String?, in plotted: [CursorBenchModel]) -> CursorBenchModel? {
+        guard let id else { return nil }
+        return plotted.first(where: { $0.id == id })
+    }
+
+    // MARK: - Chart
+
+    private func chartBody(
+        plotted: [CursorBenchModel],
+        yDomain: ClosedRange<Double>,
+        xTicks: [Double],
+        yTicks: [Double],
+        xMid: Double?,
+        yMid: Double?
+    ) -> some View {
+        let activeID = focusedID ?? hoverID
+        let favorites = favoriteNames
+        let lines = rankingLines(from: plotted)
+        return Chart {
+            ForEach(lines) { line in
+                ForEach(Array(line.points.enumerated()), id: \.offset) { _, model in
+                    LineMark(
+                        x: .value("Cost", model.costPerTask),
+                        y: .value("Score", model.score),
+                        series: .value("Line", line.id)
+                    )
+                    .foregroundStyle(color(for: line.family).opacity(0.55))
+                    .lineStyle(StrokeStyle(lineWidth: 0.8))
+                }
+            }
+            ForEach(plotted) { model in
+                let family = CursorBenchModelFamily.classify(model.model)
+                let active = model.id == activeID
+                let favorite = favorites.contains(model.model)
+                // Off vendor: washed-out dots, no connect line (still hoverable).
+                let dim: Double = offFamilies.contains(family) ? 0.3 : 1
+                if favorite {
+                    PointMark(
+                        x: .value("Cost", model.costPerTask),
+                        y: .value("Score", model.score)
+                    )
+                    .symbol {
+                        Image(systemName: "star.fill")
+                            .font(.system(size: active ? 8 : 6.5))
+                            .foregroundStyle(color(for: family).opacity(dim))
+                    }
+                    .symbolSize(active ? 44 : 32)
+                } else {
+                    PointMark(
+                        x: .value("Cost", model.costPerTask),
+                        y: .value("Score", model.score)
+                    )
+                    .symbolSize(active ? 42 : 22)
+                    .foregroundStyle(color(for: family).opacity(dim))
+                }
+            }
+        }
+        .chartXScale(domain: xDomain)
+        .chartYScale(domain: yDomain)
+        .chartXAxis {
+            AxisMarks(values: xTicks) { value in
+                if let n = value.as(Double.self),
+                   abs(n - xDomain.lowerBound) > 0.01,
+                   abs(n - xDomain.upperBound) > 0.01 {
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                        .foregroundStyle(Color.secondary.opacity(0.35))
+                }
+                AxisValueLabel {
+                    if let n = value.as(Double.self) {
+                        xTickLabel(n, mid: xMid)
+                    }
+                }
+            }
+        }
+        .chartYAxis {
+            AxisMarks(preset: .inset, position: .leading, values: yTicks) { value in
+                if let n = value.as(Double.self),
+                   abs(n - yDomain.lowerBound) > 0.01,
+                   abs(n - yDomain.upperBound) > 0.01,
+                   yMid.map({ abs(n - $0) > 0.01 }) ?? true {
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                        .foregroundStyle(Color.secondary.opacity(0.35))
+                }
+                AxisValueLabel(anchor: .leading) {
+                    if let n = value.as(Double.self) {
+                        yTickLabel(n, mid: yMid)
+                    }
+                }
+            }
+        }
+        .chartPlotStyle { plotArea in
+            plotArea
+                .frame(width: plotW, height: plotH)
+                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .strokeBorder(chartBoxBorder.opacity(0.8), lineWidth: 0.5)
+                )
+        }
+        .chartOverlay { proxy in
+            GeometryReader { geo in
+                let plotRect: CGRect = {
+                    if let anchor = proxy.plotFrame {
+                        return geo[anchor]
+                    }
+                    return CGRect(origin: .zero, size: geo.size)
+                }()
+                ZStack(alignment: .topLeading) {
+                    brushOverlay(proxy: proxy, plotRect: plotRect)
+
+                    Rectangle()
+                        .fill(Color.clear)
+                        .contentShape(Rectangle())
+                        .onContinuousHover { phase in
+                            guard brush == nil else {
+                                hoverID = nil
+                                hoverPoint = nil
+                                return
+                            }
+                            switch phase {
+                            case .active(let location):
+                                guard plotRect.contains(location) else {
+                                    hoverID = nil
+                                    hoverPoint = nil
+                                    return
+                                }
+                                let nearest = nearestModelID(
+                                    at: location,
+                                    plotRect: plotRect,
+                                    proxy: proxy,
+                                    plotted: plotted
+                                )
+                                hoverID = nearest
+                                if let nearest,
+                                   let model = plotted.first(where: { $0.id == nearest }),
+                                   let px = proxy.position(forX: model.costPerTask),
+                                   let py = proxy.position(forY: model.score) {
+                                    hoverPoint = CGPoint(x: plotRect.minX + px, y: plotRect.minY + py)
+                                } else {
+                                    hoverPoint = nil
+                                }
+                            case .ended:
+                                hoverID = nil
+                                hoverPoint = nil
+                            }
+                        }
+                        .simultaneousGesture(brushDragGesture(proxy: proxy, plotRect: plotRect))
+                        .onTapGesture(count: 2) {
+                            resetZoom()
+                        }
+                        .onTapGesture {
+                            if let hoverID {
+                                focusedID = (focusedID == hoverID) ? nil : hoverID
+                            }
+                        }
+
+                    if let hoverModel = model(id: hoverID, in: plotted),
+                       let hoverPoint,
+                       focusedID != hoverModel.id {
+                        let tip = hoverTooltipOrigin(for: hoverPoint, in: plotRect)
+                        hoverTooltip(hoverModel)
+                            .position(x: tip.x, y: tip.y)
+                            .allowsHitTesting(false)
+                    }
+
+                    zoomBadge
+                        .padding(.leading, plotRect.minX + 8)
+                        .padding(.top, plotRect.minY + 8)
+                }
+            }
+        }
+        .chartLegend(.hidden)
+    }
+
+    @ViewBuilder
+    private func xTickLabel(_ n: Double, mid: Double?) -> some View {
+        if let mid, abs(n - mid) < 1e-6 {
+            Text("Cost / task")
+                .font(.system(size: 9))
+                .foregroundStyle(Self.tertiary)
+        } else {
+            Text(CursorBenchChartZoom.moneyTickLabel(n))
+                .font(.system(size: 9).monospacedDigit())
+                .foregroundStyle(Self.tertiary)
+        }
+    }
+
+    @ViewBuilder
+    private func yTickLabel(_ n: Double, mid: Double?) -> some View {
+        if let mid, abs(n - mid) < 1e-6 {
+            Text("Score")
+                .font(.system(size: 9))
+                .foregroundStyle(Self.tertiary)
+                .fixedSize()
+                .rotationEffect(.degrees(90))
+                .frame(width: 11, height: 30)
+                .offset(x: 0, y: 8)
+        } else {
+            Text(CursorBenchChartZoom.scoreTickLabel(n))
+                .font(.system(size: 9).monospacedDigit())
+                .foregroundStyle(Self.tertiary)
+                .shadow(color: Color(nsColor: .windowBackgroundColor).opacity(0.55), radius: 0.75)
+                .padding(.leading, 0)
+                .padding(.top, 16)
+        }
+    }
+
+    private func nearestModelID(
+        at location: CGPoint,
+        plotRect: CGRect,
+        proxy: ChartProxy,
+        plotted: [CursorBenchModel]
+    ) -> String? {
+        var best: (id: String, dist: CGFloat)?
+        for model in plotted {
+            guard let px = proxy.position(forX: model.costPerTask),
+                  let py = proxy.position(forY: model.score)
+            else { continue }
+            let point = CGPoint(x: plotRect.minX + px, y: plotRect.minY + py)
+            let dx = point.x - location.x
+            let dy = point.y - location.y
+            let dist = dx * dx + dy * dy
+            if dist <= 14 * 14, best == nil || dist < best!.dist {
+                best = (model.id, dist)
+            }
+        }
+        return best?.id
+    }
+
+    // MARK: - Zoom brush / badge
+
+    @ViewBuilder
+    private func brushOverlay(proxy: ChartProxy, plotRect: CGRect) -> some View {
+        if let brush,
+           let xLo = proxy.position(forX: brush.lo),
+           let xHi = proxy.position(forX: brush.hi) {
+            let left = plotRect.minX + min(xLo, xHi)
+            let right = plotRect.minX + max(xLo, xHi)
+            let ok = brush.isValid
+            let fill = ok
+                ? Color(red: 0x34 / 255, green: 0xc7 / 255, blue: 0x59 / 255).opacity(0.22)
+                : Color(red: 0xff / 255, green: 0x3b / 255, blue: 0x30 / 255).opacity(0.18)
+            let stroke = ok
+                ? Color(red: 0x34 / 255, green: 0xc7 / 255, blue: 0x59 / 255).opacity(0.75)
+                : Color(red: 0xff / 255, green: 0x3b / 255, blue: 0x30 / 255).opacity(0.70)
+
+            Rectangle()
+                .fill(Color.primary.opacity(0.08))
+                .frame(width: max(0, left - plotRect.minX), height: plotRect.height)
+                .offset(x: plotRect.minX, y: plotRect.minY)
+                .allowsHitTesting(false)
+            Rectangle()
+                .fill(Color.primary.opacity(0.08))
+                .frame(width: max(0, plotRect.maxX - right), height: plotRect.height)
+                .offset(x: right, y: plotRect.minY)
+                .allowsHitTesting(false)
+            Rectangle()
+                .fill(fill)
+                .overlay(Rectangle().strokeBorder(stroke, lineWidth: 1))
+                .frame(width: max(1, right - left), height: plotRect.height)
+                .offset(x: left, y: plotRect.minY)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func brushDragGesture(proxy: ChartProxy, plotRect: CGRect) -> some Gesture {
+        DragGesture(minimumDistance: 4)
+            .onChanged { value in
+                guard plotRect.contains(value.startLocation) else { return }
+                let startLocal = value.startLocation.x - plotRect.origin.x
+                let curLocal = value.location.x - plotRect.origin.x
+                guard let a: Double = proxy.value(atX: startLocal),
+                      let b: Double = proxy.value(atX: curLocal) else { return }
+                hoverID = nil
+                hoverPoint = nil
+                let next = BrushSelection(
+                    a: clampToDomain(a),
+                    b: clampToDomain(b),
+                    fullCost: costCeiling
+                )
+                if let brush,
+                   abs(brush.a - next.a) < 0.02,
+                   abs(brush.b - next.b) < 0.02 {
+                    return
+                }
+                brush = next
+            }
+            .onEnded { _ in
+                defer { brush = nil }
+                guard let brush else { return }
+                guard brush.isValid else { return }
+                xDomain = CursorBenchChartZoom.clamp(brush.lo...brush.hi, fullCost: costCeiling)
+            }
+    }
+
+    @ViewBuilder
+    private var zoomBadge: some View {
+        let preview = brush
+        let zoomed = CursorBenchChartZoom.isZoomed(xDomain, fullCost: costCeiling)
+        if let preview {
+            let factor = CursorBenchChartZoom.zoomFactor(preview.lo...preview.hi, fullCost: costCeiling)
+            zoomBadgeLabel(
+                text: String(format: "×%.1f", min(factor, 99.9)),
+                showsReset: false,
+                previewOK: preview.isValid,
+                resetHovered: false
+            )
+        } else if zoomed {
+            Button(action: resetZoom) {
+                zoomBadgeLabel(
+                    text: String(format: "×%.1f", CursorBenchChartZoom.zoomFactor(xDomain, fullCost: costCeiling)),
+                    showsReset: true,
+                    previewOK: nil,
+                    resetHovered: zoomBadgeHovered
+                )
+            }
+            .buttonStyle(.plain)
+            .onHover { hovering in
+                zoomBadgeHovered = hovering
+                if hovering {
+                    hoverID = nil
+                    hoverPoint = nil
+                }
+            }
+            .onDisappear { zoomBadgeHovered = false }
+            .help("Reset zoom to full cost range")
+            .accessibilityLabel("Reset zoom")
+        }
+    }
+
+    private func zoomBadgeLabel(
+        text: String,
+        showsReset: Bool,
+        previewOK: Bool?,
+        resetHovered: Bool
+    ) -> some View {
+        let ink: Color = {
+            guard let previewOK else { return Color.secondary }
+            if previewOK {
+                return colorScheme == .dark
+                    ? Color(red: 0x30 / 255, green: 0xd1 / 255, blue: 0x58 / 255)
+                    : Color(red: 0x24 / 255, green: 0x8a / 255, blue: 0x3d / 255)
+            }
+            return colorScheme == .dark
+                ? Color(red: 0xff / 255, green: 0x69 / 255, blue: 0x61 / 255)
+                : Color(red: 0xd7 / 255, green: 0x00 / 255, blue: 0x15 / 255)
+        }()
+        let resetInk: Color = resetHovered ? Color.accentColor : ink.opacity(0.55)
+        return HStack(spacing: 6) {
+            Text(text)
+                .monospacedDigit()
+                .foregroundStyle(ink)
+            if showsReset {
+                Text("Reset")
+                    .foregroundStyle(resetInk)
+            }
+        }
+        .font(.system(size: 11))
+        .padding(.horizontal, 9)
+        .frame(height: 22)
+        .background(
+            Capsule()
+                .fill(Color(nsColor: .windowBackgroundColor).opacity(0.92))
+                .shadow(color: .black.opacity(0.10), radius: 5, y: 2)
+        )
+        .overlay(
+            Capsule()
+                .strokeBorder(Color.secondary.opacity(0.25), lineWidth: 0.5)
+        )
+        .contentShape(Capsule())
+    }
+
+    private func resetZoom() {
+        brush = nil
+        zoomBadgeHovered = false
+        xDomain = CursorBenchChartZoom.fullDomain(fullCost: costCeiling)
+    }
+
+    private func clampToDomain(_ cost: Double) -> Double {
+        min(max(cost, xDomain.lowerBound), xDomain.upperBound)
+    }
+
+    // MARK: - Legend / detail
+
+    private func legend(familiesPresent: Set<CursorBenchModelFamily>) -> some View {
+        HStack(spacing: 2) {
+            ForEach(CursorBenchModelFamily.legendOrder, id: \.self) { family in
+                if family != .other || familiesPresent.contains(.other) {
+                    vendorPill(for: family, present: familiesPresent.contains(family))
+                }
+            }
+        }
+    }
+
+    /// One pill per vendor (variant D): zig-zag motif + name. Click cycles Show → Connect → Off.
+    private func vendorPill(for family: CursorBenchModelFamily, present: Bool) -> some View {
+        let state = familyState(for: family)
+        return Button {
+            cycleFamily(family)
+        } label: {
+            HStack(spacing: 4) {
+                RankingConnectIcon(lineVisible: state == .connect, tint: color(for: family), size: 10)
+                Text(family.label)
+                    .font(.system(size: 10))
+                    .foregroundStyle(color(for: family))
+            }
+        }
+        .buttonStyle(RankingVendorPillStyle(state: state, tint: color(for: family)))
+        .opacity(present ? 1 : 0.38)
+        .help("\(family.label): \(state.title) (click to change)")
+        .accessibilityLabel("\(family.label) models")
+        .accessibilityValue(state.title)
+    }
+
+    /// Connected model lines: one series per model line (effort variants), only for connected families.
+    private func rankingLines(from plotted: [CursorBenchModel]) -> [RankingLine] {
+        var groups: [String: [(effort: Int, model: CursorBenchModel)]] = [:]
+        var families: [String: CursorBenchModelFamily] = [:]
+        for model in plotted {
+            let family = CursorBenchModelFamily.classify(model.model)
+            guard connectedFamilies.contains(family),
+                  let parsed = CursorBenchModelLine.parse(model.model) else { continue }
+            groups[parsed.line, default: []].append((parsed.effort, model))
+            families[parsed.line] = family
+        }
+        return groups
+            .filter { $0.value.count > 1 }
+            .sorted { $0.key < $1.key }
+            .map { entry in
+                RankingLine(
+                    id: entry.key,
+                    family: families[entry.key] ?? .other,
+                    points: entry.value.sorted { $0.effort < $1.effort }.map(\.model)
+                )
+            }
+    }
+
+    /// Detail sub-card: same layout as the best-overall card. Line 1 star/name/family/score/price, line 2 tokens/steps.
+    private func detailStrip(_ model: CursorBenchModel?) -> some View {
+        Group {
+            if let model {
+                let family = CursorBenchModelFamily.classify(model.model)
+                let favorite = isFavorite(model)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Button {
+                            toggleFavorite(model)
+                        } label: {
+                            Image(systemName: favorite ? "star.fill" : "star")
+                                .font(.system(size: Self.starPointSize, weight: .semibold))
+                                .foregroundStyle(favorite ? color(for: family) : secondaryText)
+                                .frame(width: 14, height: 14)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(favorite ? "Remove from favourites" : "Add to favourites")
+                        .accessibilityLabel(favorite ? "Remove from favourites" : "Add to favourites")
+
+                        Text(model.model)
+                            .font(.system(size: 10, weight: .semibold))
+                            .lineLimit(1)
+                            .layoutPriority(-1)
+                        Text(family.label)
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundStyle(color(for: family))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(color(for: family).opacity(0.14)))
+
+                        Spacer(minLength: 0)
+
+                        detailBadge(String(format: "%.1f%%", model.score))
+                            .layoutPriority(2)
+                        detailBadge(CursorBenchChartZoom.moneyTickLabel(model.costPerTask))
+                            .layoutPriority(2)
+                    }
+
+                    HStack(spacing: 6) {
+                        if let tokens = model.tokensPerTask {
+                            Text("\(tokens.formatted()) tokens")
+                                .font(.system(size: 9).monospacedDigit())
+                                .foregroundStyle(secondaryText)
+                        }
+                        if let steps = model.stepsPerTask {
+                            Text("\(steps.formatted()) steps")
+                                .font(.system(size: 9).monospacedDigit())
+                                .foregroundStyle(secondaryText)
+                        }
+                        if model.tokensPerTask == nil, model.stepsPerTask == nil {
+                            Text("No extra stats")
+                                .font(.system(size: 9))
+                                .foregroundStyle(secondaryText)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.leading, 20)
+                }
+                .cursorBenchSubCard()
+            } else {
+                Text("Click a model for details · hover for tip · drag to zoom X")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Self.tertiary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .cursorBenchSubCard()
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func detailBadge(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 9).monospacedDigit())
+            .lineLimit(1)
+            .foregroundStyle(secondaryText)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(Capsule().fill(Color.primary.opacity(0.10)))
+    }
+
+    /// Keep tip clear of the hovered mark so the point and nearby plot stay visible.
+    private func hoverTooltipOrigin(for point: CGPoint, in plotRect: CGRect) -> CGPoint {
+        let halfW: CGFloat = 72
+        let halfH: CGFloat = 12
+        let xGap: CGFloat = 28
+        let yGap: CGFloat = 26
+
+        var x = point.x + xGap
+        if x + halfW > plotRect.maxX - 4 {
+            x = point.x - xGap
+        }
+        x = min(max(x, plotRect.minX + halfW + 4), plotRect.maxX - halfW - 4)
+
+        var y = point.y - yGap
+        if y - halfH < plotRect.minY + 4 {
+            y = point.y + yGap
+        }
+        y = min(max(y, plotRect.minY + halfH + 4), plotRect.maxY - halfH - 4)
+
+        return CGPoint(x: x, y: y)
+    }
+
+    private func hoverTooltip(_ model: CursorBenchModel) -> some View {
+        HStack(spacing: 5) {
+            Text(model.model)
+                .font(.system(size: 9, weight: .semibold))
+                .lineLimit(1)
+            Text(String(format: "%.1f%%", model.score))
+                .font(.system(size: 9).monospacedDigit())
+                .foregroundStyle(secondaryText)
+            Text(CursorBenchChartZoom.moneyTickLabel(model.costPerTask))
+                .font(.system(size: 9).monospacedDigit())
+                .foregroundStyle(secondaryText)
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+        .background(
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(Color(nsColor: .windowBackgroundColor).opacity(0.94))
+                .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .strokeBorder(Color.secondary.opacity(0.22), lineWidth: 0.5)
+        )
+    }
+
+    @ViewBuilder
+    private func favoritesList(from fixture: CursorBenchFixture) -> some View {
+        let favorites = favoriteModels(from: fixture)
+        if !favorites.isEmpty {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Button {
+                        showFavouritesList.toggle()
+                    } label: {
+                        HStack(spacing: 3) {
+                            Text("Favourites")
+                                .font(.system(size: 9, weight: .medium))
+                                .foregroundStyle(secondaryText)
+                            Image(systemName: showFavouritesList ? "chevron.down" : "chevron.right")
+                                .font(.system(size: 7, weight: .semibold))
+                                .foregroundStyle(secondaryText)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(showFavouritesList ? "Hide favourites" : "Show favourites")
+                    .accessibilityValue(showFavouritesList ? "Shown" : "Hidden")
+                    Spacer(minLength: 0)
+                    if showFavouritesList {
+                        QuotaSubtleToggle(
+                            title: isFavoritesListEditing ? "Done" : "Edit list",
+                            isOn: isFavoritesListEditing
+                        ) {
+                            isFavoritesListEditing.toggle()
+                        }
+                    } else {
+                        Text("\(favorites.count)")
+                            .font(.system(size: 9).monospacedDigit())
+                            .foregroundStyle(Self.tertiary)
+                            .accessibilityLabel("\(favorites.count) favourites")
+                    }
+                }
+                if showFavouritesList {
+                ForEach(favorites, id: \.model.id) { item in
+                    CursorBenchFavoriteRow(
+                        model: item.model,
+                        note: item.note,
+                        isExpanded: expandedFavoriteID == item.model.id,
+                        isListEditing: isFavoritesListEditing,
+                        isHighlighted: focusedID == item.model.id,
+                        showsFocusHint: true,
+                        onToggleExpand: {
+                            let selecting = expandedFavoriteID != item.model.id
+                            expandedFavoriteID = selecting ? item.model.id : nil
+                            focusedID = selecting ? item.model.id : nil
+                            hoverID = nil
+                            hoverPoint = nil
+                        },
+                        onRemove: {
+                            favoriteModelsRaw = CursorBenchFavoritesStore.remove(
+                                model: item.model.model,
+                                in: favoriteModelsRaw
+                            )
+                            if expandedFavoriteID == item.model.id {
+                                expandedFavoriteID = nil
+                            }
+                            if focusedID == item.model.id {
+                                focusedID = nil
+                            }
+                        },
+                        onNoteChange: { note in
+                            favoriteModelsRaw = CursorBenchFavoritesStore.setNote(
+                                model: item.model.model,
+                                note: note,
+                                in: favoriteModelsRaw
+                            )
+                        }
+                    )
+                }
+                }
+            }
+            .padding(.top, 2)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Favourite models")
+        }
+    }
+
+    private func color(for family: CursorBenchModelFamily) -> Color {
+        let rgb = family.sRGB
+        return Color(red: rgb.r, green: rgb.g, blue: rgb.b)
+    }
+
+    private func reloadCatalog() async {
+        loadFailed = false
+        let resolved = await CursorBenchCatalogLoader.resolve(
+            maxCostPerTask: maxCostPerTask,
+            modelCount: modelCount,
+            refreshIntervalDays: refreshIntervalDays
+        )
+        guard let resolved else {
+            fixture = nil
+            fullFixture = nil
+            loadFailed = true
+            return
+        }
+        fixture = resolved.filtered
+        fullFixture = resolved.full
+        xDomain = CursorBenchChartZoom.clamp(xDomain, fullCost: costCeiling)
+        let encoded = CursorBenchFavoritesStore.encode(
+            CursorBenchFavoritesStore.decode(favoriteModelsRaw)
+        )
+        if encoded != favoriteModelsRaw {
+            favoriteModelsRaw = encoded
+        }
+    }
+}
+
+/// One connected series: all plotted effort variants of a model line, in effort order.
+private struct RankingLine: Identifiable {
+    let id: String
+    let family: CursorBenchModelFamily
+    let points: [CursorBenchModel]
+}
+
+/// Per-vendor legend state: dots only (default), dots joined by model lines, or washed-out dots.
+private enum RankingFamilyState: Equatable {
+    case show
+    case connect
+    case off
+
+    var title: String {
+        switch self {
+        case .show: return "Show"
+        case .connect: return "Connect"
+        case .off: return "Off"
+        }
+    }
+}
+
+/// Legend pill (variant D): Show = no fill or border; Connect = vendor border, lines on; Off = faded. Hover never fills.
+private struct RankingVendorPillStyle: ButtonStyle {
+    var state: RankingFamilyState
+    var tint: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: PanelChrome.headerButtonRadius)
+        return configuration.label
+            .padding(.horizontal, 6)
+            .frame(height: 16)
+            .overlay {
+                if state == .connect {
+                    shape.strokeBorder(tint.opacity(0.6), lineWidth: 1)
+                }
+            }
+            .contentShape(shape)
+            .opacity(state == .off ? 0.4 : 1)
+    }
+}
+
+/// Zig-zag connect motif: four dots, joined by a line only in the connect state.
+private struct RankingConnectIcon: View {
+    var lineVisible: Bool
+    var tint: Color
+    var size: CGFloat = 12
+
+    var body: some View {
+        let scale = size / 16
+        ZStack {
+            RankingZigZagShape()
+                .stroke(tint, style: StrokeStyle(lineWidth: 0.9, lineCap: .round, lineJoin: .round))
+                .opacity(lineVisible ? 1 : 0)
+            ForEach(Array(RankingZigZagShape.dots.enumerated()), id: \.offset) { _, dot in
+                Circle()
+                    .fill(tint)
+                    .frame(width: 2.7 * size / 12, height: 2.7 * size / 12)
+                    .position(x: dot.x * scale, y: dot.y * scale)
+            }
+        }
+        .frame(width: size, height: size)
+        .animation(.easeOut(duration: 0.15), value: lineVisible)
+    }
+}
+
+/// Zig-zag through the four motif dots, drawn from a 16-unit grid scaled to the rect.
+private struct RankingZigZagShape: Shape {
+    static let dots: [CGPoint] = [
+        CGPoint(x: 2.5, y: 12), CGPoint(x: 6, y: 7.5), CGPoint(x: 9.5, y: 10), CGPoint(x: 13.5, y: 4)
+    ]
+
+    func path(in rect: CGRect) -> Path {
+        let scale = rect.width / 16
+        let points = Self.dots.map { CGPoint(x: rect.minX + $0.x * scale, y: rect.minY + $0.y * scale) }
+        var path = Path()
+        guard let first = points.first else { return path }
+        path.move(to: first)
+        for point in points.dropFirst() {
+            path.addLine(to: point)
+        }
+        return path
+    }
+}

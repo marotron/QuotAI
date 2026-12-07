@@ -1,0 +1,378 @@
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+body > nav[aria-label="Menu geometry"], body > .proto-note, .stage-label { display: none !important; }
+body > h1 { font-size: 20px; }
+body > .proto-controls { margin: 4px 0; }
+body > .question, body > .proto-banner { display: none; }
+#variant-D .panel-window [hidden] { display: none !important; }
+#variant-D .panel-window {
+  max-width: 100%;
+  --swift-content-inset: 7px;
+  --swift-edge-inset: 5px;
+  --swift-card-padding: 8px;
+  --swift-button-radius: 8px;
+  --swift-header-button-radius: 6px;
+  --swift-action-inset: 9px;
+  --swift-action-height: 22px;
+}
+/* PanelChrome, ProviderQuotaCardsView, and PaceHistoryChart in the pinned Swift app.
+   Drop legacy .row side margin so refresh / version insets match the 7pt top
+   (panel edgeInset 5 + header pad 2), same as Swift statusRow contentInset. */
+html[data-menu-chrome="compact"] #variant-D .panel-window .matrix-header {
+  justify-content: flex-start;
+  margin-inline: 0;
+  padding: 2px var(--swift-content-inset);
+  gap: 6px;
+  min-height: 20px;
+}
+html[data-menu-chrome="compact"] #variant-D .panel-window .matrix-header .status-line {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+html[data-menu-chrome="compact"] #variant-D .panel-window .matrix-header .app-ver {
+  margin-inline: 0;
+}
+html[data-menu-chrome="compact"] #variant-D .panel-window .refresh-all { margin-inline-start: 0; }
+html[data-menu-chrome="compact"] #variant-D .panel-window .matrix-header button {
+  border-radius: var(--swift-header-button-radius);
+}
+#variant-D .panel-window .chart-well {
+  padding: var(--swift-card-padding);
+  border-radius: var(--swift-button-radius);
+}
+#variant-D .panel-window .legend { margin-top: 0; }
+#variant-D .chart-host { position: relative; }
+#variant-D .chart-host svg { overflow: hidden; }
+#variant-D .chart-host .axis-chrome .tick { font-size: 6.5px; }
+#variant-D .chart-host .anno { font-size: 6px; stroke-width: 1px; }
+#variant-D .chart-host .grid { stroke-width: .6px; }
+#variant-D .chart-host .series { stroke-width: 1.1px; }
+#variant-D .chart-host .dot { stroke-width: .65px; }
+#variant-D .chart-host .review-tip-icon { opacity: .85; }
+[data-theme="dark"] #variant-D .review-tip-icon.codex7 { filter: invert(.8); }
+#variant-D .review-family[hidden],
+svg g.review-reading-marks[hidden] { display: none !important; }
+#variant-D .reading-halo { fill: none; stroke: currentColor; stroke-opacity: .24; stroke-width: .55; }
+#variant-D .reading-core { fill: color-mix(in srgb, currentColor 70%, black); fill-opacity: .62; }
+#variant-D .review-reading-marks.cursor { color: var(--cursor); }
+#variant-D .review-reading-marks.other { color: var(--other); }
+#variant-D .review-reading-marks.grok { color: var(--grok); }
+#variant-D .review-reading-marks.codex7 { color: #38bdf8; }
+#variant-D .review-cards { display: grid; gap: 7px; padding-block: 2px 4px; margin-inline: var(--content-inset); }
+#variant-D .review-card { background: color-mix(in srgb, var(--panel) 94%, var(--text)); box-shadow: inset 0 0 0 .5px var(--divider); border-radius: var(--swift-button-radius); padding: var(--swift-card-padding); }
+#variant-D .review-card header { display: flex; align-items: center; gap: 6px; min-height: 12px; font-weight: 600; font-size: 10px; margin-bottom: 8px; }
+#variant-D .review-card header .card-title { flex: 0 1 auto; min-width: 0; }
+#variant-D .review-card header .card-heading-toggles {
+  display: inline-flex; align-items: center; gap: 4px; margin-left: auto; flex-shrink: 0;
+  font-weight: 400;
+}
+#variant-D .review-card .card-help,
+#variant-D .review-card .card-subtle {
+  border: 0; background: transparent; color: color-mix(in srgb, var(--text) 75%, transparent);
+  font: 400 10px/1 var(--font); padding: 0 6px; height: 16px; border-radius: var(--swift-header-button-radius);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+#variant-D .review-card .card-help { width: 16px; padding: 0; }
+#variant-D .review-card .card-help .native-icon { width: 10px; height: 10px; }
+/* SF info.circle — missing from shared/symbols.css for this control. */
+#variant-D .review-card .card-help .native-icon[data-symbol="info.circle"] {
+  --symbol: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjIiPjxjaXJjbGUgY3g9IjgiIGN5PSI4IiByPSI1LjciLz48cGF0aCBzdHJva2UtbGluZWNhcD0icm91bmQiIGQ9Ik04IDcuMnYzLjYiLz48Y2lyY2xlIGN4PSI4IiBjeT0iNS4yIiByPSIwLjciIGZpbGw9ImJsYWNrIiBzdHJva2U9Im5vbmUiLz48L3N2Zz4=");
+  --icon-size: 10px;
+  background: currentColor;
+  -webkit-mask: var(--symbol) center / contain no-repeat;
+  mask: var(--symbol) center / contain no-repeat;
+}
+
+#variant-D .review-card .card-help[aria-pressed="true"],
+#variant-D .review-card .card-subtle[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+}
+#variant-D .review-card .card-help:is(:hover,:focus-visible,:active),
+#variant-D .review-card .card-subtle:is(:hover,:focus-visible,:active) {
+  color: #fff; background: #0a82ff;
+}
+#variant-D .review-card .card-help-note {
+  margin: 0 0 6px; padding-top: 2px; border-top: .5px solid var(--divider);
+  font: 400 10px/1.3 var(--font); color: var(--secondary);
+}
+#variant-D .review-card .card-week-strip {
+  position: relative; height: 14px; border-radius: 4px; overflow: hidden;
+  background: color-mix(in srgb, var(--secondary) 14%, var(--panel));
+  margin-top: 4px;
+}
+#variant-D .review-card .card-week-strip > span {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font: 400 9px/1 var(--font); color: color-mix(in srgb, var(--text) 55%, transparent);
+  pointer-events: none; z-index: 1;
+}
+#variant-D .review-card .card-week-strip > i {
+  position: absolute; bottom: 0; width: 7%;
+  background: color-mix(in srgb, var(--secondary) 55%, transparent);
+  border-radius: 1px 1px 0 0;
+}
+#variant-D .review-card .card-week-now {
+  position: absolute; top: 0; bottom: 0; width: 1px; background: var(--text); opacity: .55;
+}
+#variant-D .review-card .card-monthly {
+  margin-top: 6px; display: grid; gap: 6px;
+}
+/* Swift CodexMonthlyBillingSection Divider() — same 1px hairline as Actions. */
+#variant-D .review-card .card-monthly-rule {
+  display: block; width: 100%; height: 1px; margin: 0; border: 0;
+  background: var(--divider);
+}
+#variant-D .review-card .card-monthly > header {
+  display: flex; align-items: center; justify-content: space-between; gap: 4px;
+  margin: 0; font: 600 10px/1 var(--font); min-height: 16px;
+}
+#variant-D .review-card .card-monthly-title {
+  display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+}
+#variant-D .review-card .card-monthly-trailing {
+  display: inline-flex; align-items: center; gap: 4px; margin-left: auto; min-width: 0;
+}
+#variant-D .review-card .card-monthly > header small,
+#variant-D .review-card .card-monthly-sep {
+  font: 400 10px/1 var(--font); color: var(--secondary);
+}
+#variant-D .review-card .card-monthly-actions {
+  display: inline-flex; align-items: center; gap: 4px;
+}
+#variant-D .review-card .card-billing-toggle {
+  width: 18px; height: 16px; padding: 0;
+  color: var(--secondary);
+}
+#variant-D .review-card .card-billing-toggle svg {
+  width: 12px; height: 12px; display: block;
+}
+#variant-D .review-card .card-billing-toggle[aria-pressed="true"] {
+  color: var(--text);
+}
+#variant-D .review-card .card-monthly-info {
+  margin: 0; font: 400 10px/1.3 var(--font); color: var(--secondary);
+}
+#variant-D .review-card .card-monthly-days {
+  display: flex; font: 400 7px/1 var(--font); font-variant-numeric: tabular-nums;
+  color: var(--secondary); pointer-events: none;
+}
+#variant-D .review-card .card-monthly-days > span {
+  flex: 1 1 0; text-align: center; min-width: 0;
+}
+#variant-D .review-card .card-monthly-plot {
+  position: relative; height: 28px; border-radius: 4px; overflow: hidden;
+  background: color-mix(in srgb, var(--secondary) 12%, var(--panel));
+}
+#variant-D .review-card .card-monthly-plot > i {
+  position: absolute; bottom: 0; background: color-mix(in srgb, #38bdf8 70%, transparent);
+  border-radius: 1px 1px 0 0;
+}
+#variant-D .review-card .card-monthly-plot > b {
+  position: absolute; top: 0; bottom: 0; width: 1px; background: var(--text); opacity: .55;
+}
+#variant-D .review-card .card-monthly-segments {
+  position: absolute; inset: 0; display: flex; pointer-events: none; z-index: 1;
+}
+#variant-D .review-card .card-monthly-segments > i {
+  flex: 1 1 0; position: static; height: auto; background: transparent;
+  border-right: .5px solid color-mix(in srgb, var(--text) 18%, transparent);
+  border-radius: 0;
+}
+#variant-D .review-card .card-monthly-calendar {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px;
+}
+#variant-D .review-card .card-monthly-calendar > small {
+  font: 400 8px/1 var(--font); color: var(--secondary); text-align: center;
+}
+#variant-D .review-card .card-monthly-calendar > .empty { min-height: 22px; }
+#variant-D .review-card .card-monthly-calendar > .day {
+  position: relative; min-height: 28px; border-radius: 3px;
+  background: color-mix(in srgb, var(--secondary) 12%, var(--panel));
+  overflow: hidden;
+}
+#variant-D .review-card .card-monthly-calendar > .day.is-ref {
+  box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--text) 35%, transparent);
+}
+#variant-D .review-card .card-monthly-calendar > .day > time {
+  position: absolute; top: 2px; right: 3px; font: 400 7px/1 var(--font);
+  color: var(--secondary); z-index: 1;
+}
+#variant-D .review-card .card-monthly-calendar > .day > em {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  background: color-mix(in srgb, #38bdf8 70%, transparent);
+}
+#variant-D .review-card .card-monthly-pace {
+  display: flex; justify-content: space-between; gap: 8px;
+  font: 400 10px/1 var(--font); color: var(--secondary);
+}
+#variant-D .review-card header .m-avatar-tone { width: 12px; height: 12px; flex-shrink: 0; }
+#variant-D .review-card header .m-avatar-tone.series-cursor,
+#variant-D .review-card header .m-avatar-tone.series-grok,
+#variant-D .review-card header .m-avatar-tone.series-other {
+  --series: #000;
+}
+#variant-D .review-card header .codex-mark { width: 12px; height: 12px; display: block; filter: none; }
+[data-theme="dark"] #variant-D .review-card header .codex-mark { filter: invert(1); }
+#variant-D .review-card .card-meter { display: grid; gap: 4px; }
+#variant-D .review-card .card-meter + .card-meter { margin-top: 4px; }
+/* Hairline between 5-hour and Weekly — match Swift: 1pt rule + 2pt pad inside
+   VStack spacing 4 → 6pt clear above/below the line to neighboring content. */
+#variant-D .review-card .card-window-rule {
+  display: block; width: 100%; height: 1px; margin: 6px 0; border: 0;
+  background: var(--divider);
+}
+/* Match QuotaUsageSplitBar: wash used (left), bright remaining (right); dual label colors. */
+#variant-D .card-rail {
+  position: relative;
+  isolation: isolate;
+  min-height: 14px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--meter-color) var(--wash-mix, 20%), var(--panel));
+}
+#variant-D .card-rail::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 var(--used);
+  background: var(--meter-color);
+  z-index: 0;
+}
+#variant-D .card-rail-labels {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 1px 5px;
+  font: 500 10px/1 var(--font);
+  z-index: 1;
+  pointer-events: none;
+}
+#variant-D .card-rail-labels > span:first-child,
+#variant-D .card-rail-labels > span:last-child {
+  flex: 1 1 0;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+#variant-D .card-rail-labels > span:first-child { text-align: left; }
+#variant-D .card-rail-labels > span:last-child { text-align: right; }
+#variant-D .card-rail-labels.dim {
+  color: #3a3a3c;
+  clip-path: inset(0 calc(100% - var(--used)) 0 0);
+}
+#variant-D .card-rail-labels.bright {
+  color: #fff;
+  clip-path: inset(0 0 0 var(--used));
+}
+/* QuotaElapsedSegmentBar: equal segments, 3px gap, 2px radius, Now mark. */
+#variant-D .card-time-host {
+  position: relative;
+}
+#variant-D .card-time {
+  display: flex;
+  gap: 3px;
+  height: 4px;
+  background: transparent;
+  border-radius: 0;
+}
+#variant-D .card-time > span {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 12%, var(--panel));
+}
+#variant-D .card-time > span.is-complete {
+  background: var(--secondary);
+}
+#variant-D .card-time > span.is-in-progress {
+  background: linear-gradient(
+    to right,
+    var(--secondary) var(--elapsed-fill),
+    color-mix(in srgb, var(--text) 12%, var(--panel)) var(--elapsed-fill)
+  );
+}
+#variant-D .card-time-now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  margin-left: -0.5px;
+  background: var(--text);
+  opacity: .55;
+  pointer-events: none;
+}
+#variant-D .card-details { display:flex; justify-content:space-between; font-size:10px; color:var(--secondary); }
+#variant-D .review-controls { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+/* Same 1×12 bare divider as Swift statusDivider; peers use header gap 6. */
+#variant-D .matrix-header .status-div {
+  width: 1px;
+  height: 12px;
+  background: var(--divider);
+  flex-shrink: 0;
+}
+/* Drop absolute ::before — it collapsed chart→line to 0 while line→version stayed 5. */
+#variant-D .panel-window .matrix-header .app-ver::before { content: none; }
+#variant-D .review-controls button,
+#variant-D .review-controls a {
+  border: 0; background: transparent; color: inherit; font: 12px var(--font);
+  display: grid; place-items: center; padding: 0; width: 16px; height: 16px;
+  border-radius: var(--swift-header-button-radius); text-decoration: none;
+}
+/* QuotaHeaderIconButton uses the Swift primary color at 8% when selected. */
+#variant-D .review-controls button[aria-pressed="true"] {
+  background: light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 8%));
+}
+#variant-D .review-controls button:is(:hover,:focus-visible,:active),
+#variant-D .review-controls a:is(:hover,:focus-visible,:active) {
+  color: white;
+  background: #0a82ff;
+}
+#variant-D .chart-host .review-plot-outline {
+  stroke: var(--divider); stroke-opacity: .8; stroke-width: .5;
+  vector-effect: non-scaling-stroke; fill: none; pointer-events: none;
+}
+/* All compact actions use PanelActionRow and MenuRowMetrics, including Quit. */
+#variant-D .panel-window .row.review-action,
+#variant-D .panel-window .row.review-interval {
+  display: flex; align-items: center; width: 100%; margin: 0;
+  min-height: var(--swift-action-height); padding: 2px var(--swift-action-inset);
+  font: 400 11px/1.2 var(--font); color: inherit;
+  background: transparent; border: 0; border-radius: var(--swift-button-radius);
+  text-align: left; text-decoration: none;
+}
+#variant-D .panel-window .row.review-action { cursor: pointer; }
+#variant-D .panel-window .row.review-action:is(:hover,:focus-visible) {
+  background: var(--menu-hover); color: var(--menu-hover-text);
+}
+#variant-D .panel-window .row.review-action .kbd { font-size: inherit; }
+#variant-D .panel-window > .row.review-action {
+  width: calc(100% - 2 * var(--swift-edge-inset));
+  margin-inline: var(--swift-edge-inset);
+}
+#variant-D .review-action-grid { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; margin-inline: var(--swift-edge-inset); }
+#variant-D .review-action-grid::after { content: ""; position: absolute; inset: 3px auto 3px 50%; width: 1px; background: var(--divider); pointer-events: none; }
+#variant-D .review-interval { display: flex; align-items: center; justify-content: space-between; gap: 4px; white-space: nowrap; }
+#variant-D .review-interval select { color: var(--secondary); background: transparent; border: 0; font: inherit; }
+#variant-D .legend .filter { min-width: 18px; min-height: 15px; justify-content: center; padding: 1px 4px; gap: 0; }
+#variant-D .legend .filter[aria-pressed="false"] { text-decoration: none; }
+#variant-D .legend .filter:is(:hover,:focus-visible) { background: color-mix(in srgb, var(--text) 8%, transparent); }
+#variant-D .legend .filter :is(.burn-swatch,.even-swatch,img) { margin: 0; }
+#variant-D .legend .family img { width: 10px; height: 10px; flex: 0 0 10px; object-fit: contain; border-radius: 0; filter: grayscale(1); }
+[data-theme="dark"] #variant-D .legend .family img { filter: grayscale(1) invert(.8); }
+#variant-D .legend .filter svg { width: 12px; height: 10px; }
+#variant-D .review-chip-title { display: none; line-height: 10px; margin-left: 3px; }
+#variant-D .filter:is(:hover,:focus-visible) .review-chip-title { display: inline; }
+#variant-D .review-offline { padding: 3px 5px; font-size: 10px; color: var(--warn); }
+#variant-D .review-chart-control { margin-inline-start: 3px; font: 10px var(--font); }
+#variant-D .review-pins { display: flex; gap: 6px; margin-block: 3px; flex-wrap: wrap; }
+#variant-D .review-pins button { font: 10px var(--font); }
+
+/* Swift meterRow has a 20 pt minimum height and the meters stack uses 2 pt spacing. */
+#variant-D .panel-window .meters {
+  grid-auto-rows: minmax(20px, auto);
+  row-gap: 2px;
+  padding: 2px 0 4px;
+}

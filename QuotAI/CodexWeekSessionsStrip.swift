@@ -141,6 +141,7 @@ struct CodexWeekSessionsStrip: View {
 struct QuotaSubtleToggle: View {
     var title: String
     var isOn: Bool
+    var fontSize: CGFloat = 10
     var action: () -> Void
 
     @State private var isHovered = false
@@ -148,7 +149,7 @@ struct QuotaSubtleToggle: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 10, weight: .regular))
+                .font(.system(size: fontSize, weight: .regular))
                 .padding(.horizontal, 6)
                 .frame(height: 16)
                 .contentShape(Rectangle())

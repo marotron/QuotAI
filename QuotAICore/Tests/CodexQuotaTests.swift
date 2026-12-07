@@ -181,6 +181,25 @@ final class CodexQuotaTests: XCTestCase {
         )
     }
 
+    func testIdleFiveHourLocalDriftDoesNotAnticipateResetRefresh() {
+        // Last read saw a full-length floating resetsAt; wall clock has since advanced 3 minutes.
+        let lastRead = now.addingTimeInterval(-180)
+        let idle = CodexQuotaWindow(
+            id: "codex.primary",
+            bucketName: "Codex",
+            slot: "primary",
+            usedPercent: 0,
+            duration: 18_000,
+            resetsAt: lastRead.addingTimeInterval(18_000)
+        )
+        XCTAssertNil(
+            CodexFiveHourResetRefresh.anticipatedFire(
+                windows: [idle], lastSuccessfulRefresh: lastRead, now: now
+            ),
+            "local countdown under ≈5h must not schedule a post-reset pull for an idle floating window"
+        )
+    }
+
     func testFiveHourLockoutRevealActiveOnlyWhenExhaustedWithFutureReset() {
         XCTAssertTrue(CodexFiveHourLockoutReveal.isActive(window("primary", used: 100, reset: 3600), now: now))
         XCTAssertFalse(CodexFiveHourLockoutReveal.isActive(window("primary", used: 80, reset: 3600), now: now))

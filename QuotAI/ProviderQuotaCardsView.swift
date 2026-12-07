@@ -17,6 +17,8 @@ struct ProviderQuotaCardsView: View {
     @State private var codexHelpHovered = false
     @AppStorage("showWeekSessions") private var showWeekSessions = true
     @AppStorage("showMonthlyBilling") private var showMonthlyBilling = false
+    @AppStorage("showCursorBenchRankings") private var showCursorBenchRankings = false
+    @AppStorage("showCursorBenchFavourites") private var showCursorBenchFavourites = false
     @AppStorage(CodexBillingCycleDates.renewalDateDefaultsKey) private var planRenewalInterval: Double = 0
     @AppStorage(RingIcon.Reading.timeRemainingKey) private var highlightTimeLeft = false
     @State private var monthlySegmented = false
@@ -54,24 +56,43 @@ struct ProviderQuotaCardsView: View {
             avatar: .cursor,
             dimmed: failed
         ) {
-            EmptyView()
+            HStack(spacing: 6) {
+                QuotaSubtleToggle(title: "Favourites", isOn: showCursorBenchFavourites) {
+                    showCursorBenchFavourites.toggle()
+                    if showCursorBenchFavourites {
+                        showCursorBenchRankings = false
+                    }
+                }
+                QuotaSubtleToggle(title: "Rankings", isOn: showCursorBenchRankings) {
+                    showCursorBenchRankings.toggle()
+                    if showCursorBenchRankings {
+                        showCursorBenchFavourites = false
+                    }
+                }
+            }
         } content: {
-            VStack(alignment: .leading, spacing: 4) {
-                windowUsage(
-                    title: "Cursor Models",
-                    meter: models,
-                    thresholds: cursorThresholds,
-                    stale: failed
-                )
-                if showOtherModels {
+            if showCursorBenchFavourites {
+                CursorBenchFavouritesView()
+            } else if showCursorBenchRankings {
+                CursorBenchRankingsView()
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
                     windowUsage(
-                        title: "Other Models",
-                        meter: other,
+                        title: "Cursor Models",
+                        meter: models,
                         thresholds: cursorThresholds,
                         stale: failed
                     )
+                    if showOtherModels {
+                        windowUsage(
+                            title: "Other Models",
+                            meter: other,
+                            thresholds: cursorThresholds,
+                            stale: failed
+                        )
+                    }
+                    sharedElapsedAndTiming(for: models, thresholds: cursorThresholds)
                 }
-                sharedElapsedAndTiming(for: models, thresholds: cursorThresholds)
             }
         } notice: {
             EmptyView()

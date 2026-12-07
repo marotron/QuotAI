@@ -241,6 +241,40 @@ final class CodexFiveHourWeeklyRatioTests: XCTestCase {
         XCTAssertTrue(CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(short, at: t0))
     }
 
+    /// Floating idle poll anchored at read time; wall clock alone must not unhide the short window.
+    func testUnstartedShortIgnoresLocalCountdownDriftAfterFullLengthRead() {
+        let readAt = t0
+        let short = window(
+            id: "codex.primary",
+            slot: "primary",
+            used: 0,
+            duration: shortDuration,
+            resetsAt: readAt.addingTimeInterval(shortDuration)
+        )
+        let later = readAt.addingTimeInterval(3 * 60)
+        XCTAssertTrue(
+            CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(short, at: readAt),
+            "full-length remaining at the quota read stays idle"
+        )
+        XCTAssertFalse(
+            CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(short, at: later),
+            "evaluating the same snapshot against wall clock would wrongly look started"
+        )
+        XCTAssertEqual(
+            CodexFiveHourWeeklyRatioWindows.displayWindows(
+                [short], hideUnstartedShort: true, at: readAt
+            ).map(\.id),
+            [],
+            "display must use the read stamp so local drift keeps the bar hidden"
+        )
+        XCTAssertEqual(
+            CodexFiveHourWeeklyRatioWindows.menuBarSplitLayout(
+                short: short, hideUnstartedShort: true, expandIdle: true, at: readAt
+            ),
+            .fullWeekly
+        )
+    }
+
     func testUnstartedShortTreatsMissingUsageAsIdle() {
         let short = window(
             id: "codex.primary",

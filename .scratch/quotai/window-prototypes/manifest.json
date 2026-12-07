@@ -227,41 +227,184 @@
     "question": "Which Codex+power composition (A\u2013F) and when-to-show (always / lockout-only / both)?",
     "status": "open \u2014 review matrix only; no native wiring until a pick"
   },
-  "historyEventsModeExperiment": {
-    "date": "2026-12-04",
-    "path": "experiments/history-events-mode/index.html",
-    "baselineSHA256": {
-      "dropdown": "b436eb11e045d4166763b0148cd55394285d0f373988e793db9ab5a0e87a8cb5",
-      "quotas": "7671cacaf47d0ba7c4eb2012992f532d451f07c825f9a136e4c6f3b3255bbd4f"
-    },
-    "question": "Live current-week 5h only; History Events for full archives; notice deep-links into Events?",
-    "status": "promoted 2026-12-06 into baselines/dropdown + baselines/quotas (0.27.4-rc.1 lineage)"
-  },
-  "historyEventsWindowRegionsExperiment": {
-    "date": "2026-12-04",
-    "path": "experiments/history-events-window-regions/index.html",
-    "lineage": "experiments/history-events-mode/index.html",
-    "question": "Paint all 5h bands for the browsed weekly curve (Live parity); group Events 5h list by weekly chart window (A/B/C)?",
-    "decision": "Approved B (collapsible weeks) + Live soft/selected band styling; native 0.27.0-rc.2",
-    "status": "promoted 2026-12-06 into baselines/quotas Events soft bands (seeded)"
-  },
-  "discrepancyHoverTipHistory": {
-    "candidate": "0.27.4-rc.1",
-    "date": "2026-12-06",
-    "references": [
-      "baselines/dropdown/index.html",
-      "baselines/quotas/index.html"
+  "review": {
+    "version": "0.26.3",
+    "build": 273,
+    "appCommit": "f64a6334d623fea8dbc30e77f9d452f54079ca8d",
+    "status": "dropdown-cards-locked-partial",
+    "inventory": "review/0.26.3/INVENTORY.md",
+    "surfaces": [
+      {
+        "id": "menu-bar",
+        "title": "Menu bar",
+        "path": "review/0.26.3/menu-bar/index.html",
+        "states": [
+          "bars",
+          "rings",
+          "nested-cursor",
+          "split-codex",
+          "idle-weekly",
+          "lockout",
+          "unavailable"
+        ],
+        "sources": {
+          "QuotAI/QuotAIApp.swift": "32942a3d957433d26c8582dea44282150a1686876c45b148a59d6d864c042d5f",
+          "QuotAI/BarIcon.swift": "885700782e6459d3d0ea3384f12aada6a8fef113c102ddc74efce6a951509eca",
+          "QuotAI/RingIcon.swift": "edcbdfcd5d8a0860cb885e5afd9ba0a15326d2cd140f304d3dba634b812267c0"
+        }
+      },
+      {
+        "id": "dropdown",
+        "title": "Dropdown",
+        "path": "review/0.26.3/dropdown/index.html",
+        "states": [
+          "list",
+          "cards",
+          "chart-hidden",
+          "advanced-discrepancies",
+          "advanced-codex",
+          "readings",
+          "zoom",
+          "pins",
+          "missing",
+          "stale",
+          "blocked",
+          "exhausted"
+        ],
+        "sources": {
+          "QuotAI/MenuBarWindowPanel.swift": "987fdf837440b00cd9c6549ef962c6970b7c45e2642d3ac1c62cb00b82a0fb13",
+          "QuotAI/PaceHistoryChart.swift": "d2dad4ec2d2876d61b84262d5ede2ebabe1c68eaa459247565b6a9a491a1c642",
+          "QuotAI/ProviderQuotaCardsView.swift": "0e39d731cfec42f3ab12c15c815f8d2b7f616d8ad7bff5fcacfc2dc56f8734ae"
+        },
+        "lock": {
+          "status": "frozen-partial",
+          "accuracy": "86%",
+          "date": "2026-12-06",
+          "state": "cards"
+        }
+      },
+      {
+        "id": "quotas",
+        "title": "Quota Chart",
+        "path": "review/0.26.3/quotas/index.html",
+        "states": [
+          "history",
+          "history-all",
+          "history-empty",
+          "embedded-previous",
+          "embedded-archived",
+          "compare",
+          "compare-empty",
+          "events",
+          "events-discrepancies",
+          "detached-history",
+          "detached-compare",
+          "detached-compare-empty",
+          "detached-events"
+        ],
+        "sources": {
+          "QuotAI/QuotaHistoryView.swift": "bd3fa3ed00a976cba918641bf8a131800e14d668a117612396255c81b5d3ea14",
+          "QuotAI/QuotaHistoryModel.swift": "fc39a0bee117f7532ce46c7f83823193200891942f98dbbfe34fbe5f76676433",
+          "QuotAI/LiveQuotaHistoryChart.swift": "625f834e829f1eabaf0ff5a274274dd075107aece999c4cbc14577f761ef414e"
+        }
+      },
+      {
+        "id": "settings",
+        "title": "Settings",
+        "path": "review/0.26.3/settings/index.html",
+        "states": [
+          "display",
+          "display-rings",
+          "display-combined",
+          "account",
+          "account-disconnected",
+          "account-disabled",
+          "account-no-renewal",
+          "account-token",
+          "account-trim",
+          "account-delete",
+          "refresh",
+          "refresh-fixed",
+          "refresh-quiet",
+          "alerts",
+          "alerts-grok",
+          "alerts-notifications",
+          "email",
+          "menu-pins"
+        ],
+        "sources": {
+          "QuotAI/SettingsView.swift": "08ec5f0e4789dcb45c7ff670cf6ef829c48d32573c1a0203ab626d10b320e8c9",
+          "QuotAI/CodexQuotaViews.swift": "ef03fdcbf508011c71d63a221e10efd3a5b14a749936618dade9cb35dc6a9234",
+          "QuotAI/CursorAuthActions.swift": "cb9bcdcac0c285a5fb772e4569770221980986f676e4e1072d44654617efd84e"
+        }
+      },
+      {
+        "id": "about",
+        "title": "About",
+        "path": "review/0.26.3/about/index.html",
+        "states": [
+          "default"
+        ],
+        "sources": {
+          "QuotAI/QuotAIAboutView.swift": "bf20723879267074da00af786d129dca0fce8e913aee94ed831f16d9d2383b6e",
+          "QuotAI/AboutWindowHost.swift": "a73c210b53da0cb5e2b37e75195c639a8e3ddbb7a1d7aed9148af663693d74fe"
+        }
+      },
+      {
+        "id": "changelog",
+        "title": "Changelog",
+        "path": "review/0.26.3/changelog/index.html",
+        "states": [
+          "default",
+          "minimum"
+        ],
+        "sources": {
+          "QuotAI/QuotAIAboutView.swift": "bf20723879267074da00af786d129dca0fce8e913aee94ed831f16d9d2383b6e",
+          "QuotAI/AboutWindowHost.swift": "a73c210b53da0cb5e2b37e75195c639a8e3ddbb7a1d7aed9148af663693d74fe",
+          "CHANGELOG.md": "08156aa92ea2c4dbf41d91cc1e798595fdc3e845bac645ba91d5927e56c669cf"
+        }
+      }
     ],
-    "baselineSHA256": {
-      "dropdown": "a8267129ffd278ed353dc33ff719f19728cedcb2ff4a109e7b16bf911f43b339",
-      "quotas": "94f5352af4314dc8c9cc93042735b88aaf1a17482c7761ce6bca11118bd089a6"
+    "dropdownCardsLock": {
+      "date": "2026-12-06",
+      "accuracy": "86%",
+      "path": "review/0.26.3/dropdown/index.html?state=cards",
+      "approval": "User directed freeze of HTML dropdown Cards review as current design blueprint (~86% complete/accurate); defer remaining polish.",
+      "appCommit": "5358576",
+      "evidence": "Browser review against native Cards screenshots: header controls, black avatars, Codex toggles/help, week strip, monthly billing header+controls+Divider+pace footer. Open: elapsed segment bars fidelity, monthly plot detail, chrome nits, native parity.",
+      "notPromotedTo": "baselines/dropdown",
+      "note": "Partial surface freeze only \u2014 not full catalog lock or protected baseline fingerprint promotion."
+    }
+  },
+  "lockedBaselines": {
+    "baselines/about": "c7f7ecdc98c2b2bb0e2e18c7dd761945d795ff1c4cf557305833c01338cc55a2",
+    "baselines/changelog": "dc2088abe482a19840c9810774757a2dbbecaecd62f19ea322e86a9c792681d8",
+    "baselines/dropdown": "7667fadd81014843cae92528383a04f49b0d49741e5446b0f547c07366bcb892",
+    "baselines/quotas": "b56e1e40e3ae849e6c6d127f2aeafbd1e1c5c51e9884dbd794e70ddd21d71ffe",
+    "baselines/settings": "24f4bf9df5b55c867c27744072220b8ceedfbfa3aa8d93ddb79d79de62ca36e8",
+    "locked/codex-block-message-2026-11-16": "8b29c9bd08cc7a5efd0cbeac5d2bf448aa4790066b7f506cccd769a116c2c037",
+    "locked/codex-matrix-2026-11-15": "750c764ec39323702d50003312a4743ed78bbcee722f3cde5722451dd0831d93",
+    "locked/refresh-badge-motion-2026-11-15": "ee42f9b64954275e80266742ebc43251153b231d830a56ee8bb7844f459885d9",
+    "locked/segmented-elapsed-2026-11-16": "671cd13a5c6cc84d4525797e468097af64593aaacae2b1c62f84245e1c77513d"
+  },
+  "promotions": [
+    {
+      "path": "baselines/dropdown",
+      "previousFingerprint": "c6ac748e3fba97789c56f1c7ac6194ea1864f4b9387c0ccfd3af536263c84fa8",
+      "fingerprint": "7667fadd81014843cae92528383a04f49b0d49741e5446b0f547c07366bcb892",
+      "date": "2026-12-06",
+      "approval": "User directed baseline update for discrepancy tip move to History \u2192 Events; authoritative catalog is this quotai-ui-baselines blueprint.",
+      "appCommit": "ea876ab",
+      "evidence": "0.27.4-rc.1: Live Advanced is current-week 5h only; tip has no disc rows. make test passed on fix/discrepancy-hover-tip-history."
     },
-    "sources": {
-      "QuotAI/PaceHistoryChart.swift": "40ae26091de59200a23faf372d67d680f77bfd42f4ebebb0a23bac0ccc298140",
-      "QuotAI/QuotaHistoryView.swift": "e465efa988166fcf925e2645a869efbdbd3ca45b38b60d404f63bc7c0015f242",
-      "QuotAI/MenuBarWindowPanel.swift": "3e008f81428be78b2d11929b8701aaedfcf06d76c467508d5bc3bf6ac04b674c"
-    },
-    "decision": "Live pace tip drops discrepancy event rows; History → Events → Discrepancies tip shows 1–3 nearest unattributed/unbilled lines under the soft purple cluster.",
-    "verification": "make test passed on fix/discrepancy-hover-tip-history. Browser baselines updated; native dogfood of tip placement pending."
-  }
+    {
+      "path": "baselines/quotas",
+      "previousFingerprint": "8948529b8d203e6254fa76cd293ce5dde0d73ff378362abdc7a1b84bc2ae8401",
+      "fingerprint": "b56e1e40e3ae849e6c6d127f2aeafbd1e1c5c51e9884dbd794e70ddd21d71ffe",
+      "date": "2026-12-06",
+      "approval": "User directed baseline update for discrepancy tip move to History \u2192 Events; authoritative catalog is this quotai-ui-baselines blueprint.",
+      "appCommit": "ea876ab",
+      "evidence": "0.27.4-rc.1: Quota Chart Events \u2192 Discrepancies soft bands + hover tip unattributed/unbilled rows. Review states events / events-discrepancies / detached-events added."
+    }
+  ]
 }

@@ -1,0 +1,48 @@
+.settings { width: 460px; max-width: 100%; }
+.settings .tabs { display: flex; justify-content: center; padding: 4px 12px 8px; border-bottom: 1px solid light-dark(#dedee1,#45454a); }
+.tabs button { display: grid; place-items: center; gap: 3px; width: 56px; padding: 6px 2px; border: 1px solid transparent; border-radius: 7px; color: light-dark(#747478,#b2b2b9); background: transparent; font: inherit; font-size: 11px; cursor: pointer; }
+.tabs button span { font-size: 21px; line-height: 22px; }
+.tabs button[aria-selected="true"] { color: #007aff; background: light-dark(#f6f6f8,#373740); border-color: light-dark(#e1e1e5,#4e4e54); }
+.settings .content { box-sizing: border-box; overflow: auto; height: 556px; padding: 20px; }
+.content h2 { font-size: 13px; margin: 29px 10px 10px; }
+.content fieldset { margin: 0 0 10px; padding: 0 10px; border: none; border-radius: 12px; background: light-dark(#f3f3f5,#37373a); min-width: 0; }
+.settings .row { min-height: 37px; padding: 8px 0; border-bottom: 1px solid light-dark(#e5e5e8,#4b4b50); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.settings .row:last-child { border-bottom: 0; }
+.settings .row-with-help { display: block; }
+.row-control { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.row-help { margin-top: 3px; color: light-dark(#78787f,#aeaeb7); font-size: 11px; line-height: 1.3; }
+.settings :is(select,button,input), dialog :is(button,textarea) { font: inherit; }
+.settings button, dialog button, .settings select { cursor: pointer; }
+.settings input[type="checkbox"] { appearance: none; width: 36px; height: 17px; border-radius: 12px; background: light-dark(#d6d6d9,#62626a); margin: 0; position: relative; flex-shrink: 0; cursor: pointer; }
+.settings input[type="checkbox"]::after { content: ""; width: 14px; height: 14px; position: absolute; left: 2px; top: 1.5px; background: #fff; border-radius: 50%; box-shadow: 0 1px 2px #0002; }
+.settings input[type="checkbox"]:checked { background: #007aff; }
+.settings input[type="checkbox"]:checked::after { left: 20px; }
+.settings input:disabled { opacity: .45; cursor: default; }
+.settings input[type="number"] { width: 52px; }
+.settings input:is([type="text"],[type="email"],[type="password"]) { max-width: 175px; }
+.settings .button-row { flex-wrap: wrap; justify-content: start; }
+.settings .row-with-help button + button { margin-left: 6px; }
+.corridor-chart { border-radius: 5px; background: light-dark(#fff,#2a2a30); }
+.corridor-chart svg { display: block; width: 100%; }
+#feedback { padding: 7px 16px; color: light-dark(#45454a,#dddde4); }
+dialog { border: 1px solid light-dark(#babac1,#53535a); border-radius: 12px; max-width: 320px; background: light-dark(#fafafb,#303035); color: inherit; }
+dialog::backdrop { background: #0004; }
+dialog h2 { font-size: 15px; }
+dialog textarea { width: 100%; resize: vertical; }
+.settings .tabs button { white-space: nowrap; }
+.settings .content :is(select,button) { border: 0; border-radius: 5px; padding: 2px 7px; background: light-dark(#e4e4e7,#4a4a50); color: inherit; }
+.settings .content button:focus-visible, .settings .content select:focus-visible { outline: 2px solid #007aff; outline-offset: 1px; }
+.corridor-family { display: inline-flex; background: light-dark(#e7e7e9,#414147); border-radius: 6px; padding: 2px; gap: 2px; margin: 5px 0; }
+.settings .corridor-family button { background: transparent; min-width: 70px; font-size: 11px; }
+.settings .corridor-family button[aria-pressed="true"] { background: light-dark(#fdfdfe,#65656c); box-shadow: 0 1px 2px #0002; }
+.corridor-period { color: light-dark(#626269,#b0b0b6); font-size: 10px; margin-block-end: 8px; }
+#corridor-period { background: light-dark(#e5e5e8,#525259); border-radius: 8px; padding: 1px 6px; }
+.corridor-columns { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px; padding-bottom: 8px; }
+.corridor-group { display: grid; gap: 4px; font-size: 10px; margin-bottom: 7px; }
+.corridor-group > div { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 3px; }
+.corridor-dial { display: grid; justify-items: center; text-align: center; font-size: 8px; line-height: 1.05; gap: 3px; }
+.settings .corridor-dial input { appearance: textfield; border-radius: 50%; width: 32px; height: 32px; border: 2px solid #e7aa42; text-align: center; background: transparent; padding: 0; font-size: 10px; color: inherit; }
+.corridor-dial input::-webkit-inner-spin-button { appearance: none; }
+.settings .under .corridor-dial input { border-color: #65a8ec; }
+.corridor-chart { background: light-dark(#f5f5f7,#303035); align-self: start; }
+.corridor-chart text { fill: currentColor; opacity: .57; font: 8px system-ui; }

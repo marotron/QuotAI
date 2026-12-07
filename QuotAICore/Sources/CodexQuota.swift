@@ -174,6 +174,8 @@ public enum CodexFiveHourResetRefresh {
 
     /// Soonest wall time to read again for an elapsed (or imminent) short window, or `nil` if none pending.
     /// Skips idle unstarted windows and windows already refreshed at or after their `resetsAt`.
+    /// Startedness uses the last successful read stamp so local clock drift on a floating idle
+    /// `resetsAt` cannot schedule a post-reset pull.
     public static func anticipatedFire(
         windows: [CodexQuotaWindow],
         lastSuccessfulRefresh: Date?,
@@ -181,9 +183,10 @@ public enum CodexFiveHourResetRefresh {
         grace: TimeInterval = graceAfterReset
     ) -> Date? {
         var soonest: Date?
+        let startedAt = lastSuccessfulRefresh ?? now
         for window in windows {
             guard CodexFiveHourWeeklyRatioWindows.isApproximateShortWindow(window),
-                  !CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(window, at: now),
+                  !CodexFiveHourWeeklyRatioWindows.isUnstartedShortWindow(window, at: startedAt),
                   let reset = window.resetsAt,
                   reset.timeIntervalSinceReferenceDate.isFinite
             else { continue }

@@ -1,0 +1,62 @@
+#variant-D .panel-window {
+  --panel-corner: 16px;
+  --button-corner: 10px;
+  --header-button-corner: 8px;
+  --content-inset: 14px;
+  --action-label-inset: 14px;
+  border-radius: var(--panel-corner);
+  overflow: hidden;
+}
+html[data-menu-chrome="compact"] #variant-D .panel-window {
+  --panel-corner: 12px;
+  --button-corner: 8px;
+  --header-button-corner: 5px;
+  --content-inset: 7px;
+  --action-label-inset: 11px;
+}
+#variant-D .panel-window .row.action {
+  border-radius: var(--button-corner);
+  padding-inline: var(--action-label-inset);
+}
+#variant-D .panel-window .sep,
+#variant-D .panel-window .chart-well,
+#variant-D .panel-window .panel-rule,
+#variant-D .panel-window .meters,
+#variant-D .panel-window .disc-warning {
+  margin-inline: var(--content-inset);
+}
+#variant-D .panel-window .refresh-all,
+#variant-D .panel-window .matrix-header button {
+  border-radius: var(--header-button-corner);
+}
+
+html[data-card-alignment] #variant-D .panel-window {
+  --card-padding: 10px;
+  --row-inset: calc(var(--content-inset) + var(--card-padding));
+}
+html[data-card-alignment="previous"] #variant-D .panel-window {
+  --row-inset: var(--content-inset);
+}
+html[data-card-alignment] #variant-D .panel-window .row.secondary {
+  margin-inline: 0;
+  padding-inline: var(--row-inset);
+}
+html[data-card-alignment] #variant-D .panel-window .meters {
+  padding-inline: var(--card-padding);
+  border-radius: var(--panel-corner);
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+html[data-card-alignment] #variant-D .panel-window .disc-warning {
+  margin-inline: var(--row-inset);
+}
+
+html[data-card-alignment="card-edges"] #variant-D .panel-window .row.secondary {
+  padding-inline: var(--content-inset);
+}
+html[data-card-alignment="card-edges"] #variant-D .panel-window .refresh-all {
+  margin-inline-start: 0;
+  border-radius: 6px;
+}
+html[data-card-alignment="card-edges"] #variant-D .panel-window .matrix-header .app-ver {
+  margin-inline-end: 0;
+}

@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect toggle variants</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px;
+    font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    background: #101115;
+    color: #e6e6e6;
+  }
+  body.light { background: #f4f4f6; color: #1d1f24; }
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  .sub { color: #8a8f98; font-size: 12px; flex-basis: 100%; }
+  button.tool {
+    font: inherit; font-size: 12px; padding: 5px 10px; border-radius: 6px;
+    border: 1px solid #2c2f36; background: #1b1d22; color: inherit; cursor: pointer;
+  }
+  body.light button.tool { background: #fff; border-color: #d8dae0; }
+
+  .variant {
+    background: #1b1d22; border: 1px solid #2c2f36; border-radius: 12px;
+    padding: 16px 18px; margin-bottom: 18px;
+  }
+  body.light .variant { background: #fff; border-color: #e2e4e9; }
+  .variant-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+  .variant h2 { font-size: 14px; margin: 0; }
+  .variant p.note { margin: 0 0 12px; color: #8a8f98; font-size: 12px; }
+
+  .bar {
+    display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center;
+    padding: 10px 12px; border: 1px solid #2c2f36; border-radius: 8px; background: #15171b;
+  }
+  body.light .bar { background: #f7f7f9; border-color: #e2e4e9; }
+
+  .grp { display: inline-flex; align-items: center; gap: 2px; color: var(--c); }
+  .lbl { font-size: 10px; color: var(--c); transition: opacity .15s; }
+  body.light .lbl { color: var(--c); }
+  .grp:has([data-state="off"]) .lbl,
+  .grp:has(.seg-btn[data-set="off"][aria-pressed="true"]) .lbl { opacity: .5; }
+
+  /* A: icon cycle button */
+  .ic-btn {
+    width: 18px; height: 16px; padding: 0; border: 0; border-radius: 4px;
+    background: transparent; color: var(--c); cursor: pointer;
+    display: grid; place-items: center;
+  }
+  .ic-btn svg { width: 12px; height: 12px; display: block; }
+  .ic-btn[data-state="connect"] { background: color-mix(in srgb, var(--c) 18%, transparent); }
+  .ic-btn[data-state="off"] { opacity: .35; }
+
+  /* B: segmented control */
+  .seg {
+    display: inline-flex; border: 1px solid #2c2f36; border-radius: 6px; overflow: hidden;
+  }
+  body.light .seg { border-color: #d8dae0; }
+  .seg-btn {
+    width: 22px; height: 18px; padding: 0; border: 0; background: transparent;
+    color: var(--c); cursor: pointer; display: grid; place-items: center;
+  }
+  .seg-btn + .seg-btn { border-left: 1px solid #2c2f36; }
+  body.light .seg-btn + .seg-btn { border-left-color: #d8dae0; }
+  .seg-btn svg { width: 12px; height: 12px; display: block; }
+  .seg-btn[aria-pressed="true"] { background: color-mix(in srgb, var(--c) 18%, transparent); }
+  .seg-btn[data-set="off"] svg { opacity: .4; }
+
+  /* C: name + state pill */
+  .st-pill {
+    display: inline-flex; align-items: center; gap: 5px; height: 20px; margin-left: 6px;
+    padding: 0 8px 0 6px; border-radius: 999px; border: 1px solid #2c2f36;
+    background: transparent; color: #8a8f98; font: inherit; font-size: 10px; cursor: pointer;
+  }
+  body.light .st-pill { border-color: #d8dae0; color: #6b7079; }
+  .st-pill svg { width: 11px; height: 11px; display: block; color: var(--c); }
+  .st-pill[data-state="connect"] {
+    color: var(--c); border-color: color-mix(in srgb, var(--c) 50%, transparent);
+    background: color-mix(in srgb, var(--c) 14%, transparent);
+  }
+  .st-pill[data-state="off"] { opacity: .5; }
+
+  /* D: vendor pill with state baked in */
+  .vpill {
+    display: inline-flex; align-items: center; gap: 5px; height: 22px;
+    padding: 0 9px 0 6px; border-radius: 6px; border: 1px solid transparent;
+    background: transparent; color: var(--c); font: inherit; font-size: 11px; font-weight: 500; cursor: pointer;
+  }
+  .vpill svg { width: 12px; height: 12px; display: block; }
+  .vpill[data-state="show"] { background: color-mix(in srgb, var(--c) 18%, transparent); border-color: transparent; }
+  .vpill[data-state="connect"] {
+    background: color-mix(in srgb, var(--c) 18%, transparent);
+    border-color: color-mix(in srgb, var(--c) 60%, transparent);
+  }
+  .vpill[data-state="off"] { opacity: .4; }
+
+  /* Shared icon pieces */
+  .connect-line { transition: opacity .15s ease; }
+
+  .preview { margin-top: 12px; }
+  .preview svg {
+    width: 100%; max-width: 420px; height: auto; display: block;
+    border-radius: 8px; border: 1px solid #2c2f36; background: #15171b;
+  }
+  body.light .preview svg { border-color: #e2e4e9; background: #f7f7f9; }
+  .foot { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+  .summary { color: #8a8f98; font-size: 11px; }
+  .key { color: #8a8f98; font-size: 11px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Connect toggle variants</h1>
+  <button class="tool" id="theme" type="button">Light / dark</button>
+  <div class="sub">Three states per vendor: <b>Show</b> (dots only) → <b>Connect</b> (dots + line) → <b>Off</b> (washed-out dots, no line). Each variant keeps its own state; click to play.</div>
+</header>
+
+<section class="variant" data-variant="cycle">
+  <div class="variant-head">
+    <h2>A · Cycle icon</h2>
+    <button class="tool" type="button" data-reset>Reset</button>
+  </div>
+  <p class="note">One icon per vendor, label after it (as in the app). Each click cycles Show → Connect → Off.</p>
+  <div class="bar"></div>
+  <div class="foot"><span class="summary"></span></div>
+  <div class="preview"><svg viewBox="0 0 420 150" aria-label="Preview"></svg></div>
+</section>
+
+<section class="variant" data-variant="seg">
+  <div class="variant-head">
+    <h2>B · Segmented control</h2>
+    <button class="tool" type="button" data-reset>Reset</button>
+  </div>
+  <p class="note">Three explicit icon segments per vendor (dots / connect / off). Pick a state directly, no cycling.</p>
+  <div class="bar"></div>
+  <div class="foot"><span class="summary"></span></div>
+  <div class="preview"><svg viewBox="0 0 420 150" aria-label="Preview"></svg></div>
+</section>
+
+<section class="variant" data-variant="pill">
+  <div class="variant-head">
+    <h2>C · Name + state pill</h2>
+    <button class="tool" type="button" data-reset>Reset</button>
+  </div>
+  <p class="note">Vendor name stays put; a pill after it shows the state in words. Click the pill to cycle.</p>
+  <div class="bar"></div>
+  <div class="foot"><span class="summary"></span></div>
+  <div class="preview"><svg viewBox="0 0 420 150" aria-label="Preview"></svg></div>
+</section>
+
+<section class="variant" data-variant="vpill">
+  <div class="variant-head">
+    <h2>D · Vendor pill</h2>
+    <button class="tool" type="button" data-reset>Reset</button>
+  </div>
+  <p class="note">Name and icon fused into one pill; the pill itself carries the state (outlined / tinted / faded). Click to cycle.</p>
+  <div class="bar"></div>
+  <div class="foot"><span class="summary"></span></div>
+  <div class="preview"><svg viewBox="0 0 420 150" aria-label="Preview"></svg></div>
+</section>
+
+<p class="key">Preview: each dot is a model, one row per vendor. Connect draws the line through a vendor's models; Off fades its dots.</p>
+
+<script>
+  const FAMILIES = [
+    { id: 'claude', label: 'Claude', color: '#d97757' },
+    { id: 'gemini', label: 'Gemini', color: '#1a73e8' },
+    { id: 'gpt', label: 'GPT', color: '#10a37f' },
+    { id: 'grok', label: 'Grok', color: '#c084fc' },
+    { id: 'meta', label: 'Meta', color: '#e11d48' },
+    { id: 'nonus', label: 'Non-US', color: '#ca8a04' },
+    { id: 'other', label: 'Other', color: '#d946ef' }
+  ];
+  const STATE_LABEL = { show: 'Show', connect: 'Connect', off: 'Off' };
+  const NEXT = { show: 'connect', connect: 'off', off: 'show' };
+  const DOTS = [[2.5, 12], [6, 7.5], [9.5, 10], [13.5, 4]];
+  const PLOT = {
+    claude: [[0.10, 0.62], [0.42, 0.72], [0.78, 0.86]],
+    gemini: [[0.18, 0.30], [0.52, 0.44], [0.92, 0.58]],
+    gpt: [[0.08, 0.46], [0.40, 0.55], [0.70, 0.66]],
+    grok: [[0.30, 0.18], [0.60, 0.30], [0.88, 0.38]],
+    meta: [[0.55, 0.12], [0.66, 0.22], [0.86, 0.22]],
+    nonus: [[0.12, 0.80], [0.48, 0.78], [0.74, 0.52]],
+    other: [[0.36, 0.92], [0.62, 0.10], [0.96, 0.70]]
+  };
+
+  // Zig-zag connect icon; the line is always present and only shown when lineOn.
+  function icon(lineOn) {
+    const dots = DOTS.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="currentColor" stroke="none"/>`).join('');
+    return `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">`
+      + `<path class="connect-line" style="opacity:${lineOn ? 1 : 0}" d="M2.5 12L6 7.5l3.5 2.5L13.5 4"/>${dots}</svg>`;
+  }
+
+  const st = (s, id) => s[id] || 'show';
+  const groupStyle = f => `--c:${f.color}`;
+
+  const VARIANTS = {
+    cycle: {
+      render(s) {
+        return FAMILIES.map(f => {
+          const v = st(s, f.id);
+          return `<span class="grp" style="${groupStyle(f)}">`
+            + `<button class="ic-btn" type="button" data-fam="${f.id}" data-state="${v}" title="${f.label}: ${STATE_LABEL[v]} (click to change)" aria-label="${f.label} ${STATE_LABEL[v]}">${icon(v === 'connect')}</button>`
+            + `<span class="lbl">${f.label}</span></span>`;
+        }).join('');
+      }
+    },
+    seg: {
+      render(s) {
+        return FAMILIES.map(f => {
+          const v = st(s, f.id);
+          const segs = ['show', 'connect', 'off'].map(k =>
+            `<button class="seg-btn" type="button" data-fam="${f.id}" data-set="${k}" aria-pressed="${v === k}" title="${STATE_LABEL[k]}" aria-label="${f.label} ${STATE_LABEL[k]}">${icon(k === 'connect')}</button>`
+          ).join('');
+          return `<span class="grp" style="${groupStyle(f)}"><span class="seg">${segs}</span><span class="lbl">${f.label}</span></span>`;
+        }).join('');
+      }
+    },
+    pill: {
+      render(s) {
+        return FAMILIES.map(f => {
+          const v = st(s, f.id);
+          return `<span class="grp" style="${groupStyle(f)}"><span class="lbl">${f.label}</span>`
+            + `<button class="st-pill" type="button" data-fam="${f.id}" data-state="${v}" title="Click to change">${icon(v === 'connect')}<span>${STATE_LABEL[v]}</span></button></span>`;
+        }).join('');
+      }
+    },
+    vpill: {
+      render(s) {
+        return FAMILIES.map(f => {
+          const v = st(s, f.id);
+          return `<button class="vpill" type="button" data-fam="${f.id}" data-state="${v}" style="${groupStyle(f)}" title="${f.label}: ${STATE_LABEL[v]} (click to change)">${icon(v === 'connect')}<span>${f.label}</span></button>`;
+        }).join('');
+      }
+    }
+  };
+
+  const states = { cycle: {}, seg: {}, pill: {}, vpill: {} };
+
+  function drawPreview(section, s) {
+    const svg = section.querySelector('.preview svg');
+    let lines = '';
+    let dots = '';
+    FAMILIES.forEach(f => {
+      const v = st(s, f.id);
+      const pts = PLOT[f.id].map(([px, py]) => [16 + px * 388, 134 - py * 118]);
+      if (v === 'connect') {
+        lines += `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="${f.color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/>`;
+      }
+      dots += pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.4" fill="${f.color}" opacity="${v === 'off' ? 0.3 : 1}"/>`).join('');
+    });
+    const axes = `<text x="8" y="12" font-size="9" fill="#8a8f98">score ↑</text><text x="380" y="146" font-size="9" fill="#8a8f98">cost →</text>`;
+    svg.innerHTML = axes + lines + dots;
+  }
+
+  function summary(s) {
+    return FAMILIES.map(f => `${f.label}: ${STATE_LABEL[st(s, f.id)]}`).join(' · ');
+  }
+
+  function renderVariant(key) {
+    const section = document.querySelector(`[data-variant="${key}"]`);
+    const s = states[key];
+    section.querySelector('.bar').innerHTML = VARIANTS[key].render(s);
+    section.querySelector('.summary').textContent = summary(s);
+    drawPreview(section, s);
+  }
+
+  document.addEventListener('click', e => {
+    const reset = e.target.closest('[data-reset]');
+    if (reset) {
+      const key = reset.closest('[data-variant]').dataset.variant;
+      states[key] = {};
+      renderVariant(key);
+      return;
+    }
+    const btn = e.target.closest('[data-fam]');
+    if (!btn) return;
+    const key = btn.closest('[data-variant]').dataset.variant;
+    const fam = btn.dataset.fam;
+    const current = st(states[key], fam);
+    states[key][fam] = btn.dataset.set || NEXT[current];
+    renderVariant(key);
+  });
+
+  document.getElementById('theme').addEventListener('click', () => {
+    document.body.classList.toggle('light');
+  });
+
+  Object.keys(VARIANTS).forEach(renderVariant);
+</script>
+</body>
+</html>

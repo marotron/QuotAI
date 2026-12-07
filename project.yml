@@ -33,7 +33,12 @@ targets:
     type: application
     platform: macOS
     sources:
-      - QuotAI
+      - path: QuotAI
+        excludes:
+          - Resources/**
+      - path: QuotAI/Resources/cursorbench-top80.json
+        buildPhase: resources
+        type: file
     dependencies:
       - target: QuotAICore
       - sdk: libsqlite3.tbd
@@ -46,7 +51,7 @@ targets:
           SRC="${SRCROOT}/docs/brand/AppIcon.icns"
           DST="${BUILT_PRODUCTS_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/AppIcon.icns"
           cp -f "$SRC" "$DST"
-    # After Info.plist is written: changelog resource + build-time short SHA.
+    # After Info.plist is written: changelog + CursorBench fixture + build-time short SHA.
     postbuildScripts:
       - name: Embed CHANGELOG and git commit
         basedOnDependencyAnalysis: false
@@ -55,6 +60,7 @@ targets:
           RES="${BUILT_PRODUCTS_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"
           mkdir -p "$RES"
           cp -f "${SRCROOT}/CHANGELOG.md" "$RES/CHANGELOG.md"
+          cp -f "${SRCROOT}/QuotAI/Resources/cursorbench-top80.json" "$RES/cursorbench-top80.json"
           COMMIT="$(git -C "${SRCROOT}" rev-parse --short=7 HEAD 2>/dev/null || echo unknown)"
           PLIST="${TARGET_BUILD_DIR}/${INFOPLIST_PATH}"
           /usr/libexec/PlistBuddy -c "Add :QuotAIGitCommit string ${COMMIT}" "$PLIST" 2>/dev/null \
@@ -64,8 +70,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.marotron.QuotAI
-        MARKETING_VERSION: "0.27.4"
-        CURRENT_PROJECT_VERSION: 327
+        MARKETING_VERSION: "0.28.0"
+        CURRENT_PROJECT_VERSION: 372
         INFOPLIST_KEY_QuotAIReleaseCandidate: 0
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: QuotAI
@@ -102,7 +108,11 @@ targets:
       - path: QuotAI
         excludes:
           - "QuotAIApp.swift"
+          - Resources/**
       - path: QuotAIPanelPreview
+      - path: QuotAI/Resources/cursorbench-top80.json
+        buildPhase: resources
+        type: file
     dependencies:
       - target: QuotAICore
       - sdk: libsqlite3.tbd

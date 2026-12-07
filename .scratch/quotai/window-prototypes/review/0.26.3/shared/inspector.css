@@ -1,0 +1,22 @@
+.prototype-inspector {
+  position: fixed;
+  z-index: 1000;
+  inset: auto 12px 12px auto;
+  max-inline-size: min(300px, calc(100vw - 24px));
+  padding: 6px 10px;
+  border: 1px solid light-dark(#aaaab3, #626270);
+  border-radius: 8px;
+  background: light-dark(#f8f8fb, #24242e);
+  color: light-dark(#161620, #f5f5fb);
+  font: 12px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  text-align: left;
+  box-shadow: 0 4px 14px #0002;
+}
+.prototype-inspector summary { cursor: pointer; }
+.prototype-inspector .inspector-controls { display: grid; gap: 8px; margin-block: 8px 2px; }
+.prototype-inspector .inspector-controls label { display: grid; gap: 3px; }
+.prototype-inspector .inspector-controls select,
+.prototype-inspector .inspector-controls button { font: inherit; }
+.prototype-inspector .inspector-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.prototype-inspector output { font-variant-numeric: tabular-nums; }
+[data-prototype-inspected] { outline: 1px solid #3479ff; outline-offset: 1px; }
