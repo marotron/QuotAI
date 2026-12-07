@@ -107,6 +107,12 @@
     if (cache.has(key)) content.append(cache.get(key));
     else content.innerHTML = settingsTabs[name];
     content.dataset.tab = key;
+    if (key === 'display' && !field('reduce-transparency')) {
+      const row = document.createElement('div');
+      row.className = 'row row-with-help';
+      row.innerHTML = '<label class="row-control"><span>Reduce transparency</span><input id="reduce-transparency" type="checkbox"></label><div class="row-help">Use solid backgrounds throughout QuotAI.</div>';
+      content.querySelector('fieldset').append(row);
+    }
     for (const [index, card] of [...content.querySelectorAll('fieldset')].entries()) {
       card.dataset.prototypePart = name + ' group ' + (index + 1);
       for (const control of card.querySelectorAll('[onclick]')) {

@@ -204,11 +204,7 @@ struct PaceAlertBandChart: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
         .frame(minWidth: 120, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
-        )
+        .modifier(QuotAITipSurface())
     }
 
     private func updateHover(at location: CGPoint, proxy: ChartProxy, plotFrame: CGRect) {

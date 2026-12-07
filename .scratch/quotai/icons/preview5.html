@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Ranking Icons Preview 5</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #1e1e1e;
+      color: #fff;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      padding: 40px;
+    }
+    .icon-preview {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      background: #2a2a2a;
+      padding: 20px;
+      border-radius: 8px;
+      width: 200px;
+    }
+    .icon-preview svg {
+      width: 64px;
+      height: 64px;
+      color: #007aff;
+    }
+    .icon-preview span {
+      font-size: 13px;
+      color: #aaa;
+      text-align: center;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Variant 1: All Filled, Touching, Star 1.5x -->
+  <div class="icon-preview">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <!-- Axes -->
+      <path d="M2.5 1.5v12h12" />
+      
+      <!-- Bars (Filled, No Stroke) -->
+      <path d="M2.5 13.5v-3h4v3 M6.5 13.5v-7h4v7 M10.5 13.5v-5h4v5" fill="currentColor" stroke="none" />
+      
+      <!-- Star (1.5x) -->
+      <path d="M8.5 1.5 l0.45 1.2 l1.35 0 l-1.05 0.75 l0.45 1.35 l-1.2 -0.75 l-1.2 0.75 l0.45 -1.35 l-1.05 -0.75 l1.35 0 z" fill="currentColor" stroke="none" />
+    </svg>
+    <span>All Bars Filled<br>Star 1.5x</span>
+  </div>
+
+  <!-- Variant 2: All Filled, Touching, Star 2.0x -->
+  <div class="icon-preview">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M2.5 1.5v12h12" />
+      <path d="M2.5 13.5v-3h4v3 M6.5 13.5v-7h4v7 M10.5 13.5v-5h4v5" fill="currentColor" stroke="none" />
+      <!-- Star (2.0x) -->
+      <path d="M8.5 1.0 l0.6 1.6 l1.8 0 l-1.4 1.0 l0.6 1.8 l-1.6 -1.0 l-1.6 1.0 l0.6 -1.8 l-1.4 -1.0 l1.8 0 z" fill="currentColor" stroke="none" />
+    </svg>
+    <span>All Bars Filled<br>Star 2.0x</span>
+  </div>
+
+  <!-- Variant 3: All Filled, Touching, Star 2.5x -->
+  <div class="icon-preview">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M2.5 1.5v12h12" />
+      <path d="M2.5 13.5v-3h4v3 M6.5 13.5v-7h4v7 M10.5 13.5v-5h4v5" fill="currentColor" stroke="none" />
+      <!-- Star (2.5x) -->
+      <path d="M8.5 0.5 l0.75 2.0 l2.25 0 l-1.75 1.25 l0.75 2.25 l-2.0 -1.25 l-2.0 1.25 l0.75 -2.25 l-1.75 -1.25 l2.25 0 z" fill="currentColor" stroke="none" />
+    </svg>
+    <span>All Bars Filled<br>Star 2.5x</span>
+  </div>
+
+  <!-- Variant 4: All Filled, 1px Gap, Star 2.0x -->
+  <div class="icon-preview">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M2.5 1.5v12h12" />
+      <!-- Bars with 1px gap: widths are 3px instead of 4px -->
+      <path d="M3.0 13.5v-3h3v3 M7.0 13.5v-7h3v7 M11.0 13.5v-5h3v5" fill="currentColor" stroke="none" />
+      <path d="M8.5 1.0 l0.6 1.6 l1.8 0 l-1.4 1.0 l0.6 1.8 l-1.6 -1.0 l-1.6 1.0 l0.6 -1.8 l-1.4 -1.0 l1.8 0 z" fill="currentColor" stroke="none" />
+    </svg>
+    <span>Filled (1px Gap)<br>Star 2.0x</span>
+  </div>
+
+</body>
+</html>

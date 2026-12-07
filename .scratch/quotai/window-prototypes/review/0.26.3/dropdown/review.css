@@ -74,6 +74,10 @@ svg g.review-reading-marks[hidden] { display: none !important; }
   display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
 }
 #variant-D .review-card .card-help { width: 16px; padding: 0; }
+#variant-D .review-card .models-label { font: 400 10px/1 var(--font); color: color-mix(in srgb, var(--text) 75%, transparent); }
+#variant-D .review-card .model-button { width: 16px; padding: 0; gap: 4px; }
+#variant-D .review-card .model-button.with-label { width: auto; padding: 0 6px; }
+#variant-D .review-card .model-button svg { width: 12px; height: 12px; flex: none; }
 #variant-D .review-card .card-help .native-icon { width: 10px; height: 10px; }
 /* SF info.circle — missing from shared/symbols.css for this control. */
 #variant-D .review-card .card-help .native-icon[data-symbol="info.circle"] {
@@ -376,3 +380,456 @@ svg g.review-reading-marks[hidden] { display: none !important; }
   row-gap: 2px;
   padding: 2px 0 4px;
 }
+
+/* Other Models Rankings scatter (Cursor card body swap; Live chart chrome). */
+#variant-D .review-card {
+  --rank-claude: #d97757; /* Anthropic — Claude mascot clay orange */
+  --rank-gemini: #1a73e8;
+  --rank-gpt: #10a37f;
+  --rank-grok: var(--grok);
+  --rank-meta: #e11d48;
+  --rank-nonus: #ca8a04;
+  --rank-other: var(--other);
+}
+#variant-D .review-card .card-rankings {
+  display: grid;
+  gap: 5px;
+}
+#variant-D .review-card .card-rankings-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font: 400 9px/1.2 var(--font);
+  color: var(--tertiary);
+}
+#variant-D .review-card .card-rankings-meta > span:first-child {
+  color: var(--secondary);
+  font-weight: 500;
+}
+#variant-D .review-card .card-rankings-link {
+  cursor: pointer;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 2px;
+}
+#variant-D .review-card .card-rankings-link:is(:hover,:focus-visible,:active) {
+  color: var(--text);
+  text-decoration-color: currentColor;
+}
+#variant-D .review-card .card-rankings-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 16px;
+}
+#variant-D .review-card .card-rankings-legend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 2px;
+  flex: 1 1 auto;
+  font: 400 9px/1 var(--font);
+  color: var(--secondary);
+}
+#variant-D .review-card .rank-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+#variant-D .review-card .rank-legend-item.is-empty { opacity: 0.38; }
+#variant-D .review-card button.rank-legend-item {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+#variant-D .review-card button.rank-legend-item[aria-pressed="false"] { opacity: 0.38; }
+#variant-D .review-card .rank-legend-item.family-claude,
+#variant-D .review-card .rank-lab-pill.family-claude { color: var(--rank-claude); }
+#variant-D .review-card .rank-legend-item.family-gemini,
+#variant-D .review-card .rank-lab-pill.family-gemini { color: var(--rank-gemini); }
+#variant-D .review-card .rank-legend-item.family-gpt,
+#variant-D .review-card .rank-lab-pill.family-gpt { color: var(--rank-gpt); }
+#variant-D .review-card .rank-legend-item.family-grok,
+#variant-D .review-card .rank-lab-pill.family-grok { color: var(--rank-grok); }
+#variant-D .review-card .rank-legend-item.family-meta,
+#variant-D .review-card .rank-lab-pill.family-meta { color: var(--rank-meta); }
+#variant-D .review-card .rank-legend-item.family-nonus,
+#variant-D .review-card .rank-lab-pill.family-nonus { color: var(--rank-nonus); }
+/* One pill per vendor (variant D): Show = no tint, no border; Connect = no tint, border, model lines on; Off = faded dots, no line.
+   Hover never changes the background (no blue from .card-subtle). */
+#variant-D .review-card button.rank-vpill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 16px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--swift-header-button-radius);
+  background: transparent;
+  color: var(--rank-c, currentColor);
+  font: 400 10px/1 var(--font);
+  cursor: pointer;
+}
+#variant-D .review-card button.rank-vpill.family-claude { --rank-c: var(--rank-claude); }
+#variant-D .review-card button.rank-vpill.family-gemini { --rank-c: var(--rank-gemini); }
+#variant-D .review-card button.rank-vpill.family-gpt { --rank-c: var(--rank-gpt); }
+#variant-D .review-card button.rank-vpill.family-grok { --rank-c: var(--rank-grok); }
+#variant-D .review-card button.rank-vpill.family-meta { --rank-c: var(--rank-meta); }
+#variant-D .review-card button.rank-vpill.family-nonus { --rank-c: var(--rank-nonus); }
+#variant-D .review-card button.rank-vpill.family-other { --rank-c: var(--rank-other); }
+#variant-D .review-card button.rank-vpill[data-state="connect"] {
+  border-color: color-mix(in srgb, var(--rank-c) 60%, transparent);
+}
+#variant-D .review-card button.rank-vpill[data-state="off"] { opacity: .4; }
+#variant-D .review-card button.rank-vpill svg { width: 10px; height: 10px; display: block; }
+/* Zig-zag line only in the connect state. */
+#variant-D .review-card button.rank-vpill .connect-line { opacity: 0; transition: opacity .15s ease; }
+#variant-D .review-card button.rank-vpill[data-state="connect"] .connect-line { opacity: 1; }
+#variant-D .review-card .rank-legend-item.family-other,
+#variant-D .review-card .rank-lab-pill.family-other { color: var(--rank-other); }
+#variant-D .review-card .card-rankings-host {
+  position: relative;
+}
+#variant-D .review-card .card-rankings-plot {
+  width: 100%;
+  height: auto;
+  display: block;
+  touch-action: none;
+  overflow: visible;
+}
+#variant-D .review-card .card-rankings-host .hit {
+  fill: transparent;
+  cursor: crosshair;
+  touch-action: none;
+}
+#variant-D .review-card .card-rankings-host .rank-point {
+  stroke: color-mix(in srgb, var(--panel) 70%, transparent);
+  stroke-width: 1;
+}
+#variant-D .review-card .card-rankings-host .rank-point.family-claude { fill: var(--rank-claude); }
+#variant-D .review-card .card-rankings-host .rank-point.family-gemini { fill: var(--rank-gemini); }
+#variant-D .review-card .card-rankings-host .rank-point.family-gpt { fill: var(--rank-gpt); }
+#variant-D .review-card .card-rankings-host .rank-point.family-grok { fill: var(--rank-grok); }
+#variant-D .review-card .card-rankings-host .rank-point.family-meta { fill: var(--rank-meta); }
+#variant-D .review-card .card-rankings-host .rank-point.family-nonus { fill: var(--rank-nonus); }
+#variant-D .review-card .card-rankings-host .rank-point.family-other { fill: var(--rank-other); }
+/* Off vendor: washed-out dots, no connect line. */
+#variant-D .review-card .card-rankings-host .rank-point.is-off { opacity: .3; }
+/* Connect lines: same model line (effort variants), drawn under the dots; family-coloured. */
+#variant-D .review-card .card-rankings-host .rank-line {
+  fill: none;
+  stroke-width: 0.8px;
+  stroke-opacity: .55;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+#variant-D .review-card .card-rankings-host .rank-line.family-claude { stroke: var(--rank-claude); }
+#variant-D .review-card .card-rankings-host .rank-line.family-gemini { stroke: var(--rank-gemini); }
+#variant-D .review-card .card-rankings-host .rank-line.family-gpt { stroke: var(--rank-gpt); }
+#variant-D .review-card .card-rankings-host .rank-line.family-grok { stroke: var(--rank-grok); }
+#variant-D .review-card .card-rankings-host .rank-line.family-meta { stroke: var(--rank-meta); }
+#variant-D .review-card .card-rankings-host .rank-line.family-nonus { stroke: var(--rank-nonus); }
+#variant-D .review-card .card-rankings-host .rank-line.family-other { stroke: var(--rank-other); }
+#variant-D .review-card .card-rankings-host .rank-point.is-active {
+  stroke: var(--accent);
+  stroke-width: 1.75;
+}
+#variant-D .review-card .rank-brush-veil {
+  fill: color-mix(in srgb, var(--text) 8%, transparent);
+  pointer-events: none;
+}
+#variant-D .review-card .rank-brush-sel {
+  fill: color-mix(in srgb, #34c759 22%, transparent);
+  stroke: color-mix(in srgb, #34c759 75%, transparent);
+  stroke-width: 1;
+  pointer-events: none;
+}
+#variant-D .review-card .rank-brush.is-invalid .rank-brush-sel {
+  fill: color-mix(in srgb, #ff3b30 18%, transparent);
+  stroke: color-mix(in srgb, #ff3b30 70%, transparent);
+}
+#variant-D .review-card .rank-zoom-badge {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 9px;
+  border: 0.5px solid color-mix(in srgb, var(--secondary) 25%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.10);
+  color: var(--secondary);
+  font: 500 11px/1 var(--font);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+#variant-D .review-card .rank-zoom-badge.is-preview {
+  pointer-events: none;
+  cursor: default;
+}
+#variant-D .review-card .rank-zoom-badge.is-preview.is-valid { color: #248a3d; }
+#variant-D .review-card .rank-zoom-badge.is-preview.is-invalid { color: #d70015; }
+[data-theme="dark"] #variant-D .review-card .rank-zoom-badge.is-preview.is-valid { color: #30d158; }
+[data-theme="dark"] #variant-D .review-card .rank-zoom-badge.is-preview.is-invalid { color: #ff6961; }
+#variant-D .review-card .rank-zoom-reset {
+  color: color-mix(in srgb, var(--secondary) 55%, transparent);
+}
+#variant-D .review-card .rank-zoom-badge:is(:hover, :focus-visible) .rank-zoom-reset {
+  color: var(--accent);
+}
+/* Detail sub-card: same layout and sizing as .card-best-overall (app: CursorBenchRankingsView.detailStrip). */
+#variant-D .review-card .card-rankings-detail {
+  display: grid;
+  gap: 4px;
+  box-sizing: border-box;
+  min-height: 41px;
+  padding: 5px 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  font: 400 10px/1.25 var(--font);
+  color: var(--secondary);
+  align-content: center;
+}
+#variant-D .review-card .card-rankings-detail .best-line:first-child { gap: 6px; }
+#variant-D .review-card .card-rankings-detail .dim { color: var(--tertiary); }
+#variant-D .review-card .fav-star-button {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+/* Standalone Favourites card (manual layout from inspector coordinates, card top=178, width=440).
+   Best overall row: label left; benchmark · as of and link icon right (top=231, h=11).
+   Best overall card follows (top=252, h=55).
+   Header row below Best overall: "Favourite models" left, Edit list right (top=216 per inspector). */
+#variant-D .review-card .card-favourites {
+  display: grid;
+  gap: 4px;
+}
+#variant-D .review-card .card-best-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#variant-D .review-card .card-best-head .card-best-meta {
+  margin-left: auto;
+  font: 400 9px/1.2 var(--font);
+  color: var(--tertiary);
+  white-space: nowrap;
+}
+#variant-D .review-card .card-best-head .card-link {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--swift-header-button-radius);
+  color: var(--tertiary);
+}
+#variant-D .review-card .card-best-head .card-link:is(:hover,:focus-visible,:active) {
+  color: #fff;
+  background: #0a82ff;
+}
+#variant-D .review-card .card-favourites .best-label {
+  font: 500 9px/1.2 var(--font);
+}
+#variant-D .review-card .card-favourites .card-subtle {
+  font: 400 9px/1 var(--font);
+}
+#variant-D .review-card .card-favourites-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 16px;
+  font: 500 9px/1.2 var(--font);
+  color: var(--secondary);
+}
+/* Favourites: rows mirror CursorBenchFavoriteRow (5% badges, 4pt highlight, stats indented 20pt). */
+#variant-D .review-card .card-favourites-list {
+  display: grid;
+  gap: 3px;
+  margin-top: 2px;
+}
+#variant-D .review-card .fav-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 500 9px/1.2 var(--font);
+  color: var(--secondary);
+}
+#variant-D .review-card .fav-title { font: 500 9px/1.2 var(--font); color: var(--secondary); }
+#variant-D .review-card .fav-meta { font: 400 9px/1.2 var(--font); color: var(--tertiary); white-space: nowrap; }
+#variant-D .review-card .fav-spacer { flex: 1 1 auto; }
+#variant-D .review-card .fav-empty {
+  margin: 0;
+  padding: 6px 0;
+  font: 400 10px/1.25 var(--font);
+  color: var(--tertiary);
+}
+#variant-D .review-card .fav-row { border-radius: 4px; padding: 2px 4px; }
+#variant-D .review-card .fav-row.is-highlighted { background: color-mix(in srgb, var(--text) 6%, transparent); }
+#variant-D .review-card .fav-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#variant-D .review-card .fav-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 400 10px/1.25 var(--font);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+#variant-D .review-card .fav-main .fav-star-icon { flex: 0 0 auto; width: 14px; height: 14px; }
+#variant-D .review-card .fav-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#variant-D .review-card .fav-row.is-highlighted .fav-name { font-weight: 600; }
+#variant-D .review-card .fav-main .best-badge { background: color-mix(in srgb, var(--text) 5%, transparent); }
+#variant-D .review-card .fav-note {
+  max-width: 180px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  font: 500 9px/1.2 var(--font);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#variant-D .review-card .fav-note-input {
+  flex: 0 1 180px;
+  min-width: 0;
+  padding: 2px 5px;
+  border: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  font: 400 9px/1.2 var(--font);
+  color: var(--text);
+}
+#variant-D .review-card .fav-icon {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+  color: var(--tertiary);
+  font: 600 10px/1 var(--font);
+  cursor: pointer;
+}
+#variant-D .review-card .fav-stats { padding-left: 20px; }
+#variant-D .review-card .rank-lab-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-weight: 500;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+#variant-D .review-card .card-rankings-empty {
+  margin: 0;
+  font: 400 10px/1.35 var(--font);
+  color: var(--secondary);
+}
+#variant-D .review-card .card-rankings-empty code {
+  font-size: 9px;
+  color: var(--text);
+}
+/* Best overall: label above a 41pt sub-card (same tint/radius as .card-rankings-detail); rows mirror CursorBenchFavoriteRow. */
+#variant-D .review-card .card-best {
+  display: grid;
+  gap: 3px;
+}
+#variant-D .review-card .best-label {
+  font: 500 9px/1.2 var(--font);
+  color: var(--secondary);
+}
+#variant-D .review-card .card-best-overall {
+  display: grid;
+  gap: 4px;
+  box-sizing: border-box;
+  min-height: 41px;
+  padding: 5px 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  font: 400 10px/1.25 var(--font);
+  color: var(--secondary);
+}
+#variant-D .review-card .best-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+#variant-D .review-card .best-stats {
+  gap: 6px;
+  padding-left: 20px;
+  font: 400 9px/1.2 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+#variant-D .review-card .best-trophy { flex: 0 0 auto; width: 14px; height: 14px; }
+#variant-D .review-card .best-trophy.family-claude { color: var(--rank-claude); }
+#variant-D .review-card .best-trophy.family-gemini { color: var(--rank-gemini); }
+#variant-D .review-card .best-trophy.family-gpt { color: var(--rank-gpt); }
+#variant-D .review-card .best-trophy.family-grok { color: var(--rank-grok); }
+#variant-D .review-card .best-trophy.family-meta { color: var(--rank-meta); }
+#variant-D .review-card .best-trophy.family-nonus { color: var(--rank-nonus); }
+#variant-D .review-card .best-trophy.family-other { color: var(--rank-other); }
+#variant-D .review-card .best-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+#variant-D .review-card .best-line > .rank-lab-pill { flex: 0 0 auto; }
+#variant-D .review-card .best-badges { display: inline-flex; gap: 6px; flex: 0 0 auto; margin-left: auto; }
+#variant-D .review-card .best-badge {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  font: 400 9px/1.2 var(--font);
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary);
+}
+
+/* Toggle labels: "Best overall" and "Favourites" headers work as show/hide buttons (app: CursorBenchBestReferenceRow / favoritesList). */
+#variant-D .review-card button.best-toggle,
+#variant-D .review-card button.fav-list-toggle {
+  background: none; border: 0; margin: 0; padding: 0; cursor: pointer; text-align: left;
+}
+#variant-D .review-card button.best-toggle:focus-visible,
+#variant-D .review-card button.fav-list-toggle:focus-visible { outline: 1px solid var(--secondary); outline-offset: 2px; border-radius: 2px; }
+/* Chevron on toggle labels: thin SF-style chevron, down when shown, right when collapsed (app: chevron.down / chevron.right at 7 pt semibold). */
+#variant-D .review-card button.best-toggle::after,
+#variant-D .review-card button.fav-list-toggle::after {
+  content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 3px; vertical-align: 0;
+  background-color: var(--secondary); opacity: 0.8;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1 2.5 L4 5.5 L7 2.5' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1 2.5 L4 5.5 L7 2.5' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+#variant-D .review-card button.best-toggle[aria-expanded="false"]::after,
+#variant-D .review-card button.fav-list-toggle[aria-expanded="false"]::after {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M2.5 1 L5.5 4 L2.5 7' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+          mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M2.5 1 L5.5 4 L2.5 7' fill='none' stroke='black' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* Collapsed Favourites header: item count right aligned (app: favoritesList count Text). */
+#variant-D .review-card .fav-count { font: 500 9px/1.2 var(--font); color: var(--secondary); font-variant-numeric: tabular-nums; }

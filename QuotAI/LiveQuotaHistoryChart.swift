@@ -41,6 +41,7 @@ struct DetachedQuotaHistoryChart: View {
                 .padding(14)
         }
         .frame(minWidth: 430, idealWidth: 650, maxWidth: 900)
+        .modifier(QuotAIWindowSurface())
         .background(DetachedQuotaChartWindowObserver(history: history))
         .toolbar {
             #if compiler(>=6.2)

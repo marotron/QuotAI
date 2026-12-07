@@ -139,7 +139,13 @@ struct CodexWeekSessionsStrip: View {
 
 /// Subtle selected text toggle matching header List/Cards chrome.
 struct QuotaSubtleToggle: View {
+    enum Icon {
+        case favourite
+        case rankings
+    }
+
     var title: String
+    var icon: Icon? = nil
     var isOn: Bool
     var fontSize: CGFloat = 10
     var action: () -> Void
@@ -148,11 +154,18 @@ struct QuotaSubtleToggle: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .font(.system(size: fontSize, weight: .regular))
-                .padding(.horizontal, 6)
-                .frame(height: 16)
-                .contentShape(Rectangle())
+            HStack(spacing: 4) {
+                if let icon {
+                    CursorModelToggleGlyph(icon: icon)
+                        .frame(width: 12, height: 12)
+                        .accessibilityHidden(true)
+                }
+                Text(title)
+                    .font(.system(size: fontSize, weight: .regular))
+            }
+            .padding(.horizontal, 6)
+            .frame(height: 16)
+            .contentShape(Rectangle())
         }
         .buttonStyle(
             PanelSubtleToggleStyle(isHovered: isHovered, selected: isOn)
@@ -165,6 +178,58 @@ struct QuotaSubtleToggle: View {
             switch phase {
             case .active: isHovered = true
             case .ended: isHovered = false
+            }
+        }
+    }
+}
+
+/// Cursor card glyphs, matching the selected 16×16 prototype artwork.
+private struct CursorModelToggleGlyph: View {
+    var icon: QuotaSubtleToggle.Icon
+
+    var body: some View {
+        Canvas { context, size in
+            let scale = CGAffineTransform(scaleX: size.width / 16, y: size.height / 16)
+            var path = Path()
+            switch icon {
+            case .favourite:
+                path.addLines([
+                    CGPoint(x: 8, y: 1.5), CGPoint(x: 10, y: 6),
+                    CGPoint(x: 14.8, y: 6.3), CGPoint(x: 11.2, y: 9.4),
+                    CGPoint(x: 12.3, y: 14.1), CGPoint(x: 8, y: 11.5),
+                    CGPoint(x: 3.7, y: 14.1), CGPoint(x: 4.8, y: 9.4),
+                    CGPoint(x: 1.2, y: 6.3), CGPoint(x: 6, y: 6)
+                ])
+                path.closeSubpath()
+                context.fill(path.applying(scale), with: .foreground)
+            case .rankings:
+                path.move(to: CGPoint(x: 4.5, y: 2.5))
+                path.addLine(to: CGPoint(x: 11.5, y: 2.5))
+                path.addLine(to: CGPoint(x: 11.5, y: 5.9))
+                path.addCurve(to: CGPoint(x: 4.5, y: 5.9),
+                              control1: CGPoint(x: 11.5, y: 10.57),
+                              control2: CGPoint(x: 4.5, y: 10.57))
+                path.closeSubpath()
+                path.move(to: CGPoint(x: 4.5, y: 3.6))
+                path.addLine(to: CGPoint(x: 2.4, y: 3.6))
+                path.addLine(to: CGPoint(x: 2.4, y: 4.5))
+                path.addCurve(to: CGPoint(x: 4.9, y: 7.3),
+                              control1: CGPoint(x: 2.4, y: 5.94),
+                              control2: CGPoint(x: 3.48, y: 7.14))
+                path.move(to: CGPoint(x: 11.5, y: 3.6))
+                path.addLine(to: CGPoint(x: 13.6, y: 3.6))
+                path.addLine(to: CGPoint(x: 13.6, y: 4.5))
+                path.addCurve(to: CGPoint(x: 11.1, y: 7.3),
+                              control1: CGPoint(x: 13.6, y: 5.94),
+                              control2: CGPoint(x: 12.52, y: 7.14))
+                path.move(to: CGPoint(x: 8, y: 9.5))
+                path.addLine(to: CGPoint(x: 8, y: 12.2))
+                path.move(to: CGPoint(x: 5.2, y: 13.5))
+                path.addLine(to: CGPoint(x: 10.8, y: 13.5))
+                path.move(to: CGPoint(x: 6.1, y: 12.2))
+                path.addLine(to: CGPoint(x: 9.9, y: 12.2))
+                context.stroke(path.applying(scale), with: .foreground,
+                               style: StrokeStyle(lineWidth: size.width / 16, lineCap: .round, lineJoin: .round))
             }
         }
     }

@@ -80,7 +80,7 @@ final class AboutWindowHost {
 
     private func install<Content: View>(_ root: Content, in window: NSWindow, contentSize: NSSize? = nil) {
         let size = contentSize ?? window.contentRect(forFrameRect: window.frame).size
-        let hosting = NSHostingView(rootView: root)
+        let hosting = NSHostingView(rootView: root.modifier(QuotAIWindowSurface()))
         hosting.frame = NSRect(origin: .zero, size: size)
         window.contentView = hosting
     }

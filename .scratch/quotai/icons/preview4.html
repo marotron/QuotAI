@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Ranking Icons Preview 4</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #1e1e1e;
+      color: #fff;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      padding: 40px;
+    }
+    .icon-preview {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      background: #2a2a2a;
+      padding: 20px;
+      border-radius: 8px;
+      width: 180px;
+    }
+    .icon-preview svg {
+      width: 64px;
+      height: 64px;
+      color: #007aff;
+    }
+    .icon-preview span {
+      font-size: 13px;
+      color: #aaa;
+      text-align: center;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Variant 1: 50% Bigger Star (Stroked) -->
+  <div class="icon-preview">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <!-- Axes -->
+      <path d="M2.5 1.5v12h12" />
+      
+      <!-- Bars (Width 4px each, starting at x=2.5) -->
+      <!-- Left (Smallest) -->
+      <path d="M2.5 13.5v-3h4v3" />
+      <!-- Middle (Tallest, Filled) -->
+      <path d="M6.5 13.5v-7h4v7" fill="currentColor" />
+      <!-- Right (Mid) -->
+      <path d="M10.5 13.5v-5h4v5" />
+      
+      <!-- Star (50% bigger, centered at x=8.5) -->
+      <path d="M8.5 1.0 l0.45 1.2 l1.35 0 l-1.05 0.75 l0.45 1.35 l-1.2 -0.75 l-1.2 0.75 l0.45 -1.35 l-1.05 -0.75 l1.35 0 z" />
+    </svg>
+    <span>Start at y-axis<br>Stroke 1.2<br>Filled Bar, Stroked Star</span>
+  </div>
+
+  <!-- Variant 2: 50% Bigger Star (Filled) -->
+  <div class="icon-preview">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M2.5 1.5v12h12" />
+      <path d="M2.5 13.5v-3h4v3" />
+      <path d="M6.5 13.5v-7h4v7" fill="currentColor" />
+      <path d="M10.5 13.5v-5h4v5" />
+      <path d="M8.5 1.0 l0.45 1.2 l1.35 0 l-1.05 0.75 l0.45 1.35 l-1.2 -0.75 l-1.2 0.75 l0.45 -1.35 l-1.05 -0.75 l1.35 0 z" fill="currentColor" stroke="none" />
+    </svg>
+    <span>Start at y-axis<br>Stroke 1.2<br>Filled Bar, Filled Star</span>
+  </div>
+
+  <!-- Variant 3: 30% Bigger Star (Stroked) - Just in case 50% is too large -->
+  <div class="icon-preview">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M2.5 1.5v12h12" />
+      <path d="M2.5 13.5v-3h4v3" />
+      <path d="M6.5 13.5v-7h4v7" fill="currentColor" />
+      <path d="M10.5 13.5v-5h4v5" />
+      <!-- Star (30% bigger) -->
+      <path d="M8.5 1.3 l0.39 1.04 l1.17 0 l-0.91 0.65 l0.39 1.17 l-1.04 -0.65 l-1.04 0.65 l0.39 -1.17 l-0.91 -0.65 l1.17 0 z" />
+    </svg>
+    <span>Start at y-axis<br>Stroke 1.2<br>Star 1.3x (Stroked)</span>
+  </div>
+
+  <!-- Variant 4: 30% Bigger Star (Filled) -->
+  <div class="icon-preview">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M2.5 1.5v12h12" />
+      <path d="M2.5 13.5v-3h4v3" />
+      <path d="M6.5 13.5v-7h4v7" fill="currentColor" />
+      <path d="M10.5 13.5v-5h4v5" />
+      <path d="M8.5 1.3 l0.39 1.04 l1.17 0 l-0.91 0.65 l0.39 1.17 l-1.04 -0.65 l-1.04 0.65 l0.39 -1.17 l-0.91 -0.65 l1.17 0 z" fill="currentColor" stroke="none" />
+    </svg>
+    <span>Start at y-axis<br>Stroke 1.2<br>Star 1.3x (Filled)</span>
+  </div>
+
+</body>
+</html>

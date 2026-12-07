@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reduce transparency experiment</title>
+<style>
+  body { margin: 24px; font: 13px -apple-system, sans-serif; background: #d6dae2; color: #202124 }
+  .previews { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start }
+  iframe { width: 510px; height: 760px; border: 0; background: transparent }
+</style>
+<h1>Reduce transparency</h1>
+<p>Experiment based on the Settings and Dropdown review baselines. Browser colors approximate native materials.</p>
+<div class="previews">
+  <iframe id="settings" title="Settings baseline" src="../../review/0.26.3/settings/index.html?state=display"></iframe>
+  <iframe id="dropdown" title="Dropdown baseline" src="../../review/0.26.3/dropdown/index.html?state=cards"></iframe>
+</div>
+<script>
+  const settings = document.querySelector('#settings');
+  const dropdown = document.querySelector('#dropdown');
+  let reduced = false;
+  function apply() {
+    const doc = dropdown.contentDocument;
+    if (!doc) return;
+    doc.documentElement.style.setProperty('--menu-bg', reduced ? 'rgb(246, 246, 246)' : '');
+  }
+  settings.addEventListener('load', () => {
+    const doc = settings.contentDocument;
+    doc.addEventListener('change', event => {
+      if (event.target.id !== 'reduce-transparency') return;
+      reduced = event.target.checked;
+      apply();
+    });
+  });
+  dropdown.addEventListener('load', apply);
+</script>
+</html>

@@ -379,13 +379,19 @@
   "lockedBaselines": {
     "baselines/about": "c7f7ecdc98c2b2bb0e2e18c7dd761945d795ff1c4cf557305833c01338cc55a2",
     "baselines/changelog": "dc2088abe482a19840c9810774757a2dbbecaecd62f19ea322e86a9c792681d8",
-    "baselines/dropdown": "7667fadd81014843cae92528383a04f49b0d49741e5446b0f547c07366bcb892",
+    "baselines/dropdown": "41d889c8524ec4e4acbbed32f507ad44ee835169a68a1d1f3385f2774843518d",
     "baselines/quotas": "b56e1e40e3ae849e6c6d127f2aeafbd1e1c5c51e9884dbd794e70ddd21d71ffe",
-    "baselines/settings": "24f4bf9df5b55c867c27744072220b8ceedfbfa3aa8d93ddb79d79de62ca36e8",
+    "baselines/settings": "b5afc9899ba7cbc9d13bde284a24fd11ebd068832457d3651967b09620e08ea6",
     "locked/codex-block-message-2026-11-16": "8b29c9bd08cc7a5efd0cbeac5d2bf448aa4790066b7f506cccd769a116c2c037",
     "locked/codex-matrix-2026-11-15": "750c764ec39323702d50003312a4743ed78bbcee722f3cde5722451dd0831d93",
     "locked/refresh-badge-motion-2026-11-15": "ee42f9b64954275e80266742ebc43251153b231d830a56ee8bb7844f459885d9",
     "locked/segmented-elapsed-2026-11-16": "671cd13a5c6cc84d4525797e468097af64593aaacae2b1c62f84245e1c77513d"
+  },
+  "targetedModelsAndTransparency": {
+    "date": "2026-12-07",
+    "references": ["review/0.26.3/dropdown/index.html?state=cards", "review/0.26.3/settings/index.html?state=display"],
+    "evidence": "User confirmed running app checks passed. Browser prototypes use seeded data and are not a full native parity verification.",
+    "limitations": "Legacy dropdown remains a List reference and links to the Cards review. Local and blueprint Settings baselines differed before this promotion and retain their independent contents."
   },
   "promotions": [
     {
@@ -405,6 +411,24 @@
       "approval": "User directed baseline update for discrepancy tip move to History \u2192 Events; authoritative catalog is this quotai-ui-baselines blueprint.",
       "appCommit": "ea876ab",
       "evidence": "0.27.4-rc.1: Quota Chart Events \u2192 Discrepancies soft bands + hover tip unattributed/unbilled rows. Review states events / events-discrepancies / detached-events added."
+    },
+    {
+      "path": "baselines/dropdown",
+      "previousFingerprint": "7667fadd81014843cae92528383a04f49b0d49741e5446b0f547c07366bcb892",
+      "fingerprint": "41d889c8524ec4e4acbbed32f507ad44ee835169a68a1d1f3385f2774843518d",
+      "date": "2026-12-07",
+      "approval": "User approved the implemented Models header and requested baseline promotion.",
+      "appCommit": "aeaf6b1",
+      "evidence": "User confirmed running app checks passed; the legacy List baseline links to the updated Cards review."
+    },
+    {
+      "path": "baselines/settings",
+      "previousFingerprint": "c0dbd78bbeeccad347b5ade9b7dc211ff8ae14986f56339c17e0e3c9aa2473ce",
+      "fingerprint": "b5afc9899ba7cbc9d13bde284a24fd11ebd068832457d3651967b09620e08ea6",
+      "date": "2026-12-07",
+      "approval": "User approved the implemented Reduce transparency preference and requested baseline promotion.",
+      "appCommit": "aeaf6b1",
+      "evidence": "User confirmed running app checks passed; the Settings reference adds the control. Its previous local fingerprint differed from the catalog's recorded 24f4bf9d baseline before this change."
     }
   ]
 }

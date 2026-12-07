@@ -17,6 +17,7 @@ struct SettingsView: View {
     @AppStorage(RingIcon.Reading.timeRemainingKey) private var ringTimeShowsRemaining = false
     @AppStorage("ringCenterContent") private var ringCenterContent: RingCenterContent = .icon
     @AppStorage("showOtherModels") private var showOtherModels = true
+    @AppStorage(AppearancePreferences.reduceTransparencyKey) private var reduceTransparency = false
     @AppStorage(IconLook.nestCursorRingsKey) private var nestCursorRings = true
     @AppStorage(CursorBenchPreferences.maxCostPerTaskKey)
     private var cursorBenchMaxCostPerTask = CursorBenchPreferences.defaultMaxCostPerTask
@@ -165,6 +166,7 @@ struct SettingsView: View {
             pinsTab.tabItem { Label("Menu pins", systemImage: "pin") }
         }
         .frame(width: 460, height: 620)
+        .modifier(QuotAIWindowSurface())
         .onAppear {
             SettingsWindowElevator.raise()
             smtpPassword = EmailAlertService.loadPassword() ?? ""
@@ -186,6 +188,9 @@ struct SettingsView: View {
                     ForEach(IconColorMode.allCases, id: \.self) { mode in
                         Text(mode.pickerTitle).tag(mode)
                     }
+                }
+                settingsRow(help: "Use solid backgrounds throughout QuotAI.") {
+                    Toggle("Reduce transparency", isOn: $reduceTransparency)
                 }
             }
 

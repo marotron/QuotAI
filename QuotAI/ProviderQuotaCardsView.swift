@@ -56,14 +56,17 @@ struct ProviderQuotaCardsView: View {
             avatar: .cursor,
             dimmed: failed
         ) {
-            HStack(spacing: 6) {
-                QuotaSubtleToggle(title: "Favourites", isOn: showCursorBenchFavourites) {
+            HStack(spacing: 4) {
+                Text("Models:")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.primary.opacity(0.75))
+                QuotaSubtleToggle(title: "Favourites", icon: .favourite, isOn: showCursorBenchFavourites) {
                     showCursorBenchFavourites.toggle()
                     if showCursorBenchFavourites {
                         showCursorBenchRankings = false
                     }
                 }
-                QuotaSubtleToggle(title: "Rankings", isOn: showCursorBenchRankings) {
+                QuotaSubtleToggle(title: "Rankings", icon: .rankings, isOn: showCursorBenchRankings) {
                     showCursorBenchRankings.toggle()
                     if showCursorBenchRankings {
                         showCursorBenchFavourites = false
