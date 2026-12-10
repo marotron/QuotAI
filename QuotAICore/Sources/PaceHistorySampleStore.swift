@@ -89,6 +89,16 @@ public final class PaceHistorySampleStore: @unchecked Sendable {
         public let fullResolution: Bool
     }
 
+    /// Saved period boundaries and, only when retained at full resolution, actual readings.
+    public struct ResetPeriod: Sendable {
+        public let meterId: PaceHistoryMeterId
+        public let accountID: String?
+        public let start: Date
+        public let end: Date?
+        public let firstReading: PaceHistorySample?
+        public let lastReading: PaceHistorySample?
+    }
+
     private struct Meter: Hashable, Codable {
         let id: PaceHistoryMeterId
         let accountID: String?
@@ -103,20 +113,24 @@ public final class PaceHistorySampleStore: @unchecked Sendable {
     }
 
     private struct Summary: Codable {
-        let meter: Meter
+        var meter: Meter
         let start: Date
         let end: Date?
+        /// Nil for legacy summaries, whose end may have been inferred from elapsed %.
+        let endReported: Bool?
         let cells: Data
 
         init(_ samples: [PaceHistorySample], first: PaceHistorySample) {
             meter = Meter(first)
             start = first.periodStart
-            end = samples.reversed().lazy.compactMap { sample -> Date? in
-                if let end = sample.periodEnd, end > first.periodStart { return end }
+            let resolved = samples.reversed().lazy.compactMap { sample -> (Date, Bool)? in
+                if let end = sample.periodEnd, end > first.periodStart { return (end, true) }
                 let elapsed = sample.timestamp.timeIntervalSince(first.periodStart)
                 guard elapsed > 0, sample.elapsedPct > 0, sample.elapsedPct < 100 else { return nil }
-                return first.periodStart.addingTimeInterval(elapsed * 100 / sample.elapsedPct)
+                return (first.periodStart.addingTimeInterval(elapsed * 100 / sample.elapsedPct), false)
             }.first
+            end = resolved?.0
+            endReported = resolved?.1
             var grid = [UInt8](repeating: .max, count: 101)
             for sample in samples where sample.elapsedPct.isFinite && sample.usedPct.isFinite {
                 let x = Self.cell(sample.elapsedPct)
@@ -313,6 +327,46 @@ public final class PaceHistorySampleStore: @unchecked Sendable {
         return periods
     }
 
+    /// Includes compact archives; reconstructed grid points are never treated as original evidence.
+    public func retainedResetPeriods(observations: [CodexWindowObservationRecord] = []) -> [ResetPeriod] {
+        lock.lock()
+        defer { lock.unlock() }
+        let observationsByMeter = Dictionary(grouping: observations) {
+            Meter(.codex($0.windowID), accountID: $0.accountID)
+        }
+        func period(_ meter: Meter, start: Date, end: Date?, raw: [PaceHistorySample]) -> ResetPeriod {
+            ResetPeriod(meterId: meter.id, accountID: meter.accountID, start: start, end: end,
+                        firstReading: raw.min { $0.timestamp < $1.timestamp },
+                        lastReading: raw.max { $0.timestamp < $1.timestamp })
+        }
+        var periods = archive.summaries.map { summary in
+            let raw = archive.previous.first {
+                $0.first.map { Meter($0) == summary.meter && $0.periodStart == summary.start } == true
+            } ?? []
+            let verifiedEnd = summary.end.flatMap { end -> Date? in
+                if summary.endReported == true { return end }
+                if raw.contains(where: { $0.periodEnd == end }) { return end }
+                return (observationsByMeter[summary.meter] ?? []).compactMap { observation -> Date? in
+                    guard case .codex(let id) = summary.meter.id,
+                          observation.windowID == id, observation.accountID == summary.meter.accountID,
+                          observation.coverage == .dated, let duration = observation.durationSeconds,
+                          let reset = observation.resetsAt,
+                          CodexWindowObservationClassifier.anchorsMatch(reset, end),
+                          CodexWindowObservationClassifier.anchorsMatch(reset.addingTimeInterval(-duration), summary.start)
+                    else { return nil }
+                    return reset
+                }.first
+            }
+            return period(summary.meter, start: summary.start, end: verifiedEnd, raw: raw)
+        }
+        for (meter, raw) in Dictionary(grouping: samples, by: Meter.init) {
+            guard let last = raw.last else { continue }
+            periods.removeAll { $0.meterId == meter.id && $0.accountID == meter.accountID && $0.start == last.periodStart }
+            periods.append(period(meter, start: last.periodStart, end: last.periodEnd, raw: raw))
+        }
+        return periods
+    }
+
     /// Full-resolution evidence only. Compact chart cells never feed Codex estimates.
     public func weeklySeries(for week: CodexWeeklyHistoryPeriod, accountID: String? = nil) -> [PaceHistorySample] {
         lock.lock()
@@ -352,9 +406,10 @@ public final class PaceHistorySampleStore: @unchecked Sendable {
         if unowned || previous != archive.previous {
             updated.previous = previous
             updated.summaries = updated.summaries.map { summary in
-                guard case .codex = summary.meter.id, summary.meter.accountID == nil,
-                      let first = summary.readings.first else { return summary }
-                return Summary(summary.readings.map(owned), first: owned(first))
+                guard case .codex = summary.meter.id, summary.meter.accountID == nil else { return summary }
+                var adopted = summary
+                adopted.meter = Meter(summary.meter.id, accountID: accountID)
+                return adopted
             }
             try saveArchive(updated)
         }

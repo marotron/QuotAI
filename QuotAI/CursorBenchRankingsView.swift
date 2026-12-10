@@ -26,6 +26,8 @@ struct CursorBenchRankingsView: View {
     @State private var hoverPoint: CGPoint?
     @State private var brush: BrushSelection?
     @State private var zoomBadgeHovered = false
+    /// Pointer inside the badge approach zone — expands the ghost badge to the Reset button.
+    @State private var zoomBadgeZoneHovered = false
     @State private var expandedFavoriteID: String?
     @State private var isFavoritesListEditing = false
     @AppStorage(CursorBenchPreferences.showBestOverallKey) private var showBestOverall = true
@@ -326,22 +328,7 @@ struct CursorBenchRankingsView: View {
                 }
             }
         }
-        .chartYAxis {
-            AxisMarks(preset: .inset, position: .leading, values: yTicks) { value in
-                if let n = value.as(Double.self),
-                   abs(n - yDomain.lowerBound) > 0.01,
-                   abs(n - yDomain.upperBound) > 0.01,
-                   yMid.map({ abs(n - $0) > 0.01 }) ?? true {
-                    AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: [2, 3]))
-                        .foregroundStyle(Color.secondary.opacity(0.35))
-                }
-                AxisValueLabel(anchor: .leading) {
-                    if let n = value.as(Double.self) {
-                        yTickLabel(n, mid: yMid)
-                    }
-                }
-            }
-        }
+        .chartYAxis(.hidden)
         .chartPlotStyle { plotArea in
             plotArea
                 .frame(width: plotW, height: plotH)
@@ -350,6 +337,25 @@ struct CursorBenchRankingsView: View {
                     RoundedRectangle(cornerRadius: 4, style: .continuous)
                         .strokeBorder(chartBoxBorder.opacity(0.8), lineWidth: 0.5)
                 )
+        }
+        .chartBackground { proxy in
+            GeometryReader { geo in
+                if let anchor = proxy.plotFrame {
+                    let plotRect = geo[anchor]
+                    Path { path in
+                        for tick in yTicks where
+                            abs(tick - yDomain.lowerBound) > 0.01 &&
+                            abs(tick - yDomain.upperBound) > 0.01 &&
+                            (yMid.map { abs(tick - $0) > 0.01 } ?? true) {
+                            if let y = proxy.position(forY: tick) {
+                                path.move(to: CGPoint(x: plotRect.minX, y: plotRect.minY + y))
+                                path.addLine(to: CGPoint(x: plotRect.maxX, y: plotRect.minY + y))
+                            }
+                        }
+                    }
+                    .stroke(Color.secondary.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                }
+            }
         }
         .chartOverlay { proxy in
             GeometryReader { geo in
@@ -360,6 +366,18 @@ struct CursorBenchRankingsView: View {
                     return CGRect(origin: .zero, size: geo.size)
                 }()
                 ZStack(alignment: .topLeading) {
+                    ForEach(yTicks, id: \.self) { tick in
+                        if let y = proxy.position(forY: tick) {
+                            yTickLabel(tick, mid: yMid)
+                                .frame(width: 50, alignment: .leading)
+                                .position(
+                                    x: plotRect.minX + 29,
+                                    y: min(max(plotRect.minY + y, plotRect.minY + 6), plotRect.maxY - 6)
+                                )
+                                .allowsHitTesting(false)
+                        }
+                    }
+
                     brushOverlay(proxy: proxy, plotRect: plotRect)
 
                     Rectangle()
@@ -369,11 +387,22 @@ struct CursorBenchRankingsView: View {
                             guard brush == nil else {
                                 hoverID = nil
                                 hoverPoint = nil
+                                zoomBadgeZoneHovered = false
                                 return
                             }
                             switch phase {
                             case .active(let location):
                                 guard plotRect.contains(location) else {
+                                    hoverID = nil
+                                    hoverPoint = nil
+                                    zoomBadgeZoneHovered = false
+                                    return
+                                }
+                                let inBadgeZone = zoomBadgeZoneContains(location, plotRect: plotRect)
+                                if inBadgeZone != zoomBadgeZoneHovered {
+                                    zoomBadgeZoneHovered = inBadgeZone
+                                }
+                                guard !inBadgeZone else {
                                     hoverID = nil
                                     hoverPoint = nil
                                     return
@@ -396,6 +425,7 @@ struct CursorBenchRankingsView: View {
                             case .ended:
                                 hoverID = nil
                                 hoverPoint = nil
+                                zoomBadgeZoneHovered = false
                             }
                         }
                         .simultaneousGesture(brushDragGesture(proxy: proxy, plotRect: plotRect))
@@ -448,14 +478,11 @@ struct CursorBenchRankingsView: View {
                 .fixedSize()
                 .rotationEffect(.degrees(90))
                 .frame(width: 11, height: 30)
-                .offset(x: 0, y: 8)
         } else {
             Text(CursorBenchChartZoom.scoreTickLabel(n))
                 .font(.system(size: 9).monospacedDigit())
                 .foregroundStyle(Self.tertiary)
                 .shadow(color: Color(nsColor: .windowBackgroundColor).opacity(0.55), radius: 0.75)
-                .padding(.leading, 0)
-                .padding(.top, 16)
         }
     }
 
@@ -560,25 +587,37 @@ struct CursorBenchRankingsView: View {
                 resetHovered: false
             )
         } else if zoomed {
-            Button(action: resetZoom) {
+            if zoomBadgeHovered || zoomBadgeZoneHovered {
+                Button(action: resetZoom) {
+                    zoomBadgeLabel(
+                        text: String(format: "×%.1f", CursorBenchChartZoom.zoomFactor(xDomain, fullCost: costCeiling)),
+                        showsReset: true,
+                        previewOK: nil,
+                        resetHovered: zoomBadgeHovered
+                    )
+                }
+                .buttonStyle(.plain)
+                .onHover { hovering in
+                    zoomBadgeHovered = hovering
+                    if hovering {
+                        hoverID = nil
+                        hoverPoint = nil
+                    }
+                }
+                .onDisappear { zoomBadgeHovered = false }
+                .help("Reset zoom to full cost range")
+                .accessibilityLabel("Reset zoom")
+            } else {
+                // Ghost monitor: ×N.N only, pointer passes through to points beneath.
                 zoomBadgeLabel(
                     text: String(format: "×%.1f", CursorBenchChartZoom.zoomFactor(xDomain, fullCost: costCeiling)),
-                    showsReset: true,
+                    showsReset: false,
                     previewOK: nil,
-                    resetHovered: zoomBadgeHovered
+                    resetHovered: false,
+                    ghost: true
                 )
+                .allowsHitTesting(false)
             }
-            .buttonStyle(.plain)
-            .onHover { hovering in
-                zoomBadgeHovered = hovering
-                if hovering {
-                    hoverID = nil
-                    hoverPoint = nil
-                }
-            }
-            .onDisappear { zoomBadgeHovered = false }
-            .help("Reset zoom to full cost range")
-            .accessibilityLabel("Reset zoom")
         }
     }
 
@@ -586,7 +625,8 @@ struct CursorBenchRankingsView: View {
         text: String,
         showsReset: Bool,
         previewOK: Bool?,
-        resetHovered: Bool
+        resetHovered: Bool,
+        ghost: Bool = false
     ) -> some View {
         let ink: Color = {
             guard let previewOK else { return Color.secondary }
@@ -614,8 +654,8 @@ struct CursorBenchRankingsView: View {
         .frame(height: 22)
         .background(
             Capsule()
-                .fill(Color(nsColor: .windowBackgroundColor).opacity(reduceTransparency ? 1 : 0.92))
-                .shadow(color: .black.opacity(0.10), radius: 5, y: 2)
+                .fill(Color(nsColor: .windowBackgroundColor).opacity(reduceTransparency ? 1 : (ghost ? 0.50 : 0.92)))
+                .shadow(color: .black.opacity(ghost ? 0 : 0.10), radius: ghost ? 0 : 5, y: ghost ? 0 : 2)
         )
         .overlay(
             Capsule()
@@ -627,7 +667,13 @@ struct CursorBenchRankingsView: View {
     private func resetZoom() {
         brush = nil
         zoomBadgeHovered = false
+        zoomBadgeZoneHovered = false
         xDomain = CursorBenchChartZoom.fullDomain(fullCost: costCeiling)
+    }
+
+    /// Approach zone around the top-leading badge (expanded frame + ~6pt margin).
+    private func zoomBadgeZoneContains(_ location: CGPoint, plotRect: CGRect) -> Bool {
+        CGRect(x: plotRect.minX + 2, y: plotRect.minY + 2, width: 102, height: 34).contains(location)
     }
 
     private func clampToDomain(_ cost: Double) -> Double {

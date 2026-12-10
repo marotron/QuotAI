@@ -131,10 +131,12 @@ final class PanelPreviewSession: ObservableObject {
     }
 
     init() {
-        store = QuotaStore(
-            previewHistoryFileURL: FileManager.default.temporaryDirectory
-                .appendingPathComponent("quotai-panel-preview-history.json")
-        )
+        let temporary = FileManager.default.temporaryDirectory
+        let historyURL = ProcessInfo.processInfo.arguments.contains("--early-window-reset")
+            ? temporary.appendingPathComponent("quotai-panel-preview-reset-\(UUID().uuidString)", isDirectory: true)
+                .appendingPathComponent("history.json")
+            : temporary.appendingPathComponent("quotai-panel-preview-history.json")
+        store = QuotaStore(previewHistoryFileURL: historyURL)
         storeBag = store.objectWillChange.sink { [weak self] _ in
             self?.objectWillChange.send()
         }

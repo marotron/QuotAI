@@ -12,8 +12,10 @@ struct QuotAIWindowSurface: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if reduceTransparency {
+            // No greedy frame: an infinity max size poisons the ideal window
+            // size of fixed-frame scenes (Settings, quota chart) into a saved
+            // oversized window frame. The solid background still fills.
             content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color(nsColor: .windowBackgroundColor).ignoresSafeArea())
         } else {
             content

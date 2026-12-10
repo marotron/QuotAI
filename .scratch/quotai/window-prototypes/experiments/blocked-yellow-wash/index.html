@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Blocked sibling yellow wash experiment</title>
+<style>
+  body { font: 14px -apple-system, sans-serif; background: #f7f7f8; padding: 24px; }
+  .bar { width: 440px; height: 14px; border-radius: 4px; overflow: hidden;
+    background: linear-gradient(to right, var(--used) 0 64%, #ffcc33 64%); }
+  .tape { height: 100%; color: #141414; font: bold 8px/9px sans-serif; white-space: nowrap;
+    border-block: 2.5px solid #141414; box-sizing: border-box; }
+  .elapsed { display: flex; gap: 3px; width: 440px; margin-top: 6px; }
+  .elapsed i { flex: 1; height: 4px; border-radius: 2px; background: #6e6e73; }
+  .elapsed i:last-child { background: linear-gradient(to right, #6e6e73 0 45%, #ffcc33 45%); }
+</style>
+<h1>Blocked sibling chrome experiment</h1>
+<p>Baseline: G2e uses grey for used quota and yellow for remaining quota.</p>
+<div class="bar" style="--used:#6e6e73"><div class="tape">WEEKLY BLOCKED — WAITS ON 5-HOUR RESET · WEEKLY BLOCKED</div></div>
+<p>Candidate: used quota is a 29% yellow wash into the panel when wash is enabled.</p>
+<div class="bar" style="--used:color-mix(in srgb, #ffcc33 29%, #f7f7f8)"><div class="tape">WEEKLY BLOCKED — WAITS ON 5-HOUR RESET · WEEKLY BLOCKED</div></div>
+<p>Exhausted 5-hour elapsed: the partially elapsed segment keeps its grey portion.</p>
+<div class="elapsed"><i></i><i></i><i></i><i></i><i></i></div>
+</html>

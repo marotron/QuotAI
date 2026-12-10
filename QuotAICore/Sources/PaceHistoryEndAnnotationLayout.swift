@@ -23,6 +23,21 @@ public enum PaceHistoryEndAnnotationLayout {
     /// trailing icon is not clipped by Swift Charts' plot box.
     public static let defaultEdgeInset: Double = 6
 
+    /// Prefer the trailing side, switching to the leading side if the annotation
+    /// would run off the plot. Width is the measured icon and/or text width.
+    public static func placeLeading(
+        elapsedPct: Double,
+        xDomain: ClosedRange<Double>,
+        plotWidth: Double,
+        annotationWidth: Double,
+        gap: Double
+    ) -> Bool {
+        guard plotWidth > 0, xDomain.upperBound > xDomain.lowerBound else { return false }
+        let fraction = (elapsedPct - xDomain.lowerBound) / (xDomain.upperBound - xDomain.lowerBound)
+        let x = min(max(fraction * plotWidth, 0), plotWidth)
+        return plotWidth - x < annotationWidth + gap && x > plotWidth - x
+    }
+
     /// Returns per-meter Y offsets. Empty when there is nothing to place.
     public static func offsetsY(
         ends: [End],

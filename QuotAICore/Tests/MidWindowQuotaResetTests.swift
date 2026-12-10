@@ -197,6 +197,68 @@ final class MidWindowQuotaResetTests: XCTestCase {
         XCTAssertEqual(store.allEvents().map(\.id), ["keep"])
     }
 
+    func testResetSurvivesCompactionAndIsRemovedWhenHistoryIsDeleted() throws {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let history = PaceHistorySampleStore(fileURL: historyURL)
+        let first = series(used: [50, 10], elapsed: [40, 41], start: start, base: start, meter: .grok)
+        let event = try XCTUnwrap(MidWindowQuotaResetDetector.events(in: first).first)
+        let store = MidWindowQuotaResetStore(fileURL: fileURL)
+        try history.append(contentsOf: first)
+        _ = try store.merge([event])
+        for offset in [1.0, 2.0] {
+            let nextStart = start.addingTimeInterval(offset * 7 * 86_400)
+            try history.append(sample(used: 10, elapsed: 2, at: nextStart.addingTimeInterval(60),
+                                      periodStart: nextStart, meter: .grok))
+        }
+        XCTAssertFalse(history.retainedFullResolutionPeriods().contains { $0.periodStart == start })
+        let periods = history.retainedResetPeriods()
+        try store.retain(matchingPeriods: periods.map { ($0.meterId, $0.accountID, $0.start) })
+        XCTAssertEqual(MidWindowQuotaResetStore(fileURL: fileURL).allEvents().map(\.id), [event.id])
+
+        try history.deleteHistory()
+        try store.retain(matchingPeriods: [])
+        XCTAssertTrue(MidWindowQuotaResetStore(fileURL: fileURL).allEvents().isEmpty)
+    }
+
+    func testRecoveryUsesOriginalReadingsEvenAfterEarlierBackfill() throws {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let history = PaceHistorySampleStore(fileURL: historyURL)
+        try history.append(contentsOf: series(
+            used: [47.9, 0], elapsed: [50, 60], start: start, base: start, meter: .grok
+        ))
+        let store = MidWindowQuotaResetStore(fileURL: fileURL)
+        try store.removeAll()
+        XCTAssertEqual(try store.recoverRetainedHistory(from: history), 1)
+        XCTAssertEqual(try store.recoverRetainedHistory(from: history), 0)
+        XCTAssertEqual(store.allEvents().first?.meterId, .grok)
+    }
+
+    func testLegacyCodexResetAdoptsOnlyMatchingOwnedHistory() throws {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let meter = PaceHistoryMeterId.codex("codex.secondary")
+        let history = PaceHistorySampleStore(fileURL: historyURL)
+        let samples = [
+            PaceHistorySample(meterId: meter, usedPct: 60, elapsedPct: 30,
+                              timestamp: start.addingTimeInterval(100), periodStart: start),
+            PaceHistorySample(meterId: meter, usedPct: 10, elapsedPct: 31,
+                              timestamp: start.addingTimeInterval(200), periodStart: start)
+        ]
+        try history.append(contentsOf: samples)
+        let event = try XCTUnwrap(MidWindowQuotaResetDetector.events(in: samples).first)
+        let store = MidWindowQuotaResetStore(fileURL: fileURL)
+        _ = try store.merge([event])
+        try store.adoptLegacyCodexEvents(accountID: "example", matchingPeriods: history.retainedResetPeriods())
+        XCTAssertNil(store.allEvents().first?.accountID)
+
+        try history.adoptLegacyCodexHistory(accountID: "example")
+        try store.adoptLegacyCodexEvents(accountID: "example", matchingPeriods: history.retainedResetPeriods())
+        let adopted = try XCTUnwrap(MidWindowQuotaResetStore(fileURL: fileURL).allEvents().first)
+        XCTAssertEqual(adopted.accountID, "example")
+        XCTAssertEqual(adopted.id, MidWindowQuotaResetEvent.stableId(
+            meterId: meter, accountID: "example", periodStart: start, afterTimestamp: event.afterTimestamp
+        ))
+    }
+
     // MARK: - Helpers
 
     private func series(

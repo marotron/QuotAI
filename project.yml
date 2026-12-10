@@ -70,9 +70,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.marotron.QuotAI
-        MARKETING_VERSION: "0.28.1"
-        CURRENT_PROJECT_VERSION: 376
-        INFOPLIST_KEY_QuotAIReleaseCandidate: 0
+        MARKETING_VERSION: "0.29.0"
+        CURRENT_PROJECT_VERSION: 387
+        INFOPLIST_KEY_QuotAIReleaseCandidate: 8
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: QuotAI
         INFOPLIST_KEY_LSUIElement: YES
@@ -91,6 +91,7 @@ targets:
       - QuotAI/AppearanceSurfaces.swift
       - QuotAI/CursorLogActivityReader.swift
       - QuotAI/CursorUsageBillingClient.swift
+      - QuotAI/CursorAvailableModelsClient.swift
     dependencies:
       - target: QuotAICore
     settings:

@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Opt-in **Detect Cursor model deals** (Settings → Account → Cursor activity): an hourly, fail-silent check of the Cursor model picker catalog that surfaces new models and temporary free offers as a panel notice and an optional macOS notification. It reads picker metadata only and never runs a model.
+- History identifies observed or possible early Codex weekly window resets and highlights the remaining scheduled portion of the old window.
+
+### Fixed
+
+- Settings window hugs its 460pt content column again; the Reduce transparency surface no longer expands the ideal window size into a saved oversized frame.
+- Blocked Codex Cards scroll their warning text with a composited, linear animation.
+- Reset events remain available alongside their compacted quota history.
+- Live pace chart endpoint labels stay visible near the plot’s right edge.
+- Rankings score labels and gridlines align with the plotted model scores.
+- Exhausted Cards windows keep the elapsed part of a partial time segment visible beside the yellow time left.
+
+### Changed
+
+- Settings → Account → Cursor activity groups each detection toggle with its notification toggle, renamed **Notify about discrepancies** and **Notify about model deals**.
+- Blocked Codex Cards use a washed yellow used span when **Wash unused usage track** is on, retaining the yellow remainder and hazard legend.
+- Chart zoom badges (pace, history, and Rankings) shrink to a translucent magnification hint when idle and expand back to the **Reset** button as the pointer approaches, so points underneath stay visible and hoverable.
+
 ## 0.28.1 — 2026-12-07
 
 ### Added

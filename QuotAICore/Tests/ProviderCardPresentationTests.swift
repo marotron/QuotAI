@@ -72,6 +72,28 @@ final class ProviderCardPresentationTests: XCTestCase {
         )
     }
 
+    func testElapsedFillCanSharePartialSegmentWithExhaustedRemainder() {
+        let fraction = ProviderCardPresentation.segmentFill(
+            elapsedFraction: 0.89, segmentIndex: 4, segmentCount: 5
+        )
+        XCTAssertEqual(fraction, 0.45, accuracy: 1e-9)
+        XCTAssertTrue(ProviderCardPresentation.shouldDrawElapsedFill(
+            fraction: fraction, highlightTimeLeft: false, blinkOn: true
+        ))
+        XCTAssertFalse(ProviderCardPresentation.shouldDrawElapsedFill(
+            fraction: fraction, highlightTimeLeft: false, blinkOn: false
+        ))
+        XCTAssertFalse(ProviderCardPresentation.shouldDrawElapsedFill(
+            fraction: fraction, highlightTimeLeft: true, blinkOn: true
+        ))
+        XCTAssertTrue(ProviderCardPresentation.shouldDrawElapsedFill(
+            fraction: 1, highlightTimeLeft: false, blinkOn: false
+        ))
+        XCTAssertFalse(ProviderCardPresentation.shouldDrawElapsedFill(
+            fraction: 0, highlightTimeLeft: false, blinkOn: true
+        ))
+    }
+
     func testResetPending() {
         let now = Date(timeIntervalSince1970: 1_000)
         XCTAssertFalse(ProviderCardPresentation.isResetPending(resetsAt: now.addingTimeInterval(1), now: now))

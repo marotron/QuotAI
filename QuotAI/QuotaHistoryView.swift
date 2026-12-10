@@ -67,6 +67,8 @@ struct HistoryChartWell: View {
     @State private var zoomBrush: ZoomBrushSelection?
     @State private var hoverElapsed: Double?
     @State private var zoomBadgeHovered = false
+    /// Pointer inside the badge approach zone — expands the ghost badge to the Reset button.
+    @State private var zoomBadgeZoneHovered = false
     @State private var idealPaceHovered = false
     @State private var readingsHovered = false
     @State private var modeHover: QuotaHistoryModel.Mode?
@@ -289,6 +291,17 @@ struct HistoryChartWell: View {
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                 }
             }
+            if history.mode == .history {
+                ForEach(historyEarlyResetSpans, id: \.id) { span in
+                    RectangleMark(
+                        xStart: .value("New window start", span.lo),
+                        xEnd: .value("Old scheduled end", span.hi),
+                        yStart: .value("Bottom", 0.0),
+                        yEnd: .value("Top", 100.0)
+                    )
+                    .foregroundStyle(Self.resetColor.opacity(Self.resetSoftOpacity))
+                }
+            }
             if history.mode == .events {
                 switch history.eventsTab {
                 case .fiveHour:
@@ -458,11 +471,21 @@ struct HistoryChartWell: View {
                         .onContinuousHover { phase in
                             guard zoomBrush == nil else {
                                 hoverElapsed = nil
+                                zoomBadgeZoneHovered = false
                                 return
                             }
                             switch phase {
                             case .active(let location):
                                 guard plotRect.contains(location) else {
+                                    hoverElapsed = nil
+                                    zoomBadgeZoneHovered = false
+                                    return
+                                }
+                                let inBadgeZone = zoomBadgeZoneContains(location, plotRect: plotRect)
+                                if inBadgeZone != zoomBadgeZoneHovered {
+                                    zoomBadgeZoneHovered = inBadgeZone
+                                }
+                                guard !inBadgeZone else {
                                     hoverElapsed = nil
                                     return
                                 }
@@ -472,6 +495,7 @@ struct HistoryChartWell: View {
                                 }
                             case .ended:
                                 hoverElapsed = nil
+                                zoomBadgeZoneHovered = false
                             }
                         }
                         .simultaneousGesture(historyZoomDrag(proxy: proxy, plotRect: plotRect))
@@ -588,21 +612,33 @@ struct HistoryChartWell: View {
                 resetHovered: false
             )
         } else if zoomed {
-            Button(action: resetHistoryZoom) {
+            if zoomBadgeHovered || zoomBadgeZoneHovered {
+                Button(action: resetHistoryZoom) {
+                    historyZoomBadgeLabel(
+                        text: String(format: "×%.1f", PaceHistoryChartZoom.zoomFactor(zoomDomain)),
+                        showsReset: true,
+                        previewOK: nil,
+                        resetHovered: zoomBadgeHovered
+                    )
+                }
+                .buttonStyle(.plain)
+                .onHover { hovering in
+                    zoomBadgeHovered = hovering
+                }
+                .onDisappear { zoomBadgeHovered = false }
+                .help("Reset zoom to full elapsed range")
+                .accessibilityLabel("Reset zoom")
+            } else {
+                // Ghost monitor: ×N.N only, pointer passes through to the plot beneath.
                 historyZoomBadgeLabel(
                     text: String(format: "×%.1f", PaceHistoryChartZoom.zoomFactor(zoomDomain)),
-                    showsReset: true,
+                    showsReset: false,
                     previewOK: nil,
-                    resetHovered: zoomBadgeHovered
+                    resetHovered: false,
+                    ghost: true
                 )
+                .allowsHitTesting(false)
             }
-            .buttonStyle(.plain)
-            .onHover { hovering in
-                zoomBadgeHovered = hovering
-            }
-            .onDisappear { zoomBadgeHovered = false }
-            .help("Reset zoom to full elapsed range")
-            .accessibilityLabel("Reset zoom")
         }
     }
 
@@ -610,7 +646,8 @@ struct HistoryChartWell: View {
         text: String,
         showsReset: Bool,
         previewOK: Bool?,
-        resetHovered: Bool
+        resetHovered: Bool,
+        ghost: Bool = false
     ) -> some View {
         let ink: Color = {
             guard let previewOK else { return Color.secondary }
@@ -639,8 +676,8 @@ struct HistoryChartWell: View {
         .frame(height: 22)
         .background(
             Capsule()
-                .fill(Color(nsColor: .windowBackgroundColor).opacity(reduceTransparency ? 1 : 0.92))
-                .shadow(color: .black.opacity(0.10), radius: 5, y: 2)
+                .fill(Color(nsColor: .windowBackgroundColor).opacity(reduceTransparency ? 1 : (ghost ? 0.50 : 0.92)))
+                .shadow(color: .black.opacity(ghost ? 0 : 0.10), radius: ghost ? 0 : 5, y: ghost ? 0 : 2)
         )
         .overlay(
             Capsule()
@@ -652,7 +689,13 @@ struct HistoryChartWell: View {
     private func resetHistoryZoom() {
         zoomBrush = nil
         zoomBadgeHovered = false
+        zoomBadgeZoneHovered = false
         zoomDomain = PaceHistoryChartZoom.fullDomain
+    }
+
+    /// Approach zone around the top-leading badge (expanded frame + ~6pt margin).
+    private func zoomBadgeZoneContains(_ location: CGPoint, plotRect: CGRect) -> Bool {
+        CGRect(x: plotRect.minX + 2, y: plotRect.minY + 2, width: 102, height: 34).contains(location)
     }
 
     private func clampToHistoryDomain(_ elapsed: Double) -> Double {
@@ -1112,8 +1155,18 @@ struct HistoryChartWell: View {
             guard event.meterId == window.id.meter,
                   history.windowMatching(periodStart: event.periodStart, meter: event.meterId)?.id == window.id
             else { return nil }
-            let span = event.uncertaintyElapsedSpan
+            guard let span = event.elapsedSpan else { return nil }
             return (event.id, span.lo, max(span.hi, span.lo + Self.discMinElapsedSpan))
+        }
+    }
+
+    private var historyEarlyResetSpans: [(id: String, lo: Double, hi: Double)] {
+        guard let window = history.browsedWindow.flatMap({ history.window($0) }) else { return [] }
+        return eventsResets.compactMap { event in
+            guard case .earlyWindow = event, event.meterId == window.id.meter,
+                  history.windowMatching(periodStart: event.periodStart, meter: event.meterId)?.id == window.id,
+                  let span = event.elapsedSpan else { return nil }
+            return (event.id, span.lo, span.hi)
         }
     }
 
@@ -1207,8 +1260,22 @@ struct HistoryChartWell: View {
         return store.cursorDiscrepancyEvents.reversed()
     }
 
-    private var eventsResets: [MidWindowQuotaResetEvent] {
-        store?.midWindowQuotaResetEvents.reversed() ?? []
+    private var eventsResets: [HistoryResetEvent] {
+        guard let store else { return [] }
+        let midWindow = store.midWindowQuotaResetEvents.filter { event in
+            guard case .codex = event.meterId else { return true }
+            return store.codex.enabled && !store.codex.requiresSignIn
+                && event.accountID == store.codex.activeAccountID
+        }.map(HistoryResetEvent.midWindow)
+        let earlyWindows: [HistoryResetEvent]
+        if store.codex.enabled && !store.codex.requiresSignIn {
+            earlyWindows = store.codexEarlyWindowResets.filter {
+                $0.accountID == store.codex.activeAccountID
+            }.map(HistoryResetEvent.earlyWindow)
+        } else {
+            earlyWindows = []
+        }
+        return (midWindow + earlyWindows).sorted { $0.sortDate > $1.sortDate }
     }
 
     @ViewBuilder private var eventsBrowser: some View {
@@ -1761,7 +1828,7 @@ struct HistoryChartWell: View {
     @ViewBuilder private var eventsResetList: some View {
         let rows = eventsResets
         if rows.isEmpty {
-            Text("No mid-window quota resets recorded.")
+            Text("No quota resets recorded.")
                 .foregroundStyle(.secondary)
         } else {
             eventsScrollList(count: rows.count) {
@@ -1773,9 +1840,9 @@ struct HistoryChartWell: View {
                             Text(eventsResetLabel(event)).fontWeight(selected ? .semibold : .regular).lineLimit(1)
                             Spacer(minLength: 4)
                             ViewThatFits(in: .horizontal) {
-                                Text(QuotaHistoryDateRange.format(start: event.beforeTimestamp, end: event.afterTimestamp, includeTimeAcrossDays: true))
+                                Text(eventsResetDate(event))
                                     .fixedSize()
-                                Text(QuotaHistoryDateRange.format(start: event.beforeTimestamp, end: event.afterTimestamp, includeToday: false, includeTimeAcrossDays: true))
+                                Text(eventsResetDate(event, includeToday: false))
                                     .lineLimit(1)
                             }
                             .foregroundStyle(.secondary)
@@ -1836,7 +1903,7 @@ struct HistoryChartWell: View {
         return models == "—" ? "\(kind) · \(meter)" : "\(kind) · \(meter) · \(models)"
     }
 
-    private func eventsResetLabel(_ event: MidWindowQuotaResetEvent) -> String {
+    private func eventsResetLabel(_ event: HistoryResetEvent) -> String {
         let meter: String
         switch event.meterId {
         case .cursor: meter = "Cursor"
@@ -1845,7 +1912,23 @@ struct HistoryChartWell: View {
         case .codex(let id):
             meter = id == "codex.primary" ? "Codex 5h" : id == "codex.secondary" ? "Codex 7d" : id
         }
-        return "\(meter) \(String(format: "%.1f→%.1f%%", event.beforeUsedPct, event.afterUsedPct))"
+        switch event {
+        case .midWindow(let reset):
+            return "\(meter) \(String(format: "%.1f→%.1f%%", reset.beforeUsedPct, reset.afterUsedPct))"
+        case .earlyWindow(let reset):
+            return "Codex 7d · \(reset.evidence == .observed ? "Early reset" : "Possible reset")"
+        }
+    }
+
+    private func eventsResetDate(_ event: HistoryResetEvent, includeToday: Bool = true) -> String {
+        switch event {
+        case .midWindow(let reset):
+            return QuotaHistoryDateRange.format(start: reset.beforeTimestamp, end: reset.afterTimestamp,
+                                                includeToday: includeToday, includeTimeAcrossDays: true)
+        case .earlyWindow(let reset):
+            return "Overlap · " + QuotaHistoryDateRange.format(start: reset.newStart, end: reset.scheduledEnd,
+                                                               includeToday: includeToday, includeTimeAcrossDays: true)
+        }
     }
 
     @ViewBuilder private var browser: some View {
@@ -1864,6 +1947,10 @@ struct HistoryChartWell: View {
                 usedReadout(window)
             }
             .accessibilityElement(children: .contain)
+            if window.earlyReset != nil {
+                Text("Shaded: old scheduled time after the new window started.")
+                    .foregroundStyle(.secondary)
+            }
             let windows = history.browsingAllSeries
                 ? history.windows.sorted { $0.id.start > $1.id.start }
                 : history.windows(for: meter)
@@ -1909,7 +1996,7 @@ struct HistoryChartWell: View {
                         Text(item.compactDateLabel).lineLimit(1)
                     }
                     Spacer(minLength: 2)
-                    Text(item.compact ? "Archived · compacted" : item.periodLabel)
+                    Text(item.compact ? "\(item.periodLabel) · compacted" : item.periodLabel)
                         .foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 5)

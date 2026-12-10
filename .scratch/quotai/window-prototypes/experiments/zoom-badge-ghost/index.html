@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Zoom badge ghost experiment</title>
+<style>
+  body { font: 12px -apple-system, sans-serif; background: #ececec; color: #6e6e73; padding: 24px; }
+  .plot { position: relative; width: 440px; height: 220px; background: #f5f5f7; border: 1px solid #d2d2d7; border-radius: 4px; overflow: hidden; }
+  .plot svg { position: absolute; inset: 0; }
+  .badge {
+    position: absolute; left: 8px; top: 8px; height: 22px; box-sizing: border-box;
+    display: flex; align-items: center; gap: 6px; padding: 0 9px;
+    font-size: 11px; color: #6e6e73; background: rgba(255,255,255,.92);
+    border: .5px solid rgba(0,0,0,.25); border-radius: 11px;
+    box-shadow: 0 2px 5px rgba(0,0,0,.10); cursor: pointer; user-select: none;
+  }
+  /* Ghost idle: ×N.N only, translucent, no shadow, pointer passes through to the plot. */
+  .badge.ghost { background: rgba(255,255,255,.50); box-shadow: none; cursor: default; pointer-events: none; }
+  .badge .reset { color: rgba(110,110,115,.55); }
+  .badge.expanded .reset { color: #0071e3; }
+  .badge.preview { color: #248a3d; }
+  body.reduce-transparency .badge.ghost { background: #fff; }
+  button.sim { margin-top: 10px; font: 11px -apple-system, sans-serif; padding: 4px 10px; border-radius: 6px; border: 1px solid #d2d2d7; background: #fff; cursor: pointer; }
+  code { font-size: 11px; }
+</style>
+<p>Zoom badge element experiment · ghost-when-idle, derived from the Rankings/Pace/History capsule · move toward the top-left corner, then away</p>
+<div class="plot" id="plot">
+  <svg viewBox="0 0 440 220" aria-label="Plot with points crowded in the top-left corner">
+    <g id="grid"></g>
+    <g id="points"></g>
+    <text x="12" y="205" font-size="9" fill="#8e8e93">Score</text>
+  </svg>
+  <button class="badge ghost" id="badge" type="button" aria-label="Reset zoom"><span id="factor">×7.1</span><span class="reset" id="reset" hidden>Reset</span></button>
+</div>
+<p id="caption">Idle zoomed → ghost <code>×7.1</code> only: translucent, no shadow, hovers reach the pink points beneath it.</p>
+<button class="sim" id="previewBtn" type="button">Hold brush preview</button>
+<button class="sim" id="transparencyBtn" type="button">Reduce transparency: off</button>
+<script>
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = (tag, attrs, parent) => {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    parent.append(n); return n;
+  };
+  const grid = document.getElementById('grid');
+  for (const y of [55, 110, 165]) svg('line', { x1: 0, x2: 440, y1: y, y2: y, stroke: '#c7c7cc', 'stroke-dasharray': '2 3' }, grid);
+  for (const x of [147, 293]) svg('line', { x1: x, x2: x, y1: 0, y2: 220, stroke: '#c7c7cc', 'stroke-dasharray': '2 3' }, grid);
+  const pts = document.getElementById('points');
+  const dot = (x, y, fill) => svg('circle', { cx: x, cy: y, r: 3.5, fill }, pts);
+  // Crowded top-left (the screenshot case) plus a diagonal trail.
+  dot(16, 34, '#e08a9b'); dot(15, 62, '#e08a9b'); dot(52, 96, '#e8b4a0');
+  dot(58, 168, '#00a67e'); dot(88, 146, '#00a67e'); dot(108, 128, '#00a67e'); dot(150, 108, '#00a67e');
+  dot(120, 92, '#00a67e'); dot(150, 90, '#00a67e');
+  const star = (x, y) => { const t = svg('text', { x, y, 'font-size': 11, fill: '#00a67e', 'text-anchor': 'middle' }, pts); t.textContent = '★'; };
+  star(118, 84); star(228, 52); star(318, 26);
+
+  const plot = document.getElementById('plot');
+  const badge = document.getElementById('badge');
+  const factor = document.getElementById('factor');
+  const reset = document.getElementById('reset');
+  const caption = document.getElementById('caption');
+  const ZONE = { w: 104, h: 36 }; // badge frame + ~6pt margin, as in the native charts
+  let preview = false, zoomed = true;
+
+  function render(expanded) {
+    badge.classList.toggle('ghost', zoomed && !expanded && !preview);
+    badge.classList.toggle('expanded', zoomed && expanded && !preview);
+    badge.classList.toggle('preview', preview);
+    badge.hidden = !zoomed && !preview;
+    reset.hidden = !(zoomed && expanded) || preview;
+    factor.textContent = preview ? '×3.2' : '×7.1';
+    caption.textContent = !zoomed
+      ? 'Reset clicked → full range, badge gone. Use “Simulate zoom ×7.1” below.'
+      : preview
+        ? 'Brush preview → prominent ×N.N only (green = valid), no Reset, while dragging.'
+        : expanded
+          ? 'Approach zone entered → full ×7.1 Reset button; Reset text turns accent on badge hover.'
+          : 'Idle zoomed → ghost ×7.1 only: translucent, no shadow, hovers reach the pink points beneath it.';
+  }
+  plot.addEventListener('pointermove', (e) => {
+    const r = plot.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    render(x >= 0 && x <= ZONE.w && y >= 0 && y <= ZONE.h);
+  });
+  plot.addEventListener('pointerleave', () => render(false));
+  badge.addEventListener('click', () => { zoomed = false; preview = false; render(false); });
+  const previewBtn = document.getElementById('previewBtn');
+  previewBtn.addEventListener('click', () => {
+    preview = !preview; zoomed = true;
+    previewBtn.textContent = preview ? 'Release brush preview' : 'Hold brush preview';
+    render(false);
+  });
+  const transparencyBtn = document.getElementById('transparencyBtn');
+  transparencyBtn.addEventListener('click', () => {
+    const on = document.body.classList.toggle('reduce-transparency');
+    transparencyBtn.textContent = `Reduce transparency: ${on ? 'on' : 'off'}`;
+  });
+  const sim = document.createElement('button');
+  sim.className = 'sim'; sim.type = 'button'; sim.textContent = 'Simulate zoom ×7.1';
+  sim.addEventListener('click', () => { zoomed = true; preview = false; render(false); });
+  document.body.append(sim);
+  render(false);
+</script>
+</html>
