@@ -136,6 +136,7 @@ struct QuotAIApp: App {
         Settings {
             SettingsView(store: store)
         }
+        .windowResizability(.contentSize)
         .commands {
             CommandGroup(replacing: .appInfo) {
                 Button("About QuotAI") { AboutWindowHost.shared.showAbout() }

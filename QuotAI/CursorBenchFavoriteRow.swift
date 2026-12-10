@@ -9,6 +9,8 @@ struct CursorBenchFavoriteRow: View {
     var isListEditing: Bool
     var isHighlighted: Bool = false
     var showsFocusHint: Bool = false
+    /// Green picker badge when this model matches an active deal; nil hides it.
+    var dealBadgeLabel: String? = nil
     var onToggleExpand: () -> Void
     var onRemove: () -> Void
     var onNoteChange: (String) -> Void
@@ -64,6 +66,9 @@ struct CursorBenchFavoriteRow: View {
 
                         if !note.isEmpty, !isEditingNote {
                             noteBadge(note)
+                        }
+                        if let dealBadgeLabel {
+                            dealBadge(dealBadgeLabel)
                         }
                         metricBadge(text: String(format: "%.1f%%", model.score))
                             .layoutPriority(2)
@@ -165,6 +170,17 @@ struct CursorBenchFavoriteRow: View {
     private func noteBadge(_ text: String) -> some View {
         metricBadge(systemName: "tag.fill", text: text, emphasize: true)
             .layoutPriority(1)
+    }
+
+    private func dealBadge(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 9, weight: .bold).monospacedDigit())
+            .lineLimit(1)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(Capsule().fill(Color(red: 0x34 / 255, green: 0xc7 / 255, blue: 0x59 / 255)))
+            .layoutPriority(2)
     }
 
     private func metricBadge(

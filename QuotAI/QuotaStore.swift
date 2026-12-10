@@ -45,8 +45,12 @@ final class QuotaStore: ObservableObject {
     @Published private(set) var fiveHourWeeklyRatioRecords: [CodexFiveHourWeeklyRatioRecord] = []
     /// Current billing-period detector events, published for the panel.
     @Published private(set) var cursorDiscrepancyEvents: [CursorDiscrepancyEvent] = []
+    /// Active Cursor catalog deal badges from the last successful check, for the panel.
+    @Published private(set) var cursorModelDeals: [CursorModelDeal] = []
     /// Mid-window used-% cliff events (detect → persist → surface only).
     @Published private(set) var midWindowQuotaResetEvents: [MidWindowQuotaResetEvent] = []
+    /// Overlapping Codex weekly schedules, with evidence kept distinct from certainty.
+    @Published private(set) var codexEarlyWindowResets: [CodexEarlyWindowReset] = []
 
     let paceHistoryStore: PaceHistorySampleStore
     let fiveHourWeeklyRatioStore: CodexFiveHourWeeklyRatioStore
@@ -57,6 +61,7 @@ final class QuotaStore: ObservableObject {
     private var codexChanges: AnyCancellable?
     let cursorActivityStore: CursorActivityStore
     private let cursorLogActivityReader: CursorLogActivityReader
+    private let catalogSnapshotStore: CursorCatalogSnapshotStore
 
     #if PANEL_PREVIEW
         /// Set only by the design-preview initializer; short-circuits every fetch path so
@@ -81,6 +86,10 @@ final class QuotaStore: ObservableObject {
     private static let discrepancyDetectionKey = "detectCursorUsageDiscrepancies"
     private static let discrepancyNotificationsKey = "notifyCursorUsageDiscrepancies"
     private static let discrepancyNotificationSignatureKey = "cursorDiscrepancyNotificationSignature"
+    private static let modelDealDetectionKey = "detectCursorModelDeals"
+    private static let modelDealNotificationsKey = "notifyCursorModelDeals"
+    private static let modelDealNotifiedSignaturesKey = "cursorModelDealNotifiedSignatures"
+    private static let modelDealLastCheckKey = "cursorModelDealLastCheckAt"
 
     struct ThresholdRule: Codable, Equatable {
         var enabled = false
@@ -272,6 +281,38 @@ final class QuotaStore: ObservableObject {
         }
     }
 
+    /// Opt-in hourly picker-catalog check for new models and deal badges.
+    @Published var cursorModelDealsEnabled: Bool {
+        didSet {
+            guard cursorModelDealsEnabled != oldValue else { return }
+            UserDefaults.standard.set(cursorModelDealsEnabled, forKey: Self.modelDealDetectionKey)
+            if cursorModelDealsEnabled {
+                requestModelDealCheckWithAuthorization()
+            }
+        }
+    }
+
+    @Published var cursorModelDealNotificationsEnabled: Bool {
+        didSet {
+            guard cursorModelDealNotificationsEnabled != oldValue else { return }
+            UserDefaults.standard.set(cursorModelDealNotificationsEnabled, forKey: Self.modelDealNotificationsKey)
+            if cursorModelDealNotificationsEnabled, cursorModelDealsEnabled {
+                requestModelDealCheckWithAuthorization()
+            }
+        }
+    }
+
+    /// Ask for notification permission while Settings is frontmost (a
+    /// background launch gets no prompt), then force a check so a pending
+    /// deal notifies immediately after permission is granted.
+    private func requestModelDealCheckWithAuthorization() {
+        forceModelDealCheckOnNextRefresh = true
+        Task { [weak self] in
+            _ = await NotificationAlertService.requestAuthorizationIfNeeded()
+            await self?.refresh(.cursor)
+        }
+    }
+
     /// Picker tag: `dynamicRefreshTag` or a fixed minute choice.
     var refreshEveryTag: Int {
         get { dynamicRefresh ? Self.dynamicRefreshTag : pollIntervalMinutes }
@@ -315,11 +356,18 @@ final class QuotaStore: ObservableObject {
         midWindowQuotaResetStore = MidWindowQuotaResetStore()
         _ = try? fiveHourWeeklyRatioStore.purgePeakZeroArtifacts()
         fiveHourWeeklyRatioRecords = fiveHourWeeklyRatioStore.records
-        _ = try? midWindowQuotaResetStore.backfillIfNeeded(from: paceHistoryStore)
-        try? midWindowQuotaResetStore.retain(matchingPeriods: paceHistoryStore.retainedFullResolutionPeriods())
+        _ = try? midWindowQuotaResetStore.recoverRetainedHistory(from: paceHistoryStore)
+        let resetPeriods = paceHistoryStore.retainedResetPeriods(observations: windowObservationStore.allRecords())
+        if let accountID = codex.activeAccountID {
+            try? midWindowQuotaResetStore.adoptLegacyCodexEvents(accountID: accountID, matchingPeriods: resetPeriods)
+        }
+        _ = try? midWindowQuotaResetStore.mergeWindowEvents(CodexEarlyWindowResetDetector.events(in: resetPeriods))
+        try? midWindowQuotaResetStore.retain(matchingPeriods: resetPeriods.map { ($0.meterId, $0.accountID, $0.start) })
         midWindowQuotaResetEvents = midWindowQuotaResetStore.allEvents()
+        codexEarlyWindowResets = midWindowQuotaResetStore.allWindowEvents()
         cursorActivityStore = CursorActivityStore()
         cursorLogActivityReader = CursorLogActivityReader()
+        catalogSnapshotStore = CursorCatalogSnapshotStore.applicationSupportStore()
         let stored = UserDefaults.standard.integer(forKey: Self.pollIntervalKey)
         pollIntervalMinutes = Self.pollIntervalChoices.contains(stored) ? stored : 10
         dynamicRefresh = UserDefaults.standard.bool(forKey: Self.dynamicRefreshKey)
@@ -331,6 +379,10 @@ final class QuotaStore: ObservableObject {
         discrepancyDetectionEnabled = UserDefaults.standard.bool(forKey: Self.discrepancyDetectionKey)
         discrepancyNotificationsEnabled = UserDefaults.standard.object(forKey: Self.discrepancyNotificationsKey) == nil
             || UserDefaults.standard.bool(forKey: Self.discrepancyNotificationsKey)
+        cursorModelDealsEnabled = UserDefaults.standard.bool(forKey: Self.modelDealDetectionKey)
+        cursorModelDealNotificationsEnabled = UserDefaults.standard.object(forKey: Self.modelDealNotificationsKey) == nil
+            || UserDefaults.standard.bool(forKey: Self.modelDealNotificationsKey)
+        cursorModelDeals = catalogSnapshotStore.loadSnapshot()?.activeDeals ?? []
         if discrepancyDetectionEnabled {
             cursorDiscrepancyEvents = cursorActivityStore.state.events
         }
@@ -341,10 +393,7 @@ final class QuotaStore: ObservableObject {
             self.fiveHourWeeklyRatioTracker.abandonOpenPeriod()
             try self.paceHistoryStore.removeCodexHistory()
             try self.windowObservationStore.removeAll()
-            try self.midWindowQuotaResetStore.retain(
-                matchingPeriods: self.paceHistoryStore.retainedFullResolutionPeriods()
-            )
-            self.midWindowQuotaResetEvents = self.midWindowQuotaResetStore.allEvents()
+            try self.reconcileResetHistory()
             self.paceHistoryEpoch &+= 1
         }
         codex.onHistorySample = { [weak self] windows, accountID, stamp in
@@ -385,10 +434,16 @@ final class QuotaStore: ObservableObject {
             _ = try? fiveHourWeeklyRatioStore.purgePeakZeroArtifacts()
             fiveHourWeeklyRatioRecords = fiveHourWeeklyRatioStore.records
             midWindowQuotaResetEvents = midWindowQuotaResetStore.allEvents()
+            codexEarlyWindowResets = midWindowQuotaResetStore.allWindowEvents()
             cursorActivityStore = CursorActivityStore(
                 fileURL: previewHistoryFileURL.deletingLastPathComponent().appendingPathComponent("cursor-activity.json")
             )
             cursorLogActivityReader = CursorLogActivityReader()
+            catalogSnapshotStore = CursorCatalogSnapshotStore(
+                directoryURL: previewHistoryFileURL.deletingLastPathComponent()
+            )
+            cursorModelDealsEnabled = false
+            cursorModelDealNotificationsEnabled = true
             pollIntervalMinutes = 10
             dynamicRefresh = false
             refreshSchedule = .default
@@ -440,14 +495,19 @@ final class QuotaStore: ObservableObject {
             if let weekly = CodexFiveHourWeeklyRatioWindows.weeklyWindow(from: codex.windows),
                let duration = weekly.duration, let end = weekly.resetsAt {
                 let boundary = end.addingTimeInterval(-duration)
-                let start = boundary.addingTimeInterval(-duration)
+                let earlyResetPreview = ProcessInfo.processInfo.arguments.contains("--early-window-reset")
+                let priorEnd = earlyResetPreview ? boundary.addingTimeInterval(6 * 86_400) : boundary
+                let start = priorEnd.addingTimeInterval(-duration)
                 var prior = weekly
-                prior.resetsAt = boundary
+                prior.resetsAt = priorEnd
                 var rollover = CodexFiveHourWeeklyRatioWindows.selectPair(from: codex.windows)?.short
                 rollover?.resetsAt = boundary.addingTimeInterval(3 * 3600)
                 rollover?.usedPercent = 84
-                let times = [start.addingTimeInterval(60), start.addingTimeInterval(duration * 0.6),
-                    boundary.addingTimeInterval(-7_800), boundary.addingTimeInterval(-120)]
+                let times = earlyResetPreview
+                    ? [start.addingTimeInterval(60), start.addingTimeInterval(3600),
+                       boundary.addingTimeInterval(-7_800), boundary.addingTimeInterval(-120)]
+                    : [start.addingTimeInterval(60), start.addingTimeInterval(duration * 0.6),
+                       boundary.addingTimeInterval(-7_800), boundary.addingTimeInterval(-120)]
                 let readings = zip(times, [8.0, 44.0, 62.0, 70.0]).compactMap { stamp, used in
                     var window = prior
                     window.usedPercent = used
@@ -463,6 +523,7 @@ final class QuotaStore: ObservableObject {
                     periodStart: boundary, periodEnd: end)
                 try? paceHistoryStore.append(contentsOf: (codexSamples + [firstNewWeekSample])
                     .sorted { $0.timestamp < $1.timestamp })
+                if earlyResetPreview { try? reconcileResetHistory() }
                 codex.trackFiveHourWeeklyRatio = true
             } else {
                 try? paceHistoryStore.append(contentsOf: codexSamples)
@@ -913,6 +974,11 @@ final class QuotaStore: ObservableObject {
             // Do not await: Agent Host log scan must not stall meters / Keychain return.
             scheduleCursorDiscrepancyDetector(at: stamp, accessToken: result.credentials.accessToken)
         }
+        if scope == .all || scope == .cursor {
+            let force = forceModelDealCheckOnNextRefresh
+            forceModelDealCheckOnNextRefresh = false
+            scheduleCursorModelDealCheck(at: stamp, accessToken: result.credentials.accessToken, force: force)
+        }
         failedQuotaFamilies.subtract(scope.paceFamilies)
         authError = nil
         refreshError = nil
@@ -953,6 +1019,7 @@ final class QuotaStore: ObservableObject {
         let accountID = codex.activeAccountID
         defer {
             fiveHourWeeklyRatioRecords = fiveHourWeeklyRatioStore.records
+            try? reconcileResetHistory()
             paceHistoryEpoch &+= 1
         }
         try paceHistoryStore.trimCodexWeeklyHistory(before: cutoff, accountID: accountID)
@@ -964,6 +1031,7 @@ final class QuotaStore: ObservableObject {
         try paceHistoryStore.deleteHistory()
         try midWindowQuotaResetStore.removeAll()
         midWindowQuotaResetEvents = []
+        codexEarlyWindowResets = []
         fiveHourWeeklyRatioTracker.abandonOpenPeriod()
         paceHistoryEpoch &+= 1
     }
@@ -976,7 +1044,13 @@ final class QuotaStore: ObservableObject {
             CodexWeeklyHistoryPeriod(windowID: $0.id, duration: $0.duration, resetsAt: $0.resetsAt)
         }
         do {
-            if let accountID { try paceHistoryStore.adoptLegacyCodexHistory(accountID: accountID) }
+            if let accountID {
+                try paceHistoryStore.adoptLegacyCodexHistory(accountID: accountID)
+                try midWindowQuotaResetStore.adoptLegacyCodexEvents(
+                    accountID: accountID,
+                    matchingPeriods: paceHistoryStore.retainedResetPeriods(observations: windowObservationStore.allRecords())
+                )
+            }
         } catch {
             codexHistoryError = "Could not update saved Codex history."
             return
@@ -989,11 +1063,21 @@ final class QuotaStore: ObservableObject {
                 return sample
             }
         if !samples.isEmpty {
+            let active = paceHistoryStore.activeSeries(accountID: accountID)
+            let earlyResets = samples.compactMap { sample -> CodexEarlyWindowReset? in
+                guard let previous = active[sample.meterId]?.last else { return nil }
+                return CodexEarlyWindowResetDetector.event(before: previous, after: sample)
+            }
             do {
                 try paceHistoryStore.append(
                     contentsOf: samples, keepPreviousFullResolution: keepPreviousQuotaWindowFullResolution
                 )
                 codexHistoryError = nil
+                do {
+                    _ = try midWindowQuotaResetStore.mergeWindowEvents(earlyResets)
+                } catch {
+                    codexHistoryError = "Could not save Codex reset history."
+                }
                 paceHistoryEpoch &+= 1
                 recordMidWindowQuotaResets(for: Set(samples.map(\.meterId)))
             } catch {
@@ -1063,8 +1147,81 @@ final class QuotaStore: ObservableObject {
         guard recordQuotaHistory, !meterIds.isEmpty else { return }
         let found = meterIds.flatMap { MidWindowQuotaResetDetector.events(in: paceHistoryStore.series(for: $0)) }
         _ = try? midWindowQuotaResetStore.merge(found)
-        try? midWindowQuotaResetStore.retain(matchingPeriods: paceHistoryStore.retainedFullResolutionPeriods())
+        try? reconcileResetHistory()
+    }
+
+    private func reconcileResetHistory() throws {
+        let periods = paceHistoryStore.retainedResetPeriods(observations: windowObservationStore.allRecords())
+        _ = try midWindowQuotaResetStore.mergeWindowEvents(CodexEarlyWindowResetDetector.events(in: periods))
+        try midWindowQuotaResetStore.retain(matchingPeriods: periods.map { ($0.meterId, $0.accountID, $0.start) })
         midWindowQuotaResetEvents = midWindowQuotaResetStore.allEvents()
+        codexEarlyWindowResets = midWindowQuotaResetStore.allWindowEvents()
+    }
+
+    private var modelDealCheckTask: Task<Void, Never>?
+    private var isCheckingCursorModels = false
+    private var forceModelDealCheckOnNextRefresh = false
+
+    private func scheduleCursorModelDealCheck(at timestamp: Date, accessToken: String, force: Bool = false) {
+        modelDealCheckTask = Task { [weak self] in
+            await self?.updateCursorModelDealCheck(at: timestamp, accessToken: accessToken, force: force)
+        }
+    }
+
+    /// Hourly picker-catalog enrichment after a successful Cursor refresh.
+    /// Any failure keeps the previous snapshot and never interrupts meters.
+    private func updateCursorModelDealCheck(at timestamp: Date, accessToken: String, force: Bool = false) async {
+        guard cursorModelDealsEnabled, !Task.isCancelled, !isCheckingCursorModels else { return }
+        let lastAttempt = UserDefaults.standard.object(forKey: Self.modelDealLastCheckKey) as? Date
+        let lastSnapshotAt = catalogSnapshotStore.loadSnapshot()?.fetchedAt
+        guard force || CursorAvailableModels.needsCheck(
+            lastCheckAt: [lastAttempt, lastSnapshotAt].compactMap { $0 }.max(),
+            now: timestamp
+        ) else { return }
+        UserDefaults.standard.set(timestamp, forKey: Self.modelDealLastCheckKey)
+
+        isCheckingCursorModels = true
+        defer { isCheckingCursorModels = false }
+        do {
+            let models = try await Task.detached {
+                try await CursorAvailableModelsClient.fetch(accessToken: accessToken)
+            }.value
+            guard cursorModelDealsEnabled, !Task.isCancelled else { return }
+            let previous = catalogSnapshotStore.loadSnapshot()
+            let snapshot = CursorCatalogSnapshot.make(models: models, fetchedAt: timestamp)
+            let changes = CursorAvailableModels.changes(previous: previous, current: models)
+            try? catalogSnapshotStore.saveSnapshot(snapshot)
+            cursorModelDeals = snapshot.activeDeals
+
+            guard cursorModelDealNotificationsEnabled else { return }
+            // Pending deals retry until delivery succeeds; the snapshot diff
+            // alone would consume a deal whose first delivery failed (for
+            // example, permission not yet granted at a background launch).
+            var notified = Set(UserDefaults.standard.stringArray(forKey: Self.modelDealNotifiedSignaturesKey) ?? [])
+            notified = CursorAvailableModels.retainedNotifiedSignatures(
+                active: snapshot.activeDeals, notifiedSignatures: notified
+            )
+            let pending = CursorAvailableModels.pendingDeals(
+                active: snapshot.activeDeals, notifiedSignatures: notified
+            )
+            let toNotify = pending.map {
+                CursorCatalogChange(kind: .dealStarted, modelName: $0.modelName, displayName: $0.displayName, badgeLabel: $0.badgeLabel)
+            } + changes.filter { $0.kind == .newModel }
+            guard !toNotify.isEmpty else {
+                UserDefaults.standard.set(Array(notified), forKey: Self.modelDealNotifiedSignaturesKey)
+                return
+            }
+            let accepted = await NotificationAlertService.deliver(
+                subject: "QuotAI: Cursor model deal",
+                body: CursorAvailableModels.notificationBody(for: toNotify)
+            )
+            if accepted {
+                notified.formUnion(pending.map(\.signature))
+            }
+            UserDefaults.standard.set(Array(notified), forKey: Self.modelDealNotifiedSignaturesKey)
+        } catch {
+            // Optional catalog enrichment never fails quota refresh.
+        }
     }
 
     private func scheduleCursorDiscrepancyDetector(at timestamp: Date, accessToken: String) {

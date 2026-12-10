@@ -67,6 +67,15 @@ public enum ProviderCardPresentation {
         return min(max(clampedElapsed * Double(segmentCount) - Double(segmentIndex), 0), 1)
     }
 
+    /// Elapsed and exhausted-remaining fills can coexist within the same segment.
+    public static func shouldDrawElapsedFill(
+        fraction: Double,
+        highlightTimeLeft: Bool,
+        blinkOn: Bool
+    ) -> Bool {
+        !highlightTimeLeft && (fraction >= 1 || (fraction > 0 && blinkOn))
+    }
+
     /// Window is past its scheduled reset while still showing the last reading.
     public static func isResetPending(resetsAt: Date?, now: Date) -> Bool {
         guard let resetsAt else { return false }

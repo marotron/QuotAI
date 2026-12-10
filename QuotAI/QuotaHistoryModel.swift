@@ -31,23 +31,26 @@ final class HistoryWindow: Identifiable {
     let end: Date?
     let current: Bool
     let compact: Bool
+    let earlyReset: CodexEarlyWindowReset.Evidence?
     private let loadReadings: () -> [PaceHistorySample]
     lazy var trace = Trace(samples: loadReadings())
 
-    init(id: ID, end: Date?, current: Bool, compact: Bool, loadReadings: @escaping () -> [PaceHistorySample]) {
+    init(id: ID, end: Date?, current: Bool, compact: Bool,
+         earlyReset: CodexEarlyWindowReset.Evidence? = nil, loadReadings: @escaping () -> [PaceHistorySample]) {
         self.id = id
         self.end = end
         self.current = current
         self.compact = compact
+        self.earlyReset = earlyReset
         self.loadReadings = loadReadings
     }
 
     var dateLabel: String {
-        QuotaHistoryDateRange.format(start: id.start, end: end)
+        (earlyReset == nil ? "" : "Scheduled ") + QuotaHistoryDateRange.format(start: id.start, end: end)
     }
 
     var compactDateLabel: String {
-        QuotaHistoryDateRange.format(start: id.start, end: end, includeToday: false)
+        (earlyReset == nil ? "" : "Scheduled ") + QuotaHistoryDateRange.format(start: id.start, end: end, includeToday: false)
     }
 
     var meterName: String {
@@ -103,7 +106,46 @@ final class HistoryWindow: Identifiable {
 
     var defaultPattern: CurvePattern { .solid }
 
-    var periodLabel: String { current ? "Current" : compact ? "Archived" : "Previous" }
+    var periodLabel: String {
+        if let earlyReset { return earlyReset == .observed ? "Early reset" : "Possible reset" }
+        return current ? "Current" : compact ? "Archived" : "Previous"
+    }
+}
+
+enum HistoryResetEvent: Identifiable {
+    case midWindow(MidWindowQuotaResetEvent)
+    case earlyWindow(CodexEarlyWindowReset)
+
+    var id: String {
+        switch self {
+        case .midWindow(let event): return event.id
+        case .earlyWindow(let event): return "window|\(event.id)"
+        }
+    }
+    var meterId: PaceHistoryMeterId {
+        switch self {
+        case .midWindow(let event): return event.meterId
+        case .earlyWindow(let event): return event.meterId
+        }
+    }
+    var periodStart: Date {
+        switch self {
+        case .midWindow(let event): return event.periodStart
+        case .earlyWindow(let event): return event.periodStart
+        }
+    }
+    var sortDate: Date {
+        switch self {
+        case .midWindow(let event): return event.afterTimestamp
+        case .earlyWindow(let event): return event.newStart
+        }
+    }
+    var elapsedSpan: (lo: Double, hi: Double)? {
+        switch self {
+        case .midWindow(let event): return event.uncertaintyElapsedSpan
+        case .earlyWindow(let event): return event.overlapElapsedSpan
+        }
+    }
 }
 
 enum CurveColor: String, CaseIterable, Identifiable {
@@ -245,7 +287,7 @@ final class QuotaHistoryModel: ObservableObject {
     func selectEventsTab(
         _ tab: EventsTab,
         browsedHostsResets: Bool = false,
-        resetEvents: [MidWindowQuotaResetEvent] = []
+        resetEvents: [HistoryResetEvent] = []
     ) {
         eventsTab = tab
         eventsSelection = nil
@@ -296,7 +338,7 @@ final class QuotaHistoryModel: ObservableObject {
     }
 
     /// Keep the browsed curve when it already hosts resets; else browse the newest reset’s saved window; else Cursor Models.
-    func ensureResetBrowsed(hostsResets: Bool, resetEvents: [MidWindowQuotaResetEvent] = []) {
+    func ensureResetBrowsed(hostsResets: Bool, resetEvents: [HistoryResetEvent] = []) {
         if hostsResets, browsedWindow != nil { return }
         for event in resetEvents {
             if let match = windowMatching(periodStart: event.periodStart, meter: event.meterId) {
@@ -353,8 +395,8 @@ final class QuotaHistoryModel: ObservableObject {
         showsHistory = true
         mode = .events
         eventsTab = .resets
-        pendingEventsApply = { [weak self] in self?.applyReset(event) }
-        applyReset(event)
+        pendingEventsApply = { [weak self] in self?.applyReset(.midWindow(event)) }
+        applyReset(.midWindow(event))
     }
 
     func openEvents(fiveHour row: CodexAdvancedWindow) {
@@ -395,7 +437,7 @@ final class QuotaHistoryModel: ObservableObject {
         eventsCaption = "\(window.meterName) · \(window.dateLabel) · Cluster · \(countLabel) · \(span) elapsed"
     }
 
-    func selectReset(_ event: MidWindowQuotaResetEvent) {
+    func selectReset(_ event: HistoryResetEvent) {
         if eventsSelection == .reset(event.id) {
             clearEventsSelection()
             return
@@ -446,23 +488,33 @@ final class QuotaHistoryModel: ObservableObject {
         }
     }
 
-    private func applyReset(_ event: MidWindowQuotaResetEvent) {
+    private func applyReset(_ event: HistoryResetEvent) {
         eventsSelection = .reset(event.id)
-        let meterName = meterDisplayName(event.meterId)
-        let when = QuotaHistoryDateRange.format(start: event.beforeTimestamp, end: event.afterTimestamp, includeTimeAcrossDays: true)
-        let drop = String(format: "%.1f→%.1f%%", event.beforeUsedPct, event.afterUsedPct)
+        let meterName: String
+        let detail: String
+        switch event {
+        case .midWindow(let reset):
+            meterName = meterDisplayName(event.meterId)
+            let when = QuotaHistoryDateRange.format(start: reset.beforeTimestamp, end: reset.afterTimestamp, includeTimeAcrossDays: true)
+            detail = "Mid-window reset \(String(format: "%.1f→%.1f%%", reset.beforeUsedPct, reset.afterUsedPct)) · \(when)"
+        case .earlyWindow(let reset):
+            meterName = "Codex · Weekly"
+            let start = reset.newStart.formatted(.dateTime.day().month(.abbreviated).hour().minute())
+            let end = reset.scheduledEnd.formatted(.dateTime.day().month(.abbreviated).hour().minute())
+            let kind = reset.evidence == .observed ? "Early window reset" : "Possible early window reset"
+            detail = "\(kind) · New window starts \(start) · Old scheduled end \(end)"
+        }
         if let match = windowMatching(periodStart: event.periodStart, meter: event.meterId) {
             browse(match.id)
-            let span = event.uncertaintyElapsedSpan
-            eventsHighlight = EventsHighlight(
-                lo: span.lo,
-                hi: max(span.hi, span.lo + 1.5),
-                kind: .reset
-            )
-            eventsCaption = "\(meterName) · \(match.dateLabel) · Mid-window reset \(drop) · \(when)"
+            if let span = event.elapsedSpan {
+                eventsHighlight = EventsHighlight(lo: span.lo, hi: max(span.hi, span.lo + 1.5), kind: .reset)
+            } else {
+                eventsHighlight = nil
+            }
+            eventsCaption = "\(meterName) · \(match.dateLabel) · \(detail)"
         } else {
             eventsHighlight = nil
-            eventsCaption = "\(meterName) · Mid-window reset \(drop) · \(when) · No saved curve for this window"
+            eventsCaption = "\(meterName) · \(detail) · No saved curve for this window"
         }
     }
 
@@ -568,7 +620,8 @@ final class QuotaHistoryModel: ObservableObject {
         }
     }
 
-    func reload(from store: PaceHistorySampleStore, accountID: String?, includesCodex: Bool) {
+    func reload(from store: PaceHistorySampleStore, accountID: String?, includesCodex: Bool,
+                codexWindowResets: [CodexEarlyWindowReset] = []) {
         let active = store.activeSeries(accountID: accountID)
         let defaultOrder: [PaceHistoryMeterId] = [.cursor, .other, .grok, .codex("codex.secondary"), .codex("codex.primary")]
         let additional = Set(active.keys).union(store.archivedMeters(accountID: accountID))
@@ -593,9 +646,15 @@ final class QuotaHistoryModel: ObservableObject {
                 ))
             }
             for period in store.archivedPeriods(for: meter, accountID: owner) {
+                let matches = codexWindowResets.filter {
+                    $0.meterId == meter && $0.accountID == owner
+                        && CodexWindowObservationClassifier.anchorsMatch($0.periodStart, period.start)
+                }
+                let reset = matches.first(where: { $0.evidence == .observed }) ?? matches.first
                 periods.append(HistoryWindow(
                     id: .init(meter: meter, start: period.start, accountID: owner),
-                    end: period.end, current: false, compact: !period.fullResolution
+                    end: reset?.scheduledEnd ?? period.end, current: false,
+                    compact: !period.fullResolution, earlyReset: reset?.evidence
                 ) {
                     store.archivedSeries(for: meter, startingAt: period.start, accountID: owner)
                 })

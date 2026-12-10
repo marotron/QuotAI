@@ -1,3 +1,4 @@
+import AppKit
 import Charts
 import SwiftUI
 import QuotAICore
@@ -43,6 +44,8 @@ struct PaceHistoryChart: View {
     @State private var hoveredLegendChip: String?
     /// Zoom badge hover — "Reset" turns blue while the pointer is over the capsule.
     @State private var zoomBadgeHovered = false
+    /// Pointer inside the badge approach zone — expands the ghost badge to the Reset button.
+    @State private var zoomBadgeZoneHovered = false
     @Environment(\.colorScheme) private var colorScheme
 
     private struct BrushSelection: Equatable {
@@ -137,7 +140,7 @@ struct PaceHistoryChart: View {
             legend
                 // Leaving the plot for the legend/… control often skips hover
                 // `.ended`; clear so the dashed RuleMark does not stick on the right.
-                .onHover { if $0 { hoverElapsed = nil } }
+                .onHover { if $0 { hoverElapsed = nil; zoomBadgeZoneHovered = false } }
 
             if fiveHourOpen { fiveHourContent.padding(.top, 6) }
         }
@@ -216,6 +219,7 @@ struct PaceHistoryChart: View {
                         .onContinuousHover { phase in
                             guard brush == nil else {
                                 hoverElapsed = nil
+                                zoomBadgeZoneHovered = false
                                 return
                             }
                             switch phase {
@@ -225,6 +229,15 @@ struct PaceHistoryChart: View {
                                 // near the right spine.
                                 guard plotRect.contains(location) else {
                                     hoverElapsed = nil
+                                    zoomBadgeZoneHovered = false
+                                    return
+                                }
+                                let inBadgeZone = zoomBadgeZoneContains(location, plotRect: plotRect)
+                                if inBadgeZone != zoomBadgeZoneHovered {
+                                    zoomBadgeZoneHovered = inBadgeZone
+                                }
+                                guard !inBadgeZone else {
+                                    hoverElapsed = nil
                                     return
                                 }
                                 let localX = location.x - plotOrigin
@@ -233,6 +246,7 @@ struct PaceHistoryChart: View {
                                 }
                             case .ended:
                                 hoverElapsed = nil
+                                zoomBadgeZoneHovered = false
                             }
                         }
                         .simultaneousGesture(brushDragGesture(proxy: proxy, plotRect: plotRect))
@@ -341,22 +355,34 @@ struct PaceHistoryChart: View {
                 resetHovered: false
             )
         } else if zoomed {
-            Button(action: resetZoom) {
+            if zoomBadgeHovered || zoomBadgeZoneHovered {
+                Button(action: resetZoom) {
+                    zoomBadgeLabel(
+                        text: String(format: "×%.1f", PaceHistoryChartZoom.zoomFactor(xDomain)),
+                        showsReset: true,
+                        previewOK: nil,
+                        resetHovered: zoomBadgeHovered
+                    )
+                }
+                .buttonStyle(.plain)
+                .onHover { hovering in
+                    zoomBadgeHovered = hovering
+                    if hovering { hoverElapsed = nil }
+                }
+                .onDisappear { zoomBadgeHovered = false }
+                .help("Reset zoom to full elapsed range")
+                .accessibilityLabel("Reset zoom")
+            } else {
+                // Ghost monitor: ×N.N only, pointer passes through to the plot beneath.
                 zoomBadgeLabel(
                     text: String(format: "×%.1f", PaceHistoryChartZoom.zoomFactor(xDomain)),
-                    showsReset: true,
+                    showsReset: false,
                     previewOK: nil,
-                    resetHovered: zoomBadgeHovered
+                    resetHovered: false,
+                    ghost: true
                 )
+                .allowsHitTesting(false)
             }
-            .buttonStyle(.plain)
-            .onHover { hovering in
-                zoomBadgeHovered = hovering
-                if hovering { hoverElapsed = nil }
-            }
-            .onDisappear { zoomBadgeHovered = false }
-            .help("Reset zoom to full elapsed range")
-            .accessibilityLabel("Reset zoom")
         }
     }
 
@@ -364,7 +390,8 @@ struct PaceHistoryChart: View {
         text: String,
         showsReset: Bool,
         previewOK: Bool?,
-        resetHovered: Bool
+        resetHovered: Bool,
+        ghost: Bool = false
     ) -> some View {
         let ink: Color = {
             guard let previewOK else { return Color.secondary }
@@ -392,8 +419,8 @@ struct PaceHistoryChart: View {
         .frame(height: 22)
         .background(
             Capsule()
-                .fill(Color(nsColor: .windowBackgroundColor).opacity(reduceTransparency ? 1 : 0.92))
-                .shadow(color: .black.opacity(0.10), radius: 5, y: 2)
+                .fill(Color(nsColor: .windowBackgroundColor).opacity(reduceTransparency ? 1 : (ghost ? 0.50 : 0.92)))
+                .shadow(color: .black.opacity(ghost ? 0 : 0.10), radius: ghost ? 0 : 5, y: ghost ? 0 : 2)
         )
         .overlay(
             Capsule()
@@ -405,7 +432,13 @@ struct PaceHistoryChart: View {
     private func resetZoom() {
         brush = nil
         zoomBadgeHovered = false
+        zoomBadgeZoneHovered = false
         xDomain = PaceHistoryChartZoom.fullDomain
+    }
+
+    /// Approach zone around the top-leading badge (expanded frame + ~6pt margin).
+    private func zoomBadgeZoneContains(_ location: CGPoint, plotRect: CGRect) -> Bool {
+        CGRect(x: plotRect.minX + 2, y: plotRect.minY + 2, width: 102, height: 34).contains(location)
     }
 
     private func clampToDomain(_ elapsed: Double) -> Double {
@@ -604,6 +637,7 @@ struct PaceHistoryChart: View {
         }
 
         ForEach(seriesEndPoints) { end in
+            let placeLeading = endAnnotationPlaceLeading(for: end)
             // Current tip: original end halo + core (independent of reading-point style).
             PointMark(
                 x: .value("Elapsed", end.elapsedPct),
@@ -617,7 +651,12 @@ struct PaceHistoryChart: View {
             )
             .symbolSize(20)
             .foregroundStyle(color(for: end.meterId))
-            .annotation(position: .trailing, alignment: .leading, spacing: 4) {
+            .annotation(
+                position: placeLeading ? .leading : .trailing,
+                alignment: placeLeading ? .trailing : .leading,
+                spacing: 4,
+                overflowResolution: .init(x: .fit(to: .plot), y: .disabled)
+            ) {
                 HStack(spacing: 2) {
                     if visibleLayers.contains(.icons) {
                         // Other has no dedicated avatar asset — reuse the Cursor
@@ -636,6 +675,7 @@ struct PaceHistoryChart: View {
                             .shadow(color: Color(nsColor: .windowBackgroundColor).opacity(0.7), radius: 1.2)
                     }
                 }
+                .fixedSize()
                 .offset(y: endAnnotationOffsetsY[end.meterId] ?? 0)
             }
         }
@@ -1614,6 +1654,24 @@ struct PaceHistoryChart: View {
         case .grok: return PaceHistorySeriesColor.grok.endLabel
         case .codex: return seriesNames[id] ?? "Codex"
         }
+    }
+
+    private func endAnnotationPlaceLeading(for end: SeriesPoint) -> Bool {
+        let showsIcon = visibleLayers.contains(.icons)
+        let showsName = visibleLayers.contains(.names)
+        let textWidth: CGFloat = showsName
+            ? (endLabel(for: end.meterId) as NSString).size(
+                withAttributes: [.font: NSFont.systemFont(ofSize: 8, weight: .medium)]
+            ).width
+            : 0
+        let width = textWidth + (showsIcon ? 10 : 0) + (showsIcon && showsName ? 2 : 0)
+        return PaceHistoryEndAnnotationLayout.placeLeading(
+            elapsedPct: end.elapsedPct,
+            xDomain: xDomain,
+            plotWidth: Double(plotW),
+            annotationWidth: Double(width),
+            gap: 9
+        )
     }
 
     /// Plot-proximity stagger for end Icons/Labels (tip dots stay on true data).

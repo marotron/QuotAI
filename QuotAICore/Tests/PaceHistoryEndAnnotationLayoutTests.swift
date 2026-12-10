@@ -117,6 +117,23 @@ final class PaceHistoryEndAnnotationLayoutTests: XCTestCase {
         XCTAssertEqual(offsets[.cursor] ?? -1, 0, accuracy: 0.001)
     }
 
+    func testHorizontalPlacementUsesAvailablePlotSpace() {
+        func leading(_ elapsed: Double, domain: ClosedRange<Double> = 0...100, width: Double = 60) -> Bool {
+            PaceHistoryEndAnnotationLayout.placeLeading(
+                elapsedPct: elapsed, xDomain: domain, plotWidth: 440,
+                annotationWidth: width, gap: 7
+            )
+        }
+
+        XCTAssertFalse(leading(50))
+        XCTAssertFalse(leading(0))
+        XCTAssertFalse(leading(80, width: 10))
+        XCTAssertTrue(leading(90))
+        XCTAssertTrue(leading(100))
+        XCTAssertTrue(leading(59, domain: 50...60))
+        XCTAssertFalse(leading(52, domain: 50...60))
+    }
+
     private func separation(
         _ a: PaceHistoryEndAnnotationLayout.End,
         _ b: PaceHistoryEndAnnotationLayout.End,

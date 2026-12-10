@@ -262,6 +262,16 @@ final class CursorBenchChartZoomTests: XCTestCase {
         XCTAssertEqual(domain.upperBound, 60.8, accuracy: 0.01)
     }
 
+    func testScoreTicksCoverPointsOnEitherSideOfThirty() {
+        let domain = CursorBenchChartZoom.scoreDomain(scores: [28.9, 31, 60])
+        let ticks = CursorBenchChartZoom.yAxisTickValues(domain: domain)
+        XCTAssertTrue(ticks.contains(30))
+        XCTAssertTrue(domain.contains(28.9))
+        XCTAssertTrue(domain.contains(31))
+        XCTAssertTrue(ticks.allSatisfy(domain.contains))
+        XCTAssertEqual(CursorBenchChartZoom.scoreTickLabel(30), "30%")
+    }
+
     func testTickLabels() {
         XCTAssertEqual(CursorBenchChartZoom.moneyTickLabel(5), "$5.00")
         XCTAssertEqual(CursorBenchChartZoom.scoreTickLabel(65.4), "65%")

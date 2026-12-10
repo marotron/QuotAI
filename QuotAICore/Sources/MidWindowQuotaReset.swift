@@ -131,11 +131,13 @@ public final class MidWindowQuotaResetStore: @unchecked Sendable {
     private struct DiskPayload: Codable {
         var events: [MidWindowQuotaResetEvent]
         var didBackfill: Bool
+        var windowEvents: [CodexEarlyWindowReset]?
     }
 
     private let fileURL: URL
     private let lock = NSLock()
     private var events: [MidWindowQuotaResetEvent]
+    private var windowEvents: [CodexEarlyWindowReset]
     private var didBackfill: Bool
 
     public init(fileURL: URL = MidWindowQuotaResetStore.defaultFileURL) {
@@ -143,9 +145,11 @@ public final class MidWindowQuotaResetStore: @unchecked Sendable {
         if let data = try? Data(contentsOf: fileURL),
            let payload = try? JSONDecoder().decode(DiskPayload.self, from: data) {
             events = payload.events
+            windowEvents = payload.windowEvents ?? []
             didBackfill = payload.didBackfill
         } else {
             events = []
+            windowEvents = []
             didBackfill = false
         }
     }
@@ -154,6 +158,66 @@ public final class MidWindowQuotaResetStore: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return events.sorted { $0.afterTimestamp < $1.afterTimestamp }
+    }
+
+    public func allWindowEvents() -> [CodexEarlyWindowReset] {
+        lock.lock()
+        defer { lock.unlock() }
+        return windowEvents.sorted { $0.newStart < $1.newStart }
+    }
+
+    /// Scope legacy unowned Codex events only when their window was adopted for this account.
+    public func adoptLegacyCodexEvents(
+        accountID: String, matchingPeriods: [PaceHistorySampleStore.ResetPeriod]
+    ) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        func unownedCodex(_ meter: PaceHistoryMeterId, _ account: String?) -> Bool {
+            guard case .codex = meter else { return false }
+            return account == nil
+        }
+        guard events.contains(where: { unownedCodex($0.meterId, $0.accountID) })
+            || windowEvents.contains(where: { unownedCodex($0.meterId, $0.accountID) }) else { return }
+        func canAdopt(_ meter: PaceHistoryMeterId, _ start: Date) -> Bool {
+            guard case .codex = meter else { return false }
+            return matchingPeriods.contains {
+                $0.meterId == meter && $0.accountID == accountID
+                    && CodexWindowObservationClassifier.anchorsMatch($0.start, start)
+            }
+        }
+        let previousEvents = events
+        let previousWindowEvents = windowEvents
+        for index in events.indices where events[index].accountID == nil
+            && canAdopt(events[index].meterId, events[index].periodStart) {
+            events[index].accountID = accountID
+            events[index].id = MidWindowQuotaResetEvent.stableId(
+                meterId: events[index].meterId, accountID: accountID,
+                periodStart: events[index].periodStart, afterTimestamp: events[index].afterTimestamp
+            )
+        }
+        for index in windowEvents.indices where windowEvents[index].accountID == nil
+            && canAdopt(windowEvents[index].meterId, windowEvents[index].periodStart) {
+            windowEvents[index].accountID = accountID
+            windowEvents[index].id = CodexEarlyWindowReset.stableID(
+                meter: windowEvents[index].meterId, accountID: accountID,
+                oldStart: windowEvents[index].periodStart, newStart: windowEvents[index].newStart
+            )
+        }
+        if events != previousEvents || windowEvents != previousWindowEvents {
+            var seen = Set<String>()
+            events = events.filter { seen.insert($0.id).inserted }
+            var unique: [String: CodexEarlyWindowReset] = [:]
+            for event in windowEvents {
+                if unique[event.id]?.evidence == .observed { continue }
+                unique[event.id] = event
+            }
+            windowEvents = Array(unique.values)
+            do { try saveLocked() } catch {
+                events = previousEvents
+                windowEvents = previousWindowEvents
+                throw error
+            }
+        }
     }
 
     /// Merge newly detected events; returns how many were inserted.
@@ -175,20 +239,49 @@ public final class MidWindowQuotaResetStore: @unchecked Sendable {
         return added
     }
 
-    /// Keep events whose period still matches an active or previous full-resolution series.
+    /// Re-running detection can upgrade a possible overlap when original readings support it.
+    @discardableResult
+    public func mergeWindowEvents(_ incoming: [CodexEarlyWindowReset]) throws -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        let previous = windowEvents
+        var changed = 0
+        for event in incoming {
+            if let index = windowEvents.firstIndex(where: { $0.id == event.id }) {
+                if windowEvents[index].evidence == .possible && event.evidence == .observed {
+                    windowEvents[index] = event
+                    changed += 1
+                }
+            } else {
+                windowEvents.append(event)
+                changed += 1
+            }
+        }
+        if changed > 0 {
+            do { try saveLocked() } catch {
+                windowEvents = previous
+                throw error
+            }
+        }
+        return changed
+    }
+
+    /// Keep events for any retained period, including compact summaries.
     public func retain(matchingPeriods periods: [(meterId: PaceHistoryMeterId, accountID: String?, periodStart: Date)]) throws {
         lock.lock()
         defer { lock.unlock() }
-        let before = events.count
-        events = events.filter { event in
+        func contains(_ meter: PaceHistoryMeterId, _ account: String?, _ start: Date) -> Bool {
             periods.contains { period in
-                period.meterId == event.meterId
-                    && (period.accountID == event.accountID || period.accountID == nil || event.accountID == nil)
-                    && abs(period.periodStart.timeIntervalSince(event.periodStart))
-                        <= MidWindowQuotaResetDetector.periodTolerance(for: event.meterId)
+                period.meterId == meter
+                    && (period.accountID == account || period.accountID == nil || account == nil)
+                    && abs(period.periodStart.timeIntervalSince(start))
+                        <= MidWindowQuotaResetDetector.periodTolerance(for: meter)
             }
         }
-        if events.count != before {
+        let before = events.count + windowEvents.count
+        events = events.filter { contains($0.meterId, $0.accountID, $0.periodStart) }
+        windowEvents = windowEvents.filter { contains($0.meterId, $0.accountID, $0.periodStart) }
+        if events.count + windowEvents.count != before {
             try saveLocked()
         }
     }
@@ -197,6 +290,7 @@ public final class MidWindowQuotaResetStore: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         events = []
+        windowEvents = []
         didBackfill = true
         try saveLocked()
     }
@@ -219,10 +313,16 @@ public final class MidWindowQuotaResetStore: @unchecked Sendable {
         return added
     }
 
+    /// Recover previously pruned events only from original retained readings, never compact cells.
+    @discardableResult
+    public func recoverRetainedHistory(from history: PaceHistorySampleStore) throws -> Int {
+        try merge(history.retainedFullResolutionSeries().flatMap { MidWindowQuotaResetDetector.events(in: $0) })
+    }
+
     private func saveLocked() throws {
         let dir = fileURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let data = try JSONEncoder().encode(DiskPayload(events: events, didBackfill: didBackfill))
+        let data = try JSONEncoder().encode(DiskPayload(events: events, didBackfill: didBackfill, windowEvents: windowEvents))
         try data.write(to: fileURL, options: .atomic)
     }
 }

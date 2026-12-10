@@ -23,7 +23,7 @@ struct LiveQuotaHistoryChart: View {
         HistoryChartWell(store: store, history: history, detached: detached)
             .onChange(of: source, initial: true) { _, source in
                 history.reload(from: store.paceHistoryStore, accountID: source.accountID,
-                               includesCodex: source.includesCodex)
+                               includesCodex: source.includesCodex, codexWindowResets: store.codexEarlyWindowResets)
             }
     }
 }

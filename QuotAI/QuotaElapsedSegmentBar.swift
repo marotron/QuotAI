@@ -114,6 +114,20 @@ struct QuotaElapsedSegmentBar: View {
                 } else {
                     Rectangle()
                         .fill(track)
+                    if ProviderCardPresentation.shouldDrawElapsedFill(
+                        fraction: fraction,
+                        highlightTimeLeft: highlightTimeLeft,
+                        blinkOn: blinkOn
+                    ) {
+                        Rectangle()
+                            .fill(fill)
+                            .frame(width: max(geo.size.width * fraction, 0))
+                            .overlay {
+                                if awaitingReset {
+                                    StripeOverlayLite()
+                                }
+                            }
+                    }
                     if showExhaustedRemaining,
                        let rem = remainingSlice(index: index, count: count) {
                         Rectangle()
@@ -127,20 +141,6 @@ struct QuotaElapsedSegmentBar: View {
                             .frame(width: max(geo.size.width * rem.width, 0), height: geo.size.height)
                             .offset(x: geo.size.width * rem.start)
                             .opacity(blinkOn ? 1 : 0)
-                    } else if !highlightTimeLeft {
-                        if fraction >= 1 {
-                            Rectangle()
-                                .fill(fill)
-                                .overlay {
-                                    if awaitingReset {
-                                        StripeOverlayLite()
-                                    }
-                                }
-                        } else if fraction > 0, blinkOn {
-                            Rectangle()
-                                .fill(fill)
-                                .frame(width: max(geo.size.width * fraction, 0))
-                        }
                     }
                     if awaitingReset, highlightTimeLeft {
                         Rectangle()
@@ -187,6 +187,24 @@ struct QuotaElapsedSegmentBar: View {
         let fillStops = gradientStops(from: stops, saturated: true)
         return ZStack(alignment: .leading) {
             LinearGradient(stops: washStops, startPoint: .leading, endPoint: .trailing)
+            if ProviderCardPresentation.shouldDrawElapsedFill(
+                fraction: fillFraction,
+                highlightTimeLeft: highlightTimeLeft,
+                blinkOn: blinkOn
+            ) {
+                let filled = max(width * CGFloat(min(max(fillFraction, 0), 1)), 0)
+                LinearGradient(stops: fillStops, startPoint: .leading, endPoint: .trailing)
+                    .frame(width: width, height: height)
+                    .mask(alignment: .leading) {
+                        Rectangle().frame(width: filled, height: height)
+                    }
+                    .overlay {
+                        if awaitingReset, fillFraction >= 1 {
+                            StripeOverlayLite()
+                                .frame(width: filled, alignment: .leading)
+                        }
+                    }
+            }
             if showExhaustedRemaining, let rem = remainingSlice(index: index, count: count) {
                 Rectangle()
                     .fill(exhaustedRemainYellow)
@@ -202,19 +220,6 @@ struct QuotaElapsedSegmentBar: View {
                             Color.clear.frame(width: max(width * rem.start, 0))
                             Rectangle().frame(width: max(width * rem.width, 0), height: height)
                             Spacer(minLength: 0)
-                        }
-                    }
-            } else if !highlightTimeLeft, fillFraction >= 1 || (fillFraction > 0 && blinkOn) {
-                let filled = max(width * CGFloat(min(max(fillFraction, 0), 1)), 0)
-                LinearGradient(stops: fillStops, startPoint: .leading, endPoint: .trailing)
-                    .frame(width: width, height: height)
-                    .mask(alignment: .leading) {
-                        Rectangle().frame(width: filled, height: height)
-                    }
-                    .overlay {
-                        if awaitingReset, fillFraction >= 1 {
-                            StripeOverlayLite()
-                                .frame(width: filled, alignment: .leading)
                         }
                     }
             }

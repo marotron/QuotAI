@@ -233,7 +233,7 @@ struct QuotaUsageSplitBar: View {
     }
 }
 
-private struct UsageBarRGB {
+struct UsageBarRGB {
     static let onPace = UsageBarRGB(0x2d, 0xb8, 0x4e)
 
     var r: Double

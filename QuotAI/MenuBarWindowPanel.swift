@@ -737,7 +737,11 @@ struct MenuBarWindowPanel: View {
 
     private var latestLiveMidWindowReset: MidWindowQuotaResetEvent? {
         LiveQuotaPanelNotices.latestMidWindowReset(
-            events: store.midWindowQuotaResetEvents,
+            events: store.midWindowQuotaResetEvents.filter { event in
+                guard case .codex = event.meterId else { return true }
+                return store.codex.enabled && !store.codex.requiresSignIn
+                    && event.accountID == store.codex.activeAccountID
+            },
             livePeriods: liveQuotaPeriods
         )
     }
@@ -758,10 +762,15 @@ struct MenuBarWindowPanel: View {
         latestLiveMidWindowReset != nil
     }
 
+    private var showsModelDealNotice: Bool {
+        store.cursorModelDealsEnabled && !store.cursorModelDeals.isEmpty
+    }
+
     private var showsNoticeStack: Bool {
         store.authError != nil
             || !failedRefreshProviders.isEmpty
             || showsDiscrepancyNotice
+            || showsModelDealNotice
             || showsMidWindowResetNotice
             || (showsBlockedNotice && quotaView == .list)
     }
@@ -793,6 +802,18 @@ struct MenuBarWindowPanel: View {
                 )
             }
 
+            if showsModelDealNotice {
+                panelNotice(
+                    title: "Cursor model deal",
+                    when: "now",
+                    body: store.cursorModelDeals
+                        .map { "\($0.displayName) — \($0.badgeLabel)" }
+                        .joined(separator: "\n"),
+                    icon: "tag.fill",
+                    iconColor: .green
+                )
+            }
+
             if let reset = latestLiveMidWindowReset {
                 panelNotice(
                     title: "Mid-window quota reset",
@@ -818,11 +839,13 @@ struct MenuBarWindowPanel: View {
         when: String,
         body: String,
         action: (() -> Void)? = nil,
-        accessibilityHint: String? = nil
+        accessibilityHint: String? = nil,
+        icon: String = "exclamationmark.triangle.fill",
+        iconColor: Color = .orange
     ) -> some View {
         let content = HStack(alignment: .top, spacing: 6) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange)
+            Image(systemName: icon)
+                .foregroundStyle(iconColor)
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {

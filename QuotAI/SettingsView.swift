@@ -169,6 +169,7 @@ struct SettingsView: View {
         .modifier(QuotAIWindowSurface())
         .onAppear {
             SettingsWindowElevator.raise()
+            SettingsWindowElevator.fitSettingsWindowToContent()
             smtpPassword = EmailAlertService.loadPassword() ?? ""
         }
         .onDisappear {
@@ -427,16 +428,29 @@ struct SettingsView: View {
             }
 
             Section {
-                settingsRow(help: "Compare local Cursor Agent Host activity with the Models and Other Models quotas. QuotAI keeps deduplicated activity from the current billing period.") {
-                    Toggle("Detect Cursor usage discrepancies", isOn: $store.discrepancyDetectionEnabled)
+                VStack(alignment: .leading, spacing: 8) {
+                    settingsRow(help: "Compare local Cursor Agent Host activity with the Models and Other Models quotas. QuotAI keeps deduplicated activity from the current billing period.") {
+                        Toggle("Detect Cursor usage discrepancies", isOn: $store.discrepancyDetectionEnabled)
+                            .disabled(!store.recordQuotaHistory)
+                    }
+                    if store.discrepancyDetectionEnabled {
+                        Toggle(
+                            "Notify about discrepancies",
+                            isOn: $store.discrepancyNotificationsEnabled
+                        )
                         .disabled(!store.recordQuotaHistory)
+                    }
                 }
-                if store.discrepancyDetectionEnabled {
-                    Toggle(
-                        "Send macOS notifications",
-                        isOn: $store.discrepancyNotificationsEnabled
-                    )
-                    .disabled(!store.recordQuotaHistory)
+                VStack(alignment: .leading, spacing: 8) {
+                    settingsRow(help: "Check the Cursor model picker about once an hour for new models and temporary free offers. QuotAI only reads picker metadata; it never runs a model.") {
+                        Toggle("Detect Cursor model deals", isOn: $store.cursorModelDealsEnabled)
+                    }
+                    if store.cursorModelDealsEnabled {
+                        Toggle(
+                            "Notify about model deals",
+                            isOn: $store.cursorModelDealNotificationsEnabled
+                        )
+                    }
                 }
             } header: {
                 Text("Cursor activity")
@@ -1342,6 +1356,33 @@ enum SettingsWindowElevator {
         DispatchQueue.main.async(execute: raise)
         // Menu dismissal can steal focus after the first raise.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: raise)
+    }
+
+    /// Snap an already-saved oversized Settings frame back to the fixed
+    /// 460×620 content size, preserving the window center. Idempotent once
+    /// fitted; the corrected frame is what SwiftUI saves next.
+    static func fitSettingsWindowToContent() {
+        guard let window = settingsWindow() else { return }
+        let target = NSSize(width: 460, height: 620)
+        let current = window.contentRect(forFrameRect: window.frame).size
+        guard abs(current.width - target.width) > 1 || abs(current.height - target.height) > 1 else { return }
+        let center = NSPoint(x: window.frame.midX, y: window.frame.midY)
+        window.setContentSize(target)
+        let fitted = window.frame.size
+        window.setFrameOrigin(NSPoint(x: center.x - fitted.width / 2, y: center.y - fitted.height / 2))
+    }
+
+    private static func settingsWindow() -> NSWindow? {
+        NSApp.windows.first { window in
+            guard window.isVisible, window.styleMask.contains(.titled) else { return false }
+            return containsSettingsHosting(window.contentView)
+        }
+    }
+
+    private static func containsSettingsHosting(_ view: NSView?) -> Bool {
+        guard let view else { return false }
+        if view is NSHostingView<SettingsView> { return true }
+        return view.subviews.contains { containsSettingsHosting($0) }
     }
 
     static func raise() {
