@@ -9,6 +9,8 @@ public enum CursorBenchPreferences: Sendable {
     public static let showBestOverallKey = "cursorBenchShowBestOverall"
     /// Expanded state of the Rankings favourites list.
     public static let showFavouritesListKey = "cursorBenchShowFavouritesList"
+    /// Expanded state of the Rankings model-deals reference block.
+    public static let showCursorModelDealsKey = "cursorBenchShowCursorModelDeals"
 
     public static let defaultMaxCostPerTask: Double = 10
     public static let defaultModelCount: Int = 50

@@ -131,6 +131,73 @@ final class CursorAvailableModelsTests: XCTestCase {
         ))
     }
 
+    func testDealMatcherStripsVariantsAndAvoidsLookalikes() {
+        let emberDeal = CursorModelDeal(modelName: "muse-ember-1.1", displayName: "Muse Ember 1.1", badgeLabel: "Free until Dec 15")
+        let grokDeal = CursorModelDeal(modelName: "grok-4.7", displayName: "Grok 4.7", badgeLabel: "Free weekend")
+        let deals = [emberDeal, grokDeal]
+
+        XCTAssertEqual(CursorModelDealMatcher.deal(forFixtureModelName: "Grok 4.7 Extra High", in: deals), grokDeal)
+        XCTAssertEqual(CursorModelDealMatcher.deal(forFixtureModelName: "Grok 4.7 Low", in: deals), grokDeal)
+        XCTAssertEqual(CursorModelDealMatcher.deal(forFixtureModelName: "Muse Ember 1.1 Minimal", in: deals), emberDeal)
+        XCTAssertNil(CursorModelDealMatcher.deal(forFixtureModelName: "Muse Spark 1.3 Max", in: deals))
+        XCTAssertNil(CursorModelDealMatcher.deal(forFixtureModelName: "Claude Sonnet 5.5 High", in: deals))
+        XCTAssertNil(CursorModelDealMatcher.deal(forFixtureModelName: "Grok 4.7 High", in: []))
+    }
+
+    func testDealScoreRangeSpansEffortVariants() {
+        let grokDeal = CursorModelDeal(modelName: "grok-4.7", displayName: "Grok 4.7", badgeLabel: "Free weekend")
+        let emberDeal = CursorModelDeal(modelName: "muse-ember-1.1", displayName: "Muse Ember 1.1", badgeLabel: "Free until Dec 15")
+        let models = [
+            CursorBenchModel(model: "Grok 4.7 Low", score: 31.5, costPerTask: 1),
+            CursorBenchModel(model: "Grok 4.7 Medium", score: 38.0, costPerTask: 2),
+            CursorBenchModel(model: "Grok 4.7 Extra High", score: 48.6, costPerTask: 3),
+            CursorBenchModel(model: "Grok 4.6 Extra High", score: 44.3, costPerTask: 2),
+            CursorBenchModel(model: "Muse Spark 1.3 Max", score: 41.9, costPerTask: 2.89),
+            CursorBenchModel(model: "Muse Spark 1.3 Minimal", score: 21.3, costPerTask: 0.69),
+        ]
+
+        // Lowest effort → highest effort score for the deal's model line.
+        XCTAssertEqual(
+            CursorModelDealMatcher.scoreRange(for: grokDeal, in: models),
+            31.5...48.6
+        )
+        // Ember has no benchmark variants: no range borrowed from Spark.
+        XCTAssertNil(CursorModelDealMatcher.scoreRange(for: emberDeal, in: models))
+        // Single matching variant collapses to a one-point range.
+        XCTAssertEqual(
+            CursorModelDealMatcher.scoreRange(for: grokDeal, in: [models[1]]),
+            38.0...38.0
+        )
+        XCTAssertEqual(
+            CursorModelDealMatcher.scoreRanges(for: [grokDeal, emberDeal], in: models),
+            [grokDeal.signature: 31.5...48.6]
+        )
+    }
+
+    func testPendingDealsRetryUntilNotifiedAndForgetEndedDeals() {
+        let deal = CursorModelDeal(modelName: "muse-ember-1.1", displayName: "Muse Ember 1.1", badgeLabel: "Free until Dec 15")
+
+        // Failed first delivery: still pending on the next check.
+        XCTAssertEqual(
+            CursorAvailableModels.pendingDeals(active: [deal], notifiedSignatures: []),
+            [deal]
+        )
+        // Accepted delivery: no longer pending.
+        XCTAssertEqual(
+            CursorAvailableModels.pendingDeals(active: [deal], notifiedSignatures: [deal.signature]),
+            []
+        )
+        // Ended deal is pruned from the notified set, so a return re-notifies.
+        XCTAssertEqual(
+            CursorAvailableModels.retainedNotifiedSignatures(active: [], notifiedSignatures: [deal.signature]),
+            []
+        )
+        XCTAssertEqual(
+            CursorAvailableModels.retainedNotifiedSignatures(active: [deal], notifiedSignatures: [deal.signature, "stale|gone"]),
+            [deal.signature]
+        )
+    }
+
     func testSnapshotStoreRoundTrip() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("QuotAI-catalog-tests-\(UUID().uuidString)", isDirectory: true)

@@ -233,6 +233,23 @@ public enum CursorAvailableModels {
             + newModels.sorted { $0.signature < $1.signature }
     }
 
+    /// Deals still awaiting a successful notification. A failed delivery
+    /// (missing permission, transient error) keeps the deal pending so the
+    /// next check retries instead of the snapshot diff consuming it once.
+    public static func pendingDeals(
+        active: [CursorModelDeal], notifiedSignatures: Set<String>
+    ) -> [CursorModelDeal] {
+        active.filter { !notifiedSignatures.contains($0.signature) }
+    }
+
+    /// Forget notified deals that are no longer active, so a later deal with
+    /// the same model + label notifies again.
+    public static func retainedNotifiedSignatures(
+        active: [CursorModelDeal], notifiedSignatures: Set<String>
+    ) -> Set<String> {
+        notifiedSignatures.intersection(Set(active.map(\.signature)))
+    }
+
     public static func notificationBody(for changes: [CursorCatalogChange]) -> String {
         changes.map { change in
             switch change.kind {
@@ -243,6 +260,68 @@ public enum CursorAvailableModels {
             }
         }
         .joined(separator: ". ")
+    }
+}
+
+/// Matches CursorBench fixture names to catalog deals by base model: variant
+/// suffixes (Minimal / Low / Medium / High / Extra High / Max, …) are stripped
+/// and punctuation/case ignored, so "Grok 4.7 High" matches grok-4.7 while
+/// "Muse Spark 1.3 Max" never matches a Muse Ember deal.
+public enum CursorModelDealMatcher {
+    private static let variantWords: Set<String> = [
+        "minimal", "low", "medium", "high", "max", "xhigh", "thinking", "extra",
+    ]
+
+    public static func deal(forFixtureModelName name: String, in deals: [CursorModelDeal]) -> CursorModelDeal? {
+        let key = baseKey(name)
+        guard !key.isEmpty else { return nil }
+        return deals.first {
+            baseKey($0.displayName) == key || baseKey($0.modelName) == key
+        }
+    }
+
+    /// Score range across every benchmark effort variant of a deal's base
+    /// model, lowest score → highest: a deal opens the whole model line, so
+    /// the effort the user picks decides where in the range they land. Nil
+    /// when the deal model has no benchmark entry — the range is never
+    /// borrowed from a lookalike family (Muse Spark ≠ Muse Ember).
+    public static func scoreRange(
+        for deal: CursorModelDeal, in models: [CursorBenchModel]
+    ) -> ClosedRange<Double>? {
+        let displayKey = baseKey(deal.displayName)
+        let modelKey = baseKey(deal.modelName)
+        guard !displayKey.isEmpty || !modelKey.isEmpty else { return nil }
+        let scores = models.compactMap { model -> Double? in
+            let candidate = baseKey(model.model)
+            guard candidate == displayKey || candidate == modelKey else { return nil }
+            return model.score
+        }
+        guard let lo = scores.min(), let hi = scores.max() else { return nil }
+        return lo...hi
+    }
+
+    /// Ranges keyed by deal signature; deals without a benchmark match are
+    /// omitted rather than given an invented score.
+    public static func scoreRanges(
+        for deals: [CursorModelDeal], in models: [CursorBenchModel]
+    ) -> [String: ClosedRange<Double>] {
+        var ranges: [String: ClosedRange<Double>] = [:]
+        for deal in deals {
+            if let range = scoreRange(for: deal, in: models) {
+                ranges[deal.signature] = range
+            }
+        }
+        return ranges
+    }
+
+    static func baseKey(_ name: String) -> String {
+        var words = name.lowercased()
+            .split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "." })
+            .map(String.init)
+        while let last = words.last, variantWords.contains(last) {
+            words.removeLast()
+        }
+        return words.joined().filter { $0.isLetter || $0.isNumber }
     }
 }
 

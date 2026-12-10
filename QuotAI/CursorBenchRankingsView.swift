@@ -32,6 +32,11 @@ struct CursorBenchRankingsView: View {
     @State private var isFavoritesListEditing = false
     @AppStorage(CursorBenchPreferences.showBestOverallKey) private var showBestOverall = true
     @AppStorage(CursorBenchPreferences.showFavouritesListKey) private var showFavouritesList = true
+    @AppStorage(CursorBenchPreferences.showCursorModelDealsKey) private var showDealsSection = true
+
+    /// Active Cursor picker deals (empty when detection is off); drives the
+    /// Deals block and the green halo on matching chart points.
+    var deals: [CursorModelDeal] = []
 
     private let plotW: CGFloat = 440
     private var plotH: CGFloat { plotW / 2 }
@@ -167,6 +172,16 @@ struct CursorBenchRankingsView: View {
                     onToggle: { showBestOverall.toggle() }
                 )
             }
+            if !deals.isEmpty {
+                CursorBenchDealsReferenceRow(
+                    deals: deals,
+                    scoreRanges: CursorModelDealMatcher.scoreRanges(
+                        for: deals, in: (fullFixture ?? fixture).models
+                    ),
+                    isExpanded: showDealsSection,
+                    onToggle: { showDealsSection.toggle() }
+                )
+            }
             favoritesList(from: fixture)
         }
     }
@@ -282,6 +297,17 @@ struct CursorBenchRankingsView: View {
                     )
                     .foregroundStyle(color(for: line.family).opacity(0.55))
                     .lineStyle(StrokeStyle(lineWidth: 0.8))
+                }
+            }
+            // Deal halo: drawn first so the family dot/star stays on top.
+            ForEach(plotted) { model in
+                if CursorModelDealMatcher.deal(forFixtureModelName: model.model, in: deals) != nil {
+                    PointMark(
+                        x: .value("Cost", model.costPerTask),
+                        y: .value("Score", model.score)
+                    )
+                    .symbolSize(130)
+                    .foregroundStyle(Color.green.opacity(0.32))
                 }
             }
             ForEach(plotted) { model in
@@ -911,6 +937,9 @@ struct CursorBenchRankingsView: View {
                         isListEditing: isFavoritesListEditing,
                         isHighlighted: focusedID == item.model.id,
                         showsFocusHint: true,
+                        dealBadgeLabel: CursorModelDealMatcher.deal(
+                            forFixtureModelName: item.model.model, in: deals
+                        )?.badgeLabel,
                         onToggleExpand: {
                             let selecting = expandedFavoriteID != item.model.id
                             expandedFavoriteID = selecting ? item.model.id : nil

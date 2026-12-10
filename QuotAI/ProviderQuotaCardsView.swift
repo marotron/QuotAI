@@ -75,9 +75,9 @@ struct ProviderQuotaCardsView: View {
             }
         } content: {
             if showCursorBenchFavourites {
-                CursorBenchFavouritesView()
+                CursorBenchFavouritesView(deals: store.cursorModelDealsEnabled ? store.cursorModelDeals : [])
             } else if showCursorBenchRankings {
-                CursorBenchRankingsView()
+                CursorBenchRankingsView(deals: store.cursorModelDealsEnabled ? store.cursorModelDeals : [])
             } else {
                 VStack(alignment: .leading, spacing: 4) {
                     windowUsage(

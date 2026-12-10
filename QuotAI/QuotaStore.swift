@@ -88,7 +88,7 @@ final class QuotaStore: ObservableObject {
     private static let discrepancyNotificationSignatureKey = "cursorDiscrepancyNotificationSignature"
     private static let modelDealDetectionKey = "detectCursorModelDeals"
     private static let modelDealNotificationsKey = "notifyCursorModelDeals"
-    private static let modelDealNotificationSignatureKey = "cursorModelDealNotificationSignature"
+    private static let modelDealNotifiedSignaturesKey = "cursorModelDealNotifiedSignatures"
     private static let modelDealLastCheckKey = "cursorModelDealLastCheckAt"
 
     struct ThresholdRule: Codable, Equatable {
@@ -287,7 +287,7 @@ final class QuotaStore: ObservableObject {
             guard cursorModelDealsEnabled != oldValue else { return }
             UserDefaults.standard.set(cursorModelDealsEnabled, forKey: Self.modelDealDetectionKey)
             if cursorModelDealsEnabled {
-                Task { await refresh(.cursor) }
+                requestModelDealCheckWithAuthorization()
             }
         }
     }
@@ -296,6 +296,20 @@ final class QuotaStore: ObservableObject {
         didSet {
             guard cursorModelDealNotificationsEnabled != oldValue else { return }
             UserDefaults.standard.set(cursorModelDealNotificationsEnabled, forKey: Self.modelDealNotificationsKey)
+            if cursorModelDealNotificationsEnabled, cursorModelDealsEnabled {
+                requestModelDealCheckWithAuthorization()
+            }
+        }
+    }
+
+    /// Ask for notification permission while Settings is frontmost (a
+    /// background launch gets no prompt), then force a check so a pending
+    /// deal notifies immediately after permission is granted.
+    private func requestModelDealCheckWithAuthorization() {
+        forceModelDealCheckOnNextRefresh = true
+        Task { [weak self] in
+            _ = await NotificationAlertService.requestAuthorizationIfNeeded()
+            await self?.refresh(.cursor)
         }
     }
 
@@ -961,7 +975,9 @@ final class QuotaStore: ObservableObject {
             scheduleCursorDiscrepancyDetector(at: stamp, accessToken: result.credentials.accessToken)
         }
         if scope == .all || scope == .cursor {
-            scheduleCursorModelDealCheck(at: stamp, accessToken: result.credentials.accessToken)
+            let force = forceModelDealCheckOnNextRefresh
+            forceModelDealCheckOnNextRefresh = false
+            scheduleCursorModelDealCheck(at: stamp, accessToken: result.credentials.accessToken, force: force)
         }
         failedQuotaFamilies.subtract(scope.paceFamilies)
         authError = nil
@@ -1144,20 +1160,21 @@ final class QuotaStore: ObservableObject {
 
     private var modelDealCheckTask: Task<Void, Never>?
     private var isCheckingCursorModels = false
+    private var forceModelDealCheckOnNextRefresh = false
 
-    private func scheduleCursorModelDealCheck(at timestamp: Date, accessToken: String) {
+    private func scheduleCursorModelDealCheck(at timestamp: Date, accessToken: String, force: Bool = false) {
         modelDealCheckTask = Task { [weak self] in
-            await self?.updateCursorModelDealCheck(at: timestamp, accessToken: accessToken)
+            await self?.updateCursorModelDealCheck(at: timestamp, accessToken: accessToken, force: force)
         }
     }
 
     /// Hourly picker-catalog enrichment after a successful Cursor refresh.
     /// Any failure keeps the previous snapshot and never interrupts meters.
-    private func updateCursorModelDealCheck(at timestamp: Date, accessToken: String) async {
+    private func updateCursorModelDealCheck(at timestamp: Date, accessToken: String, force: Bool = false) async {
         guard cursorModelDealsEnabled, !Task.isCancelled, !isCheckingCursorModels else { return }
         let lastAttempt = UserDefaults.standard.object(forKey: Self.modelDealLastCheckKey) as? Date
         let lastSnapshotAt = catalogSnapshotStore.loadSnapshot()?.fetchedAt
-        guard CursorAvailableModels.needsCheck(
+        guard force || CursorAvailableModels.needsCheck(
             lastCheckAt: [lastAttempt, lastSnapshotAt].compactMap { $0 }.max(),
             now: timestamp
         ) else { return }
@@ -1176,18 +1193,32 @@ final class QuotaStore: ObservableObject {
             try? catalogSnapshotStore.saveSnapshot(snapshot)
             cursorModelDeals = snapshot.activeDeals
 
-            guard cursorModelDealNotificationsEnabled, !changes.isEmpty else { return }
-            let signature = changes.map(\.signature).sorted().joined(separator: "\n")
-            guard UserDefaults.standard.string(forKey: Self.modelDealNotificationSignatureKey) != signature else {
+            guard cursorModelDealNotificationsEnabled else { return }
+            // Pending deals retry until delivery succeeds; the snapshot diff
+            // alone would consume a deal whose first delivery failed (for
+            // example, permission not yet granted at a background launch).
+            var notified = Set(UserDefaults.standard.stringArray(forKey: Self.modelDealNotifiedSignaturesKey) ?? [])
+            notified = CursorAvailableModels.retainedNotifiedSignatures(
+                active: snapshot.activeDeals, notifiedSignatures: notified
+            )
+            let pending = CursorAvailableModels.pendingDeals(
+                active: snapshot.activeDeals, notifiedSignatures: notified
+            )
+            let toNotify = pending.map {
+                CursorCatalogChange(kind: .dealStarted, modelName: $0.modelName, displayName: $0.displayName, badgeLabel: $0.badgeLabel)
+            } + changes.filter { $0.kind == .newModel }
+            guard !toNotify.isEmpty else {
+                UserDefaults.standard.set(Array(notified), forKey: Self.modelDealNotifiedSignaturesKey)
                 return
             }
             let accepted = await NotificationAlertService.deliver(
                 subject: "QuotAI: Cursor model deal",
-                body: CursorAvailableModels.notificationBody(for: changes)
+                body: CursorAvailableModels.notificationBody(for: toNotify)
             )
             if accepted {
-                UserDefaults.standard.set(signature, forKey: Self.modelDealNotificationSignatureKey)
+                notified.formUnion(pending.map(\.signature))
             }
+            UserDefaults.standard.set(Array(notified), forKey: Self.modelDealNotifiedSignaturesKey)
         } catch {
             // Optional catalog enrichment never fails quota refresh.
         }

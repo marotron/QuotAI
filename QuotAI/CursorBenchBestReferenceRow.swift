@@ -190,11 +190,12 @@ extension CursorBenchBestReferenceRow where Trailing == EmptyView {
 
 extension View {
     /// Shared sub-card look for CursorBench best-overall and detail cards: 5% tint, 5pt radius, 41pt minimum height.
-    func cursorBenchSubCard() -> some View {
+    /// Single-line cards (deal rows) pass `minHeight: 0` so they hug their line instead of stretching to the two-line height.
+    func cursorBenchSubCard(minHeight: CGFloat = 41) -> some View {
         self
             .padding(.horizontal, 6)
             .padding(.vertical, 5)
-            .frame(maxWidth: .infinity, minHeight: 41, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
                     .fill(Color.primary.opacity(0.05))

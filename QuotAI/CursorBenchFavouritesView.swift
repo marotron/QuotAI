@@ -18,6 +18,11 @@ struct CursorBenchFavouritesView: View {
     @State private var expandedID: String?
     @State private var isListEditing = false
     @AppStorage(CursorBenchPreferences.showBestOverallKey) private var showBestOverall = true
+    @AppStorage(CursorBenchPreferences.showCursorModelDealsKey) private var showDealsSection = true
+
+    /// Active Cursor picker deals (empty when detection is off); drives the
+    /// Deals block and the green badge on matching favourite rows.
+    var deals: [CursorModelDeal] = []
 
     private static let tertiary = Color(red: 0x8e / 255, green: 0x8e / 255, blue: 0x93 / 255)
 
@@ -72,6 +77,14 @@ struct CursorBenchFavouritesView: View {
                     benchmarkMeta(fixture)
                 }
             }
+            if !deals.isEmpty {
+                CursorBenchDealsReferenceRow(
+                    deals: deals,
+                    scoreRanges: CursorModelDealMatcher.scoreRanges(for: deals, in: fixture.models),
+                    isExpanded: showDealsSection,
+                    onToggle: { showDealsSection.toggle() }
+                )
+            }
 
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("Favourite models")
@@ -102,6 +115,9 @@ struct CursorBenchFavouritesView: View {
                         note: item.note,
                         isExpanded: expandedID == item.model.id,
                         isListEditing: isListEditing,
+                        dealBadgeLabel: CursorModelDealMatcher.deal(
+                            forFixtureModelName: item.model.model, in: deals
+                        )?.badgeLabel,
                         onToggleExpand: {
                             expandedID = (expandedID == item.model.id) ? nil : item.model.id
                         },

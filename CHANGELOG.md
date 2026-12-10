@@ -1,15 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.29.0 — 2026-12-10
 
 ### Added
 
-- Opt-in **Detect Cursor model deals** (Settings → Account → Cursor activity): an hourly, fail-silent check of the Cursor model picker catalog that surfaces new models and temporary free offers as a panel notice and an optional macOS notification. It reads picker metadata only and never runs a model.
+- Opt-in **Detect Cursor model deals** (Settings → Account → Cursor activity): an hourly, fail-silent check of the Cursor model picker catalog that surfaces new models and temporary free offers as a panel notice and an optional macOS notification. Rankings gains a Best-overall-style **Deals** block when a deal is active, with a green halo on matching chart points. It reads picker metadata only and never runs a model.
+- The Favourites card shows the same **Deals** block, favourited rows matching a deal carry its green badge, and each deal row lists the CursorBench score range across its effort variants (lowest → highest) when the deal model is benchmarked.
 - History identifies observed or possible early Codex weekly window resets and highlights the remaining scheduled portion of the old window.
 
 ### Fixed
 
+- Cursor deal rows hug their single line instead of stretching to the two-line 41pt sub-card height used by Best overall.
+- Cursor deal badges (“Free until …”) use a solid green fill with white bold text, matching the Weekly quota label.
 - Settings window hugs its 460pt content column again; the Reduce transparency surface no longer expands the ideal window size into a saved oversized frame.
+- Cursor model deal notifications ask for permission when detection is switched on and retry pending deals until delivered, instead of losing a deal whose first background delivery silently failed.
 - Blocked Codex Cards scroll their warning text with a composited, linear animation.
 - Reset events remain available alongside their compacted quota history.
 - Live pace chart endpoint labels stay visible near the plot’s right edge.
