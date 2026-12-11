@@ -10,6 +10,14 @@
 ### Changed
 
 - Panel notices (discrepancy, model deal, resets and the like) now use 10pt text, matching the Cards timing row under the elapsed bar.
+- History marks a superseded Codex weekly window with a short amber band from its last reading to the new window's first reading and a gray scheduled remainder, instead of amber-shading the whole overlap; back-to-back early resets no longer cover most of a short-lived window's chart.
+- History chart hover tips also show the calendar date and time at the hovered elapsed position, including over stretches with no snapped reading.
+
+### Fixed
+
+- Discrepancy detection no longer flags activity on models with an active “Free until …” catalogue deal as unbilled, and the suppression lifts automatically when the deal ends.
+- Cursor Models increases following local Auto turns routed via Connect fallback are no longer reported as unattributed; own-key named models still stay out of Cursor quota matching.
+- Very long turns (over an hour) no longer raise “unbilled” warnings that billing verification could never check; they stay pending instead.
 
 ## 0.29.0 — 2026-12-10
 

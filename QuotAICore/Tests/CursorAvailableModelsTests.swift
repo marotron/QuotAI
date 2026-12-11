@@ -217,6 +217,34 @@ final class CursorAvailableModelsTests: XCTestCase {
         )
     }
 
+    func testFreeDealActivityHonoursBadgeExpiry() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 10) -> Date {
+            calendar.date(from: DateComponents(year: y, month: m, day: d, hour: h))!
+        }
+        let dayOnly = CursorModelDeal(modelName: "muse-ember-1.1", displayName: "Muse Ember 1.1", badgeLabel: "Free until Dec 15")
+        XCTAssertTrue(CursorModelDealMatcher.isActiveFreeDeal(dayOnly, now: date(2026, 12, 11), calendar: calendar))
+        XCTAssertTrue(CursorModelDealMatcher.isActiveFreeDeal(dayOnly, now: date(2026, 12, 15, 23), calendar: calendar))
+
+        let explicit = CursorModelDeal(modelName: "muse-ember-1.1", displayName: "Muse Ember 1.1", badgeLabel: "Free until Dec 15, 2026 at 5:00 PM")
+        XCTAssertTrue(CursorModelDealMatcher.isActiveFreeDeal(explicit, now: date(2026, 12, 11), calendar: calendar))
+        XCTAssertFalse(CursorModelDealMatcher.isActiveFreeDeal(explicit, now: date(2026, 12, 16), calendar: calendar))
+
+        // No recognisable date: presence in the latest catalog snapshot stands.
+        let undated = CursorModelDeal(modelName: "muse-ember-1.1", displayName: "Muse Ember 1.1", badgeLabel: "Free weekend")
+        XCTAssertTrue(CursorModelDealMatcher.isActiveFreeDeal(undated, now: date(2026, 12, 11), calendar: calendar))
+    }
+
+    func testFreeDealMatchesLocalModelIDsWithoutLookalikes() {
+        let ember = CursorModelDeal(modelName: "muse-ember-1.1", displayName: "Muse Ember 1.1", badgeLabel: "Free until Dec 15")
+        let now = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 12, day: 11, hour: 10))!
+        XCTAssertEqual(CursorModelDealMatcher.deal(forModelID: "muse-ember-1.1", in: [ember], now: now), ember)
+        XCTAssertEqual(CursorModelDealMatcher.deal(forModelID: "muse-ember-1.1-high", in: [ember], now: now), ember)
+        XCTAssertNil(CursorModelDealMatcher.deal(forModelID: "muse-spark-1.3", in: [ember], now: now))
+        XCTAssertNil(CursorModelDealMatcher.deal(forModelID: "gpt-5.6-terra", in: [ember], now: now))
+    }
+
     func testPendingDealsRetryUntilNotifiedAndForgetEndedDeals() {
         let deal = CursorModelDeal(modelName: "muse-ember-1.1", displayName: "Muse Ember 1.1", badgeLabel: "Free until Dec 15")
 

@@ -349,6 +349,41 @@ public enum CursorModelDealMatcher {
         return dayDiff == 1 ? "1 day left" : "\(dayDiff) days left"
     }
 
+    /// Whether a catalog deal still covers `now`. Presence in the latest
+    /// catalog snapshot is the primary evidence; a parseable expiry in the
+    /// badge label bounds it (day-only labels cover through that day), and
+    /// an explicit badge date already past means the promo has ended even
+    /// if a stale snapshot still lists it.
+    public static func isActiveFreeDeal(
+        _ deal: CursorModelDeal, now: Date, calendar: Calendar = .current
+    ) -> Bool {
+        guard let parsed = expiry(in: deal.badgeLabel, now: now, calendar: calendar) else {
+            let hasExplicitYear = (try? NSRegularExpression(pattern: #"\b20\d{2}\b"#))?
+                .firstMatch(
+                    in: deal.badgeLabel,
+                    range: NSRange(deal.badgeLabel.startIndex..., in: deal.badgeLabel)
+                ) != nil
+            return !hasExplicitYear
+        }
+        if parsed.hasTime { return now <= parsed.date }
+        return calendar.startOfDay(for: now) <= calendar.startOfDay(for: parsed.date)
+    }
+
+    /// Active free deal covering a local-log model ID, by exact catalog name
+    /// first and then the fixture base-name match (effort variants included).
+    public static func deal(
+        forModelID modelID: String, in deals: [CursorModelDeal], now: Date
+    ) -> CursorModelDeal? {
+        let active = deals.filter { isActiveFreeDeal($0, now: now) }
+        let lowered = modelID.lowercased()
+        if let exact = active.first(where: {
+            $0.modelName.lowercased() == lowered || $0.displayName.lowercased() == lowered
+        }) {
+            return exact
+        }
+        return deal(forFixtureModelName: modelID, in: active)
+    }
+
     private static func expiry(
         in label: String, now: Date, calendar: Calendar
     ) -> (date: Date, hasTime: Bool)? {

@@ -140,9 +140,10 @@ enum HistoryResetEvent: Identifiable {
         case .earlyWindow(let event): return event.newStart
         }
     }
-    var elapsedSpan: (lo: Double, hi: Double)? {
+    /// Grey superseded remainder (early-window only): new start → old scheduled end.
+    var remainderSpan: (lo: Double, hi: Double)? {
         switch self {
-        case .midWindow(let event): return event.uncertaintyElapsedSpan
+        case .midWindow: return nil
         case .earlyWindow(let event): return event.overlapElapsedSpan
         }
     }
@@ -506,8 +507,14 @@ final class QuotaHistoryModel: ObservableObject {
         }
         if let match = windowMatching(periodStart: event.periodStart, meter: event.meterId) {
             browse(match.id)
-            if let span = event.elapsedSpan {
-                eventsHighlight = EventsHighlight(lo: span.lo, hi: max(span.hi, span.lo + 1.5), kind: .reset)
+            if let span = resetBoundaryDisplaySpan(event, in: match) {
+                let ruleElapsed: Double? = switch event {
+                case .midWindow: nil
+                case .earlyWindow(let reset): reset.newStartElapsed
+                }
+                eventsHighlight = EventsHighlight(
+                    lo: span.lo, hi: span.hi, kind: .reset, ruleElapsed: ruleElapsed
+                )
             } else {
                 eventsHighlight = nil
             }
@@ -599,6 +606,36 @@ final class QuotaHistoryModel: ObservableObject {
     /// Cursor Models then Other windows newest-first (Events discrepancy grouping).
     func cursorFamilyWindows() -> [HistoryWindow] {
         windows(for: .cursor) + windows(for: .other)
+    }
+
+    /// Display span for the amber reset band on `window` (elapsed %).
+    /// Mid-window: bracketing-reading uncertainty, minimum-width floored.
+    /// Early-window: last plotted reading of the old window → first plotted reading
+    /// of the successor window, unfloored (compact traces contribute their
+    /// grid-reconstructed plotted timestamps — display only, evidence unchanged);
+    /// falls back to the event's recorded boundary when a trace is unavailable.
+    func resetBoundaryDisplaySpan(_ event: HistoryResetEvent, in window: HistoryWindow) -> (lo: Double, hi: Double)? {
+        switch event {
+        case .midWindow(let reset):
+            let span = reset.uncertaintyElapsedSpan
+            return (span.lo, max(span.hi, span.lo + 1.5))
+        case .earlyWindow(let reset):
+            if let gap = earlyWindowReadingGapSpan(reset, in: window) {
+                return gap.hi > gap.lo ? gap : (gap.lo, gap.lo + 1.5)
+            }
+            guard let span = reset.boundaryElapsedSpan else { return nil }
+            return (span.lo, max(span.hi, span.lo + 1.5))
+        }
+    }
+
+    private func earlyWindowReadingGapSpan(_ reset: CodexEarlyWindowReset, in window: HistoryWindow) -> (lo: Double, hi: Double)? {
+        guard let lastOld = window.trace?.last,
+              let successor = windowMatching(periodStart: reset.newStart, meter: reset.meterId),
+              successor.id != window.id,
+              let firstNew = successor.trace?.readings.first else { return nil }
+        return reset.readingGapElapsedSpan(
+            lastOldReading: lastOld.timestamp, firstNewReading: firstNew.timestamp
+        )
     }
 
     private func elapsedPercent(at date: Date, in window: HistoryWindow) -> Double? {

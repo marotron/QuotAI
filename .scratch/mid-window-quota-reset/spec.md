@@ -10,15 +10,17 @@ This supersedes v1 retention and the exclusion of ordinary Codex weekly window c
 
 An ordinary Codex weekly schedule whose new start falls inside the previous reported schedule produces an event on the earlier window. A ≥5-point drop between original readings on either side of the new start, observed before the old scheduled end, supports **Early reset**; otherwise show **Possible reset**. Overlap alone does not establish a reset or its exact time. Existing raw readings and reported boundaries are unchanged. Only a provider-reported end, corroborated by original readings or saved observations for legacy summaries, can establish the old scheduled end.
 
-In History and History → Events → Resets, shade the old window from the new reported start to the old scheduled end. The shading represents the overlap, not an uncertainty interval or the actual reset duration. Identify that old range as **Scheduled** and label the event **Early reset** or **Possible reset**. Existing same-window used-% drop bands continue to span the two actual reading timestamps.
+In History and History → Events → Resets, mark the reset boundary on the old window with a short amber band spanning the last plotted reading of the old window to the first plotted reading of the successor window (original readings for full-resolution traces; grid-reconstructed plotted timestamps for compact traces, display only), with a rule at the new reported start when an event is selected; when a trace is unavailable, collapse onto the new reported start. Shade the remainder from the new reported start to the old scheduled end neutral gray as superseded scheduled time that the old window no longer lived. Neither mark is the actual reset duration: the amber band is boundary uncertainty, the gray remainder is un-lived scheduled time. Identify that old range as **Scheduled** and label the event **Early reset** or **Possible reset**. Existing same-window used-% drop bands continue to span the two actual reading timestamps.
 
 Acceptance:
-- [ ] An observed early weekly reset and an uncertain overlap both select the old window and shade its overlap; adjacent weekly schedules do not create an event.
+- [ ] An observed early weekly reset and an uncertain overlap both select the old window, mark its short amber boundary band, and shade the superseded remainder gray; adjacent weekly schedules do not create an event.
 - [ ] Browse the old window in History and select its event under Events → Resets; the scheduled end remains distinct from an actual reset time.
 - [ ] A Grok used-% cliff keeps its reading-to-reading band and its event after the associated window is compacted.
 - [ ] Delete or trim history, relaunch, and verify only events whose windows remain are retained; check account separation.
 
 Status: candidate implementation. `make test` passed on 2026-12-10, including compact retention, account adoption, observed and possible overlaps, adjacent windows, and legacy evidence checks. Native visual and live-account acceptance remain pending.
+
+Display amendment 2026-12-11 (0.29.1 candidate): back-to-back dogfood supersessions (30 Nov → 2 Dec window, then 2 Dec → 3 Dec window) showed full-overlap amber shading covering 73–85% of short-lived windows and reading as a multi-day reset duration. This supersedes only the shading clause above: short amber boundary band plus gray superseded remainder; detector, evidence labels, and retention are unchanged.
 
 ## Problem
 

@@ -34,6 +34,83 @@ final class CodexEarlyWindowResetTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(event.overlapElapsedSpan).hi, 100, accuracy: 0.001)
     }
 
+    func testBoundarySpanUsesOriginalReadingPairAndNewStartRule() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("history.json")
+        let store = PaceHistorySampleStore(fileURL: url)
+        let nextStart = start.addingTimeInterval(day)
+        let old = sample(start: start, stamp: nextStart.addingTimeInterval(-60), used: 40)
+        let next = sample(start: nextStart, stamp: nextStart.addingTimeInterval(60), used: 3)
+        try store.append(contentsOf: [old, next])
+
+        let event = try XCTUnwrap(CodexEarlyWindowResetDetector.events(in: store.retainedResetPeriods()).first)
+        let boundary = try XCTUnwrap(event.boundaryElapsedSpan)
+        XCTAssertEqual(boundary.lo, (day - 60) / (7 * day) * 100, accuracy: 0.001)
+        XCTAssertEqual(boundary.hi, (day + 60) / (7 * day) * 100, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(event.newStartElapsed), 100 / 7, accuracy: 0.001)
+        // The grey superseded remainder keeps the full overlap span.
+        XCTAssertEqual(try XCTUnwrap(event.overlapElapsedSpan).hi, 100, accuracy: 0.001)
+    }
+
+    func testBoundarySpanCollapsesOntoNewStartWithoutReadings() throws {
+        let nextStart = start.addingTimeInterval(day)
+        let event = CodexEarlyWindowReset(
+            id: "test", meterId: meter, accountID: "example", periodStart: start,
+            scheduledEnd: start.addingTimeInterval(7 * day), newStart: nextStart,
+            newEnd: nextStart.addingTimeInterval(7 * day), evidence: .possible,
+            beforeUsedPct: nil, afterUsedPct: nil, beforeTimestamp: nil, afterTimestamp: nil
+        )
+        let boundary = try XCTUnwrap(event.boundaryElapsedSpan)
+        XCTAssertEqual(boundary.lo, 100 / 7, accuracy: 0.001)
+        XCTAssertEqual(boundary.hi, 100 / 7, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(event.newStartElapsed), 100 / 7, accuracy: 0.001)
+    }
+
+    func testBoundarySpanRunsFromNewStartToAfterReadingWhenBeforeMissing() throws {
+        let nextStart = start.addingTimeInterval(day)
+        let afterStamp = nextStart.addingTimeInterval(600)
+        let event = CodexEarlyWindowReset(
+            id: "test", meterId: meter, accountID: "example", periodStart: start,
+            scheduledEnd: start.addingTimeInterval(7 * day), newStart: nextStart,
+            newEnd: nextStart.addingTimeInterval(7 * day), evidence: .possible,
+            beforeUsedPct: nil, afterUsedPct: 0, beforeTimestamp: nil, afterTimestamp: afterStamp
+        )
+        let boundary = try XCTUnwrap(event.boundaryElapsedSpan)
+        XCTAssertEqual(boundary.lo, 100 / 7, accuracy: 0.001)
+        XCTAssertEqual(boundary.hi, (day + 600) / (7 * day) * 100, accuracy: 0.001)
+    }
+
+    func testReadingGapSpanRunsLastOldReadingToFirstNewReading() throws {
+        let event = CodexEarlyWindowReset(
+            id: "test", meterId: meter, accountID: "example", periodStart: start,
+            scheduledEnd: start.addingTimeInterval(7 * day), newStart: start.addingTimeInterval(day),
+            newEnd: start.addingTimeInterval(8 * day), evidence: .possible,
+            beforeUsedPct: nil, afterUsedPct: nil, beforeTimestamp: nil, afterTimestamp: nil
+        )
+        let gap = try XCTUnwrap(event.readingGapElapsedSpan(
+            lastOldReading: start.addingTimeInterval(23 * 3600),
+            firstNewReading: start.addingTimeInterval(25 * 3600)
+        ))
+        XCTAssertEqual(gap.lo, 23.0 / 168.0 * 100, accuracy: 0.001)
+        XCTAssertEqual(gap.hi, 25.0 / 168.0 * 100, accuracy: 0.001)
+    }
+
+    func testReadingGapSpanClampsToOldScheduledWindow() throws {
+        let event = CodexEarlyWindowReset(
+            id: "test", meterId: meter, accountID: "example", periodStart: start,
+            scheduledEnd: start.addingTimeInterval(7 * day), newStart: start.addingTimeInterval(day),
+            newEnd: start.addingTimeInterval(8 * day), evidence: .possible,
+            beforeUsedPct: nil, afterUsedPct: nil, beforeTimestamp: nil, afterTimestamp: nil
+        )
+        let gap = try XCTUnwrap(event.readingGapElapsedSpan(
+            lastOldReading: start.addingTimeInterval(-3600),
+            firstNewReading: start.addingTimeInterval(8 * day)
+        ))
+        XCTAssertEqual(gap.lo, 0, accuracy: 0.001)
+        XCTAssertEqual(gap.hi, 100, accuracy: 0.001)
+    }
+
     func testCompactedHistoryProducesPossibleEventWithoutInventingReadings() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
