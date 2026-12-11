@@ -21,9 +21,44 @@ public struct CodexEarlyWindowReset: Identifiable, Codable, Equatable, Sendable 
     public let beforeTimestamp: Date?
     public let afterTimestamp: Date?
 
+    /// Superseded scheduled remainder: new start → old scheduled end. Drawn as a
+    /// neutral remainder, not as the reset event itself.
     public var overlapElapsedSpan: (lo: Double, hi: Double)? {
         CodexFiveHourWeeklyRatioChartSpan.elapsedPercentSpan(
             start: newStart, end: scheduledEnd, periodStart: periodStart, periodEnd: scheduledEnd
+        )
+    }
+
+    /// Short reset-boundary band on the old window's elapsed axis: last old reading →
+    /// first new reading when retained, otherwise collapsed onto `newStart` (callers
+    /// widen it to a minimum visible width). Zero-width is valid here.
+    public var boundaryElapsedSpan: (lo: Double, hi: Double)? {
+        guard let lo = CursorDiscrepancyElapsed.percent(
+            at: beforeTimestamp ?? newStart, periodStart: periodStart, periodEnd: scheduledEnd
+        ), let hi = CursorDiscrepancyElapsed.percent(
+            at: afterTimestamp ?? newStart, periodStart: periodStart, periodEnd: scheduledEnd
+        ) else { return nil }
+        return (min(lo, hi), max(lo, hi))
+    }
+
+    /// Reading-gap span on the old window's elapsed axis: last reading of the old
+    /// window → first reading of the successor window. This is the uncertainty
+    /// interval the amber band should span; callers pass plotted-reading timestamps
+    /// (original for full-resolution traces, grid-reconstructed for compact ones —
+    /// display only, never evidence for the observed/possible classification).
+    public func readingGapElapsedSpan(lastOldReading: Date, firstNewReading: Date) -> (lo: Double, hi: Double)? {
+        guard let lo = CursorDiscrepancyElapsed.percent(
+            at: lastOldReading, periodStart: periodStart, periodEnd: scheduledEnd
+        ), let hi = CursorDiscrepancyElapsed.percent(
+            at: firstNewReading, periodStart: periodStart, periodEnd: scheduledEnd
+        ) else { return nil }
+        return (min(lo, hi), max(lo, hi))
+    }
+
+    /// Elapsed % of `newStart` within the old scheduled window (boundary rule position).
+    public var newStartElapsed: Double? {
+        CursorDiscrepancyElapsed.percent(
+            at: newStart, periodStart: periodStart, periodEnd: scheduledEnd
         )
     }
 

@@ -76,7 +76,9 @@ public enum CursorUsageBilling {
             else { return false }
             guard let check = checks[turn.generationUUID], check.covers(turn) else { return true }
             if check.status != .unknown { return false }
-            let retry: TimeInterval = now.timeIntervalSince(turn.timestamp) < 60 * 60 ? minimumLookupInterval : 24 * 60 * 60
+            let retry: TimeInterval = now.timeIntervalSince(turn.timestamp) < 60 * 60
+                ? minimumLookupInterval
+                : (!check.eventIDs.isEmpty ? 60 * 60 : 24 * 60 * 60)
             return now.timeIntervalSince(check.checkedAt) >= retry
         }.sorted { $0.timestamp > $1.timestamp }
 

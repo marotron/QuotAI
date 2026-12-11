@@ -393,6 +393,91 @@ final class CursorDiscrepancyReconcilerTests: XCTestCase {
         XCTAssertEqual(events.filter { $0.kind == .unbilledActivity }.count, 1)
     }
 
+    /// A turn on an active catalog free deal expects no debit while the deal
+    /// covers `now`, and does not explain a same-meter bump either.
+    func testActiveFreeDealTurnNeitherExpectsNorExplainsDebit() {
+        let promoTurn = CursorAgentTurn(
+            timestamp: now.addingTimeInterval(60),
+            generationUUID: "deal-turn",
+            meter: .otherModels,
+            modelID: "muse-ember-1.1"
+        )
+        let deal = CursorModelDeal(
+            modelName: "muse-ember-1.1",
+            displayName: "Muse Ember 1.1",
+            badgeLabel: "Free until Dec 15, 2026 at 5:00 PM"
+        )
+        let flat = [
+            snapshot(offset: 0, cursor: 10, other: 10),
+            snapshot(offset: 600, cursor: 10, other: 10),
+        ]
+        let bumped = [
+            snapshot(offset: 0, cursor: 10, other: 10),
+            snapshot(offset: 600, cursor: 10, other: 11),
+        ]
+        let later = now.addingTimeInterval(3600)
+        XCTAssertEqual(
+            CursorDiscrepancyReconciler.reconcile(turns: [promoTurn], snapshots: flat, now: later).map(\.kind),
+            [.unbilledActivity]
+        )
+        XCTAssertTrue(
+            CursorDiscrepancyReconciler.reconcile(turns: [promoTurn], snapshots: flat, freeDeals: [deal], now: later).isEmpty
+        )
+        XCTAssertEqual(
+            CursorDiscrepancyReconciler.reconcile(turns: [promoTurn], snapshots: bumped, freeDeals: [deal], now: later).map(\.kind),
+            [.unattributedQuotaChange]
+        )
+    }
+
+    /// Once the badge expiry has passed, deal turns expect a debit again.
+    func testExpiredFreeDealTurnExpectsDebitAgain() {
+        let promoTurn = CursorAgentTurn(
+            timestamp: now.addingTimeInterval(60),
+            generationUUID: "expired-deal-turn",
+            meter: .otherModels,
+            modelID: "muse-ember-1.1"
+        )
+        let deal = CursorModelDeal(
+            modelName: "muse-ember-1.1",
+            displayName: "Muse Ember 1.1",
+            badgeLabel: "Free until Dec 15, 2026 at 5:00 PM"
+        )
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let afterExpiry = calendar.date(from: DateComponents(year: 2026, month: 12, day: 16, hour: 10))!
+        let events = CursorDiscrepancyReconciler.reconcile(
+            turns: [promoTurn],
+            snapshots: [
+                snapshot(offset: 0, cursor: 10, other: 10),
+                snapshot(offset: 600, cursor: 10, other: 10),
+            ],
+            freeDeals: [deal],
+            now: afterExpiry
+        )
+        XCTAssertEqual(events.map(\.kind), [.unbilledActivity])
+    }
+
+    /// Intervals past the billing planner bound stay pending: never verified,
+    /// never classified from a flat meter (matching a bump is unaffected).
+    func testLongTurnStaysPendingWithoutObservedIncrease() {
+        let long = turn(
+            offset: 60,
+            id: "long-pending",
+            meter: .otherModels,
+            modelID: "glm-5",
+            endedAtOffset: 2 * 60 * 60
+        )
+        let events = CursorDiscrepancyReconciler.reconcile(
+            turns: [long],
+            snapshots: [
+                snapshot(offset: 0, cursor: 10, other: 10),
+                snapshot(offset: 2 * 60 * 60 + 600, cursor: 10, other: 10),
+            ],
+            now: now.addingTimeInterval(3 * 60 * 60)
+        )
+        XCTAssertTrue(events.isEmpty)
+    }
+
     private func turn(
         offset: TimeInterval,
         id: String,

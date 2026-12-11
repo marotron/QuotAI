@@ -1305,6 +1305,7 @@ final class QuotaStore: ObservableObject {
                 turns: recordedTurns,
                 snapshots: recordedSnapshots,
                 billingChecks: state.billingChecks,
+                freeDeals: cursorModelDeals,
                 now: timestamp
             )
             let windows = CursorUsageBilling.windows(
@@ -1335,7 +1336,8 @@ final class QuotaStore: ObservableObject {
             guard canContinueRecording() else { return }
             state = cursorActivityStore.state
             let events = CursorDiscrepancyReconciler.reconcile(
-                turns: recordedTurns, snapshots: recordedSnapshots, billingChecks: state.billingChecks, now: timestamp
+                turns: recordedTurns, snapshots: recordedSnapshots, billingChecks: state.billingChecks,
+                freeDeals: cursorModelDeals, now: timestamp
             )
             let known = Set(state.events.map(\.notificationSignature))
             let newEvents = events.filter { !known.contains($0.notificationSignature) }

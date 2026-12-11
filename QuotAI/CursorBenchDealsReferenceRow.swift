@@ -11,7 +11,15 @@ struct CursorBenchDealsReferenceRow: View {
     /// deal signature; deals absent here have no benchmark match to quote.
     var scoreRanges: [String: ClosedRange<Double>] = [:]
     let isExpanded: Bool
+    /// First-click spotlight from the bright Deals button: forces the block
+    /// expanded and outlines it for that visit, ignoring the stored toggle.
+    var isHighlighted: Bool = false
     let onToggle: () -> Void
+
+    private var effectiveExpanded: Bool { isHighlighted || isExpanded }
+
+    /// Matches the on-pace bar green (`UsageBarRGB.onPace`).
+    private static let dealGreen = Color(red: 0x2d / 255, green: 0xb8 / 255, blue: 0x4e / 255)
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -34,20 +42,20 @@ struct CursorBenchDealsReferenceRow: View {
                         Text("Deals")
                             .font(.system(size: 9, weight: .medium))
                             .foregroundStyle(secondaryText)
-                        Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                        Image(systemName: effectiveExpanded ? "chevron.down" : "chevron.right")
                             .font(.system(size: 7, weight: .semibold))
                             .foregroundStyle(secondaryText)
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(isExpanded ? "Hide deals" : "Show deals")
+                .help(effectiveExpanded ? "Hide deals" : "Show deals")
                 .accessibilityLabel("Deals")
-                .accessibilityValue(isExpanded ? "Shown" : "Hidden")
+                .accessibilityValue(effectiveExpanded ? "Shown" : "Hidden")
                 Spacer(minLength: 8)
             }
 
-            if isExpanded {
+            if effectiveExpanded {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(uniqueDeals, id: \.signature) { deal in
                         dealRow(deal)
@@ -55,6 +63,15 @@ struct CursorBenchDealsReferenceRow: View {
                 }
             }
         }
+        .padding(isHighlighted ? 6 : 0)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(isHighlighted ? Self.dealGreen.opacity(0.07) : Color.clear)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(isHighlighted ? Self.dealGreen : Color.clear, lineWidth: 1.5)
+        )
         .accessibilityElement(children: .contain)
     }
 
@@ -65,7 +82,7 @@ struct CursorBenchDealsReferenceRow: View {
         return HStack(spacing: 6) {
             Image(systemName: "tag.fill")
                 .font(.system(size: CursorBenchFavoriteRow.starPointSize, weight: .semibold))
-                .foregroundStyle(.green)
+                .foregroundStyle(Self.dealGreen)
                 .frame(width: 14, height: 14)
 
             Text(deal.displayName)
@@ -94,13 +111,24 @@ struct CursorBenchDealsReferenceRow: View {
                     .layoutPriority(2)
             }
 
+            if let duration = CursorModelDealMatcher.freeDurationText(badgeLabel: deal.badgeLabel, now: Date()) {
+                Text(duration)
+                    .font(.system(size: 9).monospacedDigit())
+                    .lineLimit(1)
+                    .foregroundStyle(secondaryText)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .background(Capsule().fill(Color.primary.opacity(0.10)))
+                    .layoutPriority(2)
+            }
+
             Text(deal.badgeLabel)
                 .font(.system(size: 9, weight: .bold))
                 .lineLimit(1)
                 .foregroundStyle(.white)
                 .padding(.horizontal, 5)
                 .padding(.vertical, 1)
-                .background(Capsule().fill(Color(red: 0x34 / 255, green: 0xc7 / 255, blue: 0x59 / 255)))
+                .background(Capsule().fill(Self.dealGreen))
                 .layoutPriority(2)
         }
         .cursorBenchSubCard(minHeight: 0)
@@ -119,6 +147,9 @@ struct CursorBenchDealsReferenceRow: View {
 
     private func accessibilityLabel(_ deal: CursorModelDeal, family: CursorBenchModelFamily) -> String {
         var parts = [deal.displayName, family.label, deal.badgeLabel]
+        if let duration = CursorModelDealMatcher.freeDurationText(badgeLabel: deal.badgeLabel, now: Date()) {
+            parts.append(duration)
+        }
         if let range = scoreRanges[deal.signature] {
             if range.lowerBound == range.upperBound {
                 parts.append(String(format: "score %.1f percent", range.lowerBound))

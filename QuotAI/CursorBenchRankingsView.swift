@@ -37,6 +37,8 @@ struct CursorBenchRankingsView: View {
     /// Active Cursor picker deals (empty when detection is off); drives the
     /// Deals block and the green halo on matching chart points.
     var deals: [CursorModelDeal] = []
+    /// Bright Deals button first click: outline + expand the Deals block here.
+    var highlightDeals: Bool = false
 
     private let plotW: CGFloat = 440
     private var plotH: CGFloat { plotW / 2 }
@@ -179,6 +181,7 @@ struct CursorBenchRankingsView: View {
                         for: deals, in: (fullFixture ?? fixture).models
                     ),
                     isExpanded: showDealsSection,
+                    isHighlighted: highlightDeals,
                     onToggle: { showDealsSection.toggle() }
                 )
             }
@@ -307,7 +310,7 @@ struct CursorBenchRankingsView: View {
                         y: .value("Score", model.score)
                     )
                     .symbolSize(130)
-                    .foregroundStyle(Color.green.opacity(0.32))
+                    .foregroundStyle(Color(red: 0x2d / 255, green: 0xb8 / 255, blue: 0x4e / 255).opacity(0.32))
                 }
             }
             ForEach(plotted) { model in

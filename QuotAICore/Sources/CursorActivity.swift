@@ -20,7 +20,14 @@ public struct CursorAgentTurn: Codable, Equatable, Sendable, Identifiable {
     public var routingReason: String?
     public var conversationID: String?
 
-    public var isOutsideCursorBilling: Bool { routingReason == "byok-connect-routed" }
+    /// Exact own-key routing evidence excludes named models from Cursor pools.
+    /// The `default`/`auto` pool stays Cursor-billed even when a turn carries
+    /// `byok-connect-routed` via Connect fallback, so it is never outside.
+    public var isOutsideCursorBilling: Bool {
+        guard routingReason == "byok-connect-routed" else { return false }
+        let model = modelID?.lowercased()
+        return model != "auto" && model != "default"
+    }
 
     public var id: String { generationUUID }
 
@@ -366,14 +373,20 @@ public enum CursorDiscrepancyReconciler {
         turns: [CursorAgentTurn],
         snapshots: [CursorMeterSnapshot],
         billingChecks: [String: CursorBillingCheck] = [:],
+        freeDeals: [CursorModelDeal] = [],
         now: Date = Date(),
         graceWindow: TimeInterval = graceWindow,
         plateauLookback: TimeInterval = plateauLookback,
         unattributedLookback: TimeInterval = unattributedLookback
     ) -> [CursorDiscrepancyEvent] {
-        // External-key activity neither expects a Cursor quota debit nor explains one.
+        // External-key, verified-free and active-deal activity neither
+        // expects a Cursor quota debit nor explains one.
         let orderedTurns = turns.filter { turn in
             guard !turn.isOutsideCursorBilling else { return false }
+            if let modelID = turn.modelID,
+               CursorModelDealMatcher.deal(forModelID: modelID, in: freeDeals, now: now) != nil {
+                return false
+            }
             let check = billingChecks[turn.generationUUID]
             return !(check?.status == .nonChargeable && check?.covers(turn) == true)
         }.sorted { $0.timestamp < $1.timestamp }
@@ -399,8 +412,12 @@ public enum CursorDiscrepancyReconciler {
         }
 
         var events: [CursorDiscrepancyEvent] = []
+        // Turns longer than the billing planner bound can never be verified,
+        // so they stay pending instead of being classified from a flat meter.
         for turn in orderedTurns
             where !matchedTurnIDs.contains(turn.generationUUID)
+                && (turn.endedAt ?? turn.timestamp).timeIntervalSince(turn.timestamp)
+                    + 2 * CursorUsageBilling.timestampTolerance <= CursorUsageBilling.maxWindowDuration
                 && orderedSnapshots.contains(where: {
                     $0.timestamp <= turn.timestamp && $0.percentUsed(for: turn.meter) != nil
                 })

@@ -179,7 +179,7 @@ struct CursorBenchFavoriteRow: View {
             .foregroundStyle(.white)
             .padding(.horizontal, 5)
             .padding(.vertical, 1)
-            .background(Capsule().fill(Color(red: 0x34 / 255, green: 0xc7 / 255, blue: 0x59 / 255)))
+            .background(Capsule().fill(Color(red: 0x2d / 255, green: 0xb8 / 255, blue: 0x4e / 255)))
             .layoutPriority(2)
     }
 

@@ -96,6 +96,8 @@ struct HistoryChartWell: View {
     private static let discSelectedOpacity = 0.34
     private static let resetSoftOpacity = 0.12
     private static let resetSelectedOpacity = 0.34
+    /// Neutral wash for the superseded scheduled remainder after a new window starts.
+    private static let remainderOpacity = 0.08
     /// Live disc min band width (~1.5pt) floored as elapsed-% for History (no plotW).
     private static let discMinElapsedSpan = 1.5
     private struct ZoomBrushSelection: Equatable {
@@ -292,10 +294,19 @@ struct HistoryChartWell: View {
                 }
             }
             if history.mode == .history {
-                ForEach(historyEarlyResetSpans, id: \.id) { span in
+                ForEach(historySupersededRemainderSpans, id: \.id) { span in
                     RectangleMark(
                         xStart: .value("New window start", span.lo),
                         xEnd: .value("Old scheduled end", span.hi),
+                        yStart: .value("Bottom", 0.0),
+                        yEnd: .value("Top", 100.0)
+                    )
+                    .foregroundStyle(Color.primary.opacity(Self.remainderOpacity))
+                }
+                ForEach(historyResetBoundarySpans, id: \.id) { span in
+                    RectangleMark(
+                        xStart: .value("Reset boundary start", span.lo),
+                        xEnd: .value("Reset boundary end", span.hi),
                         yStart: .value("Bottom", 0.0),
                         yEnd: .value("Top", 100.0)
                     )
@@ -325,6 +336,15 @@ struct HistoryChartWell: View {
                         .foregroundStyle(Self.discColor.opacity(Self.discSoftOpacity))
                     }
                 case .resets:
+                    ForEach(historySupersededRemainderSpans, id: \.id) { span in
+                        RectangleMark(
+                            xStart: .value("New window start", span.lo),
+                            xEnd: .value("Old scheduled end", span.hi),
+                            yStart: .value("Bottom", 0.0),
+                            yEnd: .value("Top", 100.0)
+                        )
+                        .foregroundStyle(Color.primary.opacity(Self.remainderOpacity))
+                    }
                     ForEach(eventsSoftResetSpans, id: \.id) { span in
                         RectangleMark(
                             xStart: .value("Reset start", span.lo),
@@ -520,7 +540,7 @@ struct HistoryChartWell: View {
                         .padding(.top, plotRect.minY + 8)
 
                     if let hoverElapsed, zoomBrush == nil,
-                       !hoverReadings(at: hoverElapsed).isEmpty {
+                       !hoverReadings(at: hoverElapsed).isEmpty || hoverWindowDate(at: hoverElapsed) != nil {
                         placedHistoryTipView(
                             in: geo.size,
                             plotRect: plotRect,
@@ -798,19 +818,26 @@ struct HistoryChartWell: View {
         let values = hoverReadings(at: elapsed)
         let readings = tipWhenReadings(atElapsed: elapsed, meterIDs: values.map(\.window.id.meter))
         let discCluster = hoverDiscCluster(at: elapsed)
+        let windowDate = hoverWindowDate(at: elapsed)
 
         return VStack(alignment: .leading, spacing: 0) {
             Text("Elapsed \(Int(elapsed.rounded()))%")
                 .foregroundStyle(.secondary.opacity(0.85))
                 .padding(.bottom, 4)
 
-            VStack(alignment: .leading, spacing: 2) {
-                ForEach(Array(readings.enumerated()), id: \.offset) { _, reading in
-                    Text(formatWhenReading(reading))
+            if let windowDate {
+                Text(formatHoverWindowDate(windowDate))
+                    .foregroundStyle(.secondary)
+                    .padding(.bottom, 4)
+            } else if !readings.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(Array(readings.enumerated()), id: \.offset) { _, reading in
+                        Text(formatWhenReading(reading))
+                    }
                 }
+                .foregroundStyle(.secondary)
+                .padding(.bottom, 4)
             }
-            .foregroundStyle(.secondary)
-            .padding(.bottom, 4)
 
             ForEach(values) { row in
                 let usage = String(format: row.approximate ? "%.1f%%" : "%.2f%%", row.used)
@@ -981,6 +1008,26 @@ struct HistoryChartWell: View {
             return "\(family.tipPrefix) \(body)"
         }
         return body
+    }
+
+    /// Calendar date at the hovered elapsed % of the single displayed curve's window
+    /// (History / Events / detached chart), from its reported start/end. Nil in
+    /// Compare mode, where each family keeps its own when-reading row.
+    private func hoverWindowDate(at elapsed: Double) -> Date? {
+        guard history.displayedCurves.count == 1,
+              let curve = history.displayedCurves.first,
+              let window = history.window(curve.window) else { return nil }
+        let end = window.end ?? window.trace?.last.timestamp
+        guard let end, end > window.id.start else { return nil }
+        let fraction = min(max(elapsed / 100, 0), 1)
+        return window.id.start.addingTimeInterval(fraction * end.timeIntervalSince(window.id.start))
+    }
+
+    private func formatHoverWindowDate(_ date: Date) -> String {
+        let day = date.formatted(.dateTime.day().month(.abbreviated))
+        let time = date.formatted(.dateTime.hour().minute())
+        let ago = PaceHistoryTipPresentation.relativeAgo(from: date, to: Date())
+        return "\(day), \(time) · \(ago)"
     }
 
     private func shortName(for window: HistoryWindow) -> String {
@@ -1155,17 +1202,29 @@ struct HistoryChartWell: View {
             guard event.meterId == window.id.meter,
                   history.windowMatching(periodStart: event.periodStart, meter: event.meterId)?.id == window.id
             else { return nil }
-            guard let span = event.elapsedSpan else { return nil }
-            return (event.id, span.lo, max(span.hi, span.lo + Self.discMinElapsedSpan))
+            guard let span = history.resetBoundaryDisplaySpan(event, in: window) else { return nil }
+            return (event.id, span.lo, span.hi)
         }
     }
 
-    private var historyEarlyResetSpans: [(id: String, lo: Double, hi: Double)] {
+    /// Short amber boundary bands for early-window resets on the browsed curve (History mode).
+    private var historyResetBoundarySpans: [(id: String, lo: Double, hi: Double)] {
         guard let window = history.browsedWindow.flatMap({ history.window($0) }) else { return [] }
         return eventsResets.compactMap { event in
             guard case .earlyWindow = event, event.meterId == window.id.meter,
                   history.windowMatching(periodStart: event.periodStart, meter: event.meterId)?.id == window.id,
-                  let span = event.elapsedSpan else { return nil }
+                  let span = history.resetBoundaryDisplaySpan(event, in: window) else { return nil }
+            return (event.id, span.lo, span.hi)
+        }
+    }
+
+    /// Grey superseded remainders (new start → old scheduled end) on the browsed curve.
+    private var historySupersededRemainderSpans: [(id: String, lo: Double, hi: Double)] {
+        guard let window = history.browsedWindow.flatMap({ history.window($0) }) else { return [] }
+        return eventsResets.compactMap { event in
+            guard event.meterId == window.id.meter,
+                  history.windowMatching(periodStart: event.periodStart, meter: event.meterId)?.id == window.id,
+                  let span = event.remainderSpan else { return nil }
             return (event.id, span.lo, span.hi)
         }
     }
@@ -1948,7 +2007,7 @@ struct HistoryChartWell: View {
             }
             .accessibilityElement(children: .contain)
             if window.earlyReset != nil {
-                Text("Shaded: old scheduled time after the new window started.")
+                Text("Gray: scheduled remainder after the new window started · amber: reset boundary.")
                     .foregroundStyle(.secondary)
             }
             let windows = history.browsingAllSeries
