@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The Cursor card header gains a bright green tag button beside **Favourites**/**Rankings** while a model deal is active. Clicking it marks the deal seen and shows its card above the quota bars in the same deal-row format as Rankings (tag icon, family pill, effort score range, plus how long the offer still runs beside its “Free until …” badge); click again to hide it. The icon dims once every active deal has been seen — no background while its card is hidden, and hovering flips its colors to the opposite state — until a new deal arrives.
+- Every panel notice gains a small **Dismiss** button on its text line. Dismissing hides that exact notice instance for good (persisted across relaunches), while a new discrepancy, quota reset or model deal still appears; dismissing the latest discrepancy or reset does not fall through to older events.
+
+### Changed
+
+- Panel notices (discrepancy, model deal, resets and the like) now use 10pt text, matching the Cards timing row under the elapsed bar.
+
 ## 0.29.0 — 2026-12-10
 
 ### Added

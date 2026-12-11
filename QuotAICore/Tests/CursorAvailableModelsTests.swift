@@ -174,6 +174,49 @@ final class CursorAvailableModelsTests: XCTestCase {
         )
     }
 
+    func testFreeDurationTextParsesBadgeUntilDate() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 10) -> Date {
+            calendar.date(from: DateComponents(year: y, month: m, day: d, hour: h))!
+        }
+        let now = date(2026, 12, 10)
+        XCTAssertEqual(
+            CursorModelDealMatcher.freeDurationText(badgeLabel: "Free until Dec 15", now: now, calendar: calendar),
+            "5 days left"
+        )
+        XCTAssertEqual(
+            CursorModelDealMatcher.freeDurationText(badgeLabel: "Free until Dec 11", now: now, calendar: calendar),
+            "1 day left"
+        )
+        XCTAssertEqual(
+            CursorModelDealMatcher.freeDurationText(badgeLabel: "Free until Dec 10", now: now, calendar: calendar),
+            "Last day"
+        )
+        // Day/month already past rolls to next year: Dec 28 → Jan 5 is 8 days.
+        XCTAssertEqual(
+            CursorModelDealMatcher.freeDurationText(badgeLabel: "Free until Jan 5", now: date(2026, 12, 28), calendar: calendar),
+            "8 days left"
+        )
+        // Explicit year is honoured; an explicit past year gives no duration.
+        XCTAssertEqual(
+            CursorModelDealMatcher.freeDurationText(badgeLabel: "Free until Dec 25, 2026", now: now, calendar: calendar),
+            "15 days left"
+        )
+        XCTAssertNil(
+            CursorModelDealMatcher.freeDurationText(badgeLabel: "Free until Dec 9, 2026", now: now, calendar: calendar)
+        )
+        // Time-aware label on the final day.
+        XCTAssertEqual(
+            CursorModelDealMatcher.freeDurationText(badgeLabel: "Free until Dec 10 at 5:00 PM", now: now, calendar: calendar),
+            "Free · ends today"
+        )
+        // No recognisable date: the verbatim badge text stands alone.
+        XCTAssertNil(
+            CursorModelDealMatcher.freeDurationText(badgeLabel: "Free weekend", now: now, calendar: calendar)
+        )
+    }
+
     func testPendingDealsRetryUntilNotifiedAndForgetEndedDeals() {
         let deal = CursorModelDeal(modelName: "muse-ember-1.1", displayName: "Muse Ember 1.1", badgeLabel: "Free until Dec 15")
 
@@ -195,6 +238,38 @@ final class CursorAvailableModelsTests: XCTestCase {
         XCTAssertEqual(
             CursorAvailableModels.retainedNotifiedSignatures(active: [deal], notifiedSignatures: [deal.signature, "stale|gone"]),
             [deal.signature]
+        )
+    }
+
+    func testUnseenDealsStayBrightUntilSeenAndForgetEndedDeals() {
+        let emberDeal = CursorModelDeal(modelName: "muse-ember-1.1", displayName: "Muse Ember 1.1", badgeLabel: "Free until Dec 15")
+        let grokDeal = CursorModelDeal(modelName: "grok-4.7", displayName: "Grok 4.7", badgeLabel: "Free weekend")
+
+        // Nothing seen yet: every active deal keeps the button bright.
+        XCTAssertEqual(
+            CursorAvailableModels.unseenDeals(active: [emberDeal, grokDeal], seenSignatures: []),
+            [emberDeal, grokDeal]
+        )
+        // First click marks the then-active deals seen; a later deal is unseen.
+        XCTAssertEqual(
+            CursorAvailableModels.unseenDeals(
+                active: [emberDeal, grokDeal], seenSignatures: [emberDeal.signature]),
+            [grokDeal]
+        )
+        XCTAssertEqual(
+            CursorAvailableModels.unseenDeals(
+                active: [emberDeal], seenSignatures: [emberDeal.signature]),
+            []
+        )
+        // Ended deals are pruned, so a returning deal turns bright again.
+        XCTAssertEqual(
+            CursorAvailableModels.retainedSeenSignatures(active: [], seenSignatures: [emberDeal.signature]),
+            []
+        )
+        XCTAssertEqual(
+            CursorAvailableModels.retainedSeenSignatures(
+                active: [emberDeal], seenSignatures: [emberDeal.signature, "stale|gone"]),
+            [emberDeal.signature]
         )
     }
 

@@ -19,6 +19,7 @@ struct MenuBarWindowPanel: View {
     @AppStorage("menuPinDensity") private var menuPinDensity: MenuPinDensity = .compact
     @AppStorage("quotaView") private var quotaView: QuotaViewLayout = .cards
     @AppStorage("showPaceChart") private var showPaceChart = true
+    @AppStorage(PanelNoticeDismissals.storageKey) private var dismissedPanelNoticesRaw = ""
     /// Meter-avatar chart filter (solo → hide → all). Lives on the panel so chart remounts keep it.
     @State private var refreshAllHovered = false
     @State private var refreshAllVisualSpinning = false
@@ -754,51 +755,118 @@ struct MenuBarWindowPanel: View {
             )
     }
 
+    // MARK: - Notice dismissal
+
+    private var dismissedPanelNotices: Set<String> {
+        Set(dismissedPanelNoticesRaw.split(separator: "\n").map(String.init))
+    }
+
+    private func isDismissed(_ signature: String) -> Bool {
+        PanelNoticeDismissals.isDismissed(signature, dismissed: dismissedPanelNotices)
+    }
+
+    private func dismissPanelNotice(_ signature: String) {
+        dismissedPanelNoticesRaw = PanelNoticeDismissals.adding(signature, to: dismissedPanelNotices)
+            .sorted()
+            .joined(separator: "\n")
+    }
+
+    private var authNoticeSignature: String? {
+        store.authError.map {
+            PanelNoticeDismissals.textNotice(
+                kind: "auth",
+                title: $0,
+                body: "Sign in again or paste a token in Settings."
+            )
+        }
+    }
+
+    private var refreshFailureNoticeSignature: String? {
+        failedRefreshProviders.isEmpty ? nil : PanelNoticeDismissals.textNotice(
+            kind: "refreshFailure",
+            title: RefreshFailureNotice.title(cursorGrokMessage: store.refreshError),
+            body: RefreshFailureNotice.body(providers: failedRefreshProviders)
+        )
+    }
+
+    private var modelDealNoticeSignature: String {
+        PanelNoticeDismissals.modelDeals(signatures: store.cursorModelDeals.map(\.signature))
+    }
+
+    private var blockedNoticeSignature: String {
+        PanelNoticeDismissals.textNotice(
+            kind: "blocked",
+            title: "Included usage blocked",
+            body: "Included usage is currently blocked by Codex."
+        )
+    }
+
+    private var showsAuthNotice: Bool {
+        guard let signature = authNoticeSignature else { return false }
+        return !isDismissed(signature)
+    }
+
+    private var showsRefreshFailureNotice: Bool {
+        guard store.authError == nil,
+              let signature = refreshFailureNoticeSignature else { return false }
+        return !isDismissed(signature)
+    }
+
     private var showsDiscrepancyNotice: Bool {
-        latestLiveDiscrepancy != nil
+        guard let event = latestLiveDiscrepancy else { return false }
+        return !isDismissed(PanelNoticeDismissals.discrepancy(event))
     }
 
     private var showsMidWindowResetNotice: Bool {
-        latestLiveMidWindowReset != nil
+        guard let reset = latestLiveMidWindowReset else { return false }
+        return !isDismissed(PanelNoticeDismissals.midWindowReset(eventID: reset.id))
     }
 
     private var showsModelDealNotice: Bool {
         store.cursorModelDealsEnabled && !store.cursorModelDeals.isEmpty
+            && !isDismissed(modelDealNoticeSignature)
+    }
+
+    private var showsBlockedNoticeVisible: Bool {
+        showsBlockedNotice && !isDismissed(blockedNoticeSignature)
     }
 
     private var showsNoticeStack: Bool {
-        store.authError != nil
-            || !failedRefreshProviders.isEmpty
+        showsAuthNotice
+            || showsRefreshFailureNotice
             || showsDiscrepancyNotice
             || showsModelDealNotice
             || showsMidWindowResetNotice
-            || (showsBlockedNotice && quotaView == .list)
+            || (showsBlockedNoticeVisible && quotaView == .list)
     }
 
     @ViewBuilder
     private var noticeStack: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let auth = store.authError {
+            if let auth = store.authError, showsAuthNotice, let signature = authNoticeSignature {
                 panelNotice(
                     title: auth,
                     when: "just now",
-                    body: "Sign in again or paste a token in Settings."
+                    body: "Sign in again or paste a token in Settings.",
+                    dismissalSignature: signature
                 )
-            } else if !failedRefreshProviders.isEmpty {
+            } else if showsRefreshFailureNotice, let signature = refreshFailureNoticeSignature {
                 panelNotice(
                     title: RefreshFailureNotice.title(cursorGrokMessage: store.refreshError),
                     when: "just now",
-                    body: RefreshFailureNotice.body(providers: failedRefreshProviders)
+                    body: RefreshFailureNotice.body(providers: failedRefreshProviders),
+                    dismissalSignature: signature
                 )
             }
 
-            if let event = latestLiveDiscrepancy {
+            if let event = latestLiveDiscrepancy, showsDiscrepancyNotice {
                 panelNotice(
                     title: "Cursor usage discrepancy",
                     when: discrepancyWhen(for: event),
                     body: discrepancyText(for: event),
                     action: { historyBrowser.openEvents(discrepancy: event) },
-                    accessibilityHint: "Opens History Events for this discrepancy"
+                    accessibilityHint: "Opens History Events for this discrepancy",
+                    dismissalSignature: PanelNoticeDismissals.discrepancy(event)
                 )
             }
 
@@ -810,25 +878,28 @@ struct MenuBarWindowPanel: View {
                         .map { "\($0.displayName) — \($0.badgeLabel)" }
                         .joined(separator: "\n"),
                     icon: "tag.fill",
-                    iconColor: .green
+                    iconColor: Color(red: 0x2d / 255, green: 0xb8 / 255, blue: 0x4e / 255),
+                    dismissalSignature: modelDealNoticeSignature
                 )
             }
 
-            if let reset = latestLiveMidWindowReset {
+            if let reset = latestLiveMidWindowReset, showsMidWindowResetNotice {
                 panelNotice(
                     title: "Mid-window quota reset",
                     when: midWindowResetWhen(for: reset),
                     body: midWindowResetText(for: reset),
                     action: { historyBrowser.openEvents(reset: reset) },
-                    accessibilityHint: "Opens History Events for this mid-window reset"
+                    accessibilityHint: "Opens History Events for this mid-window reset",
+                    dismissalSignature: PanelNoticeDismissals.midWindowReset(eventID: reset.id)
                 )
             }
 
-            if showsBlockedNotice {
+            if showsBlockedNoticeVisible {
                 panelNotice(
                     title: "Included usage blocked",
                     when: "just now",
-                    body: "Included usage is currently blocked by Codex."
+                    body: "Included usage is currently blocked by Codex.",
+                    dismissalSignature: blockedNoticeSignature
                 )
             }
         }
@@ -841,48 +912,98 @@ struct MenuBarWindowPanel: View {
         action: (() -> Void)? = nil,
         accessibilityHint: String? = nil,
         icon: String = "exclamationmark.triangle.fill",
-        iconColor: Color = .orange
+        iconColor: Color = .orange,
+        dismissalSignature: String
     ) -> some View {
-        let content = HStack(alignment: .top, spacing: 6) {
-            Image(systemName: icon)
-                .foregroundStyle(iconColor)
-                .padding(.top, 1)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(title)
-                        .font(.system(size: 11, weight: .semibold))
-                    Spacer(minLength: 8)
-                    Text(when)
-                        .font(.system(size: 11))
-                        .foregroundStyle(secondaryText)
-                        .multilineTextAlignment(.trailing)
-                }
-                Text(body)
-                    .font(.system(size: 11))
-                    .foregroundStyle(secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+        let header = HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(.system(size: 10, weight: .semibold))
+            Spacer(minLength: 8)
+            Text(when)
+                .font(.system(size: 10))
+                .foregroundStyle(secondaryText)
+                .multilineTextAlignment(.trailing)
             if action != nil {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(secondaryText)
-                    .padding(.top, 2)
             }
         }
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title). \(when). \(body)")
-
-        return Group {
+        let bodyText = Text(body)
+            .font(.system(size: 10))
+            .foregroundStyle(secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+        // Dismiss shares the body's line (trailing); the body yields width
+        // and wraps beside it. The History action therefore sits on the
+        // header and body separately — one wrapped button would nest the
+        // Dismiss button inside a button. The header button carries the
+        // combined accessibility label; the body button is mouse-only.
+        let headerContent = Group {
             if let action {
-                Button(action: action) { content }
+                Button(action: action) { header }
                     .buttonStyle(.plain)
+                    .contentShape(Rectangle())
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("\(title). \(when). \(body)")
                     .accessibilityHint(accessibilityHint ?? "Opens History Events")
                     .accessibilityAddTraits(.isButton)
             } else {
-                content
+                header
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("\(title). \(when). \(body)")
             }
+        }
+        let bodyRow = HStack(alignment: .top, spacing: 8) {
+            Group {
+                if let action {
+                    Button(action: action) { bodyText }
+                        .buttonStyle(.plain)
+                        .accessibilityHidden(true)
+                } else {
+                    bodyText
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            PanelNoticeDismissButton(noticeTitle: title, secondaryText: secondaryText) {
+                dismissPanelNotice(dismissalSignature)
+            }
+        }
+
+        return HStack(alignment: .top, spacing: 6) {
+            Image(systemName: icon)
+                .foregroundStyle(iconColor)
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: 2) {
+                headerContent
+                bodyRow
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// "Dismiss" affordance on a panel notice's text line: hides this notice
+    /// instance for good; future notices with a different signature still appear.
+    struct PanelNoticeDismissButton: View {
+        let noticeTitle: String
+        let secondaryText: Color
+        let action: () -> Void
+
+        @State private var isHovered = false
+
+        var body: some View {
+            Button(action: action) {
+                Text("Dismiss")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(isHovered ? Color.primary : secondaryText)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Color.primary.opacity(isHovered ? 0.08 : 0)))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .onHover { isHovered = $0 }
+            .help("Dismiss this notice")
+            .accessibilityLabel("Dismiss \(noticeTitle) notice")
         }
     }
 

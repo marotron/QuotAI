@@ -23,6 +23,8 @@ struct CursorBenchFavouritesView: View {
     /// Active Cursor picker deals (empty when detection is off); drives the
     /// Deals block and the green badge on matching favourite rows.
     var deals: [CursorModelDeal] = []
+    /// Bright Deals button first click: outline + expand the Deals block here.
+    var highlightDeals: Bool = false
 
     private static let tertiary = Color(red: 0x8e / 255, green: 0x8e / 255, blue: 0x93 / 255)
 
@@ -82,6 +84,7 @@ struct CursorBenchFavouritesView: View {
                     deals: deals,
                     scoreRanges: CursorModelDealMatcher.scoreRanges(for: deals, in: fixture.models),
                     isExpanded: showDealsSection,
+                    isHighlighted: highlightDeals,
                     onToggle: { showDealsSection.toggle() }
                 )
             }
