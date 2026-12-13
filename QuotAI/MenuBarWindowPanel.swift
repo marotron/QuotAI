@@ -774,7 +774,7 @@ struct MenuBarWindowPanel: View {
     private var authNoticeSignature: String? {
         store.authError.map {
             PanelNoticeDismissals.textNotice(
-                kind: "auth",
+                kind: "auth-\(store.authOutageID)",
                 title: $0,
                 body: "Sign in again or paste a token in Settings."
             )
@@ -848,7 +848,10 @@ struct MenuBarWindowPanel: View {
                     title: auth,
                     when: "just now",
                     body: "Sign in again or paste a token in Settings.",
-                    dismissalSignature: signature
+                    dismissalSignature: signature,
+                    auxButtonTitle: "Re-auth",
+                    auxButtonAction: { Task { await store.reauthFromCursor() } },
+                    auxButtonHelp: "Re-auth from Cursor"
                 )
             } else if showsRefreshFailureNotice, let signature = refreshFailureNoticeSignature {
                 panelNotice(
@@ -913,7 +916,10 @@ struct MenuBarWindowPanel: View {
         accessibilityHint: String? = nil,
         icon: String = "exclamationmark.triangle.fill",
         iconColor: Color = .orange,
-        dismissalSignature: String
+        dismissalSignature: String,
+        auxButtonTitle: String? = nil,
+        auxButtonAction: (() -> Void)? = nil,
+        auxButtonHelp: String? = nil
     ) -> some View {
         let header = HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title)
@@ -964,6 +970,20 @@ struct MenuBarWindowPanel: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if let auxButtonTitle, let auxButtonAction {
+                Button(action: auxButtonAction) {
+                    Text(auxButtonTitle)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(secondaryText)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Color.primary.opacity(0.08)))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help(auxButtonHelp ?? auxButtonTitle)
+                .accessibilityLabel(auxButtonHelp ?? auxButtonTitle)
+            }
             PanelNoticeDismissButton(noticeTitle: title, secondaryText: secondaryText) {
                 dismissPanelNotice(dismissalSignature)
             }

@@ -89,11 +89,18 @@ targets:
     sources:
       - QuotAICore/Tests
       - QuotAI/AppearanceSurfaces.swift
+      - QuotAI/CursorConnectClient.swift
+      - QuotAI/CursorSafeStorageKey.swift
+      - QuotAI/CursorSessionRecovery.swift
+      - QuotAI/CursorVscdbImporter.swift
+      - QuotAI/EmailAlertService.swift
+      - QuotAI/KeychainStore.swift
       - QuotAI/CursorLogActivityReader.swift
       - QuotAI/CursorUsageBillingClient.swift
       - QuotAI/CursorAvailableModelsClient.swift
     dependencies:
       - target: QuotAICore
+      - sdk: libsqlite3.tbd
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.marotron.QuotAICoreTests

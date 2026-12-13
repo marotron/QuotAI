@@ -44,8 +44,20 @@ final class CursorAvailableModelsTests: XCTestCase {
 
         let snapshot = CursorCatalogSnapshot.make(models: models, fetchedAt: Date(timeIntervalSince1970: 100))
         XCTAssertEqual(snapshot.activeDeals, [
-            CursorModelDeal(modelName: "muse-ember-1.1", displayName: "Muse Ember 1.1", badgeLabel: "Free until Dec 15"),
+            CursorModelDeal(modelName: "muse-ember-1.1", displayName: "Muse Ember 1.1", badgeLabel: "Free until Dec 15", observedAt: snapshot.fetchedAt),
         ])
+    }
+
+    func testObservedDealDoesNotRollForwardAfterExpiry() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let observed = calendar.date(from: DateComponents(year: 2026, month: 12, day: 11))!
+        let expired = calendar.date(from: DateComponents(year: 2026, month: 12, day: 16))!
+        let deal = CursorModelDeal(modelName: "model", displayName: "Model",
+                                   badgeLabel: "Free until Dec 15", observedAt: observed)
+        XCTAssertTrue(CursorModelDealMatcher.isActiveFreeDeal(deal, now: observed, calendar: calendar))
+        XCTAssertFalse(CursorModelDealMatcher.isActiveFreeDeal(deal, now: expired, calendar: calendar))
+        XCTAssertNil(CursorModelDealMatcher.earliestFreeDeadlineSeconds(in: [deal], now: expired, calendar: calendar))
     }
 
     func testParseStringVariantSpellings() throws {
@@ -181,39 +193,112 @@ final class CursorAvailableModelsTests: XCTestCase {
             calendar.date(from: DateComponents(year: y, month: m, day: d, hour: h))!
         }
         let now = date(2026, 12, 10)
+        // More than 24h to the deadline: days + hours only. Day-only
+        // labels end at local end-of-day (Dec 16, 00:00 for "Dec 15").
         XCTAssertEqual(
             CursorModelDealMatcher.freeDurationText(badgeLabel: "Free until Dec 15", now: now, calendar: calendar),
-            "5 days left"
+            "5d 14h left"
         )
+        // Below 24h: hours + minutes, then minutes alone under an hour.
         XCTAssertEqual(
             CursorModelDealMatcher.freeDurationText(badgeLabel: "Free until Dec 11", now: now, calendar: calendar),
-            "1 day left"
+            "1d 14h left"
         )
         XCTAssertEqual(
             CursorModelDealMatcher.freeDurationText(badgeLabel: "Free until Dec 10", now: now, calendar: calendar),
-            "Last day"
+            "14h left"
         )
-        // Day/month already past rolls to next year: Dec 28 → Jan 5 is 8 days.
+        XCTAssertEqual(
+            CursorModelDealMatcher.freeDurationText(badgeLabel: "Free until Dec 10 at 10:45 AM", now: now, calendar: calendar),
+            "45m left"
+        )
+        // Day/month already past rolls to next year: Dec 28 → Jan 5 end-of-day.
         XCTAssertEqual(
             CursorModelDealMatcher.freeDurationText(badgeLabel: "Free until Jan 5", now: date(2026, 12, 28), calendar: calendar),
-            "8 days left"
+            "8d 14h left"
         )
         // Explicit year is honoured; an explicit past year gives no duration.
         XCTAssertEqual(
             CursorModelDealMatcher.freeDurationText(badgeLabel: "Free until Dec 25, 2026", now: now, calendar: calendar),
-            "15 days left"
+            "15d 14h left"
         )
         XCTAssertNil(
             CursorModelDealMatcher.freeDurationText(badgeLabel: "Free until Dec 9, 2026", now: now, calendar: calendar)
         )
-        // Time-aware label on the final day.
+        // Time-aware label counts down to its own time; once that time
+        // has passed today there is no countdown left to show.
         XCTAssertEqual(
             CursorModelDealMatcher.freeDurationText(badgeLabel: "Free until Dec 10 at 5:00 PM", now: now, calendar: calendar),
-            "Free · ends today"
+            "7h left"
+        )
+        XCTAssertNil(
+            CursorModelDealMatcher.freeDurationText(badgeLabel: "Free until Dec 10 at 9:00 AM", now: now, calendar: calendar)
         )
         // No recognisable date: the verbatim badge text stands alone.
         XCTAssertNil(
             CursorModelDealMatcher.freeDurationText(badgeLabel: "Free weekend", now: now, calendar: calendar)
+        )
+    }
+
+    func testEarliestFreeDeadlineSecondsPicksEarliestFutureDeadline() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 10) -> Date {
+            calendar.date(from: DateComponents(year: y, month: m, day: d, hour: h))!
+        }
+        let now = date(2026, 12, 10)
+        func deal(_ badge: String) -> CursorModelDeal {
+            CursorModelDeal(modelName: "muse-ember-1.1", displayName: "Muse Ember 1.1", badgeLabel: badge)
+        }
+        // Earliest wins (Dec 12, 17:00 = 2d 7h from Dec 10, 10:00); undated and
+        // explicit-past badges are ignored.
+        let seconds = CursorModelDealMatcher.earliestFreeDeadlineSeconds(
+            in: [
+                deal("Free until Dec 15"),
+                deal("Free weekend"),
+                deal("Free until Dec 9, 2026"),
+                deal("Free until Dec 12 at 5:00 PM"),
+            ],
+            now: now, calendar: calendar)
+        XCTAssertEqual(seconds ?? -1, 2 * 86_400 + 7 * 3_600, accuracy: 0.001)
+        // Nothing parseable in the future → no deal column.
+        XCTAssertNil(CursorModelDealMatcher.earliestFreeDeadlineSeconds(
+            in: [deal("Free weekend"), deal("Free until Dec 9, 2026")], now: now, calendar: calendar))
+        XCTAssertNil(CursorModelDealMatcher.earliestFreeDeadlineSeconds(in: [], now: now, calendar: calendar))
+    }
+
+    func testFreeDeadlineTextNamesPreciseLocalDeadline() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 10) -> Date {
+            calendar.date(from: DateComponents(year: y, month: m, day: d, hour: h))!
+        }
+        let now = date(2026, 12, 10)
+        // Day-only: local end-of-day, year omitted while it matches now's.
+        XCTAssertEqual(
+            CursorModelDealMatcher.freeDeadlineText(badgeLabel: "Free until Dec 15", now: now, calendar: calendar),
+            "Free until 15 Dec, 23:59"
+        )
+        XCTAssertEqual(
+            CursorModelDealMatcher.freeDeadlineText(badgeLabel: "Free until Dec 25, 2026", now: now, calendar: calendar),
+            "Free until 25 Dec, 23:59"
+        )
+        // Time-aware: the badge's own time, in 24-hour form.
+        XCTAssertEqual(
+            CursorModelDealMatcher.freeDeadlineText(badgeLabel: "Free until Dec 10 at 5:00 PM", now: now, calendar: calendar),
+            "Free until 10 Dec, 17:00"
+        )
+        // Rolled into next year: the year appears.
+        XCTAssertEqual(
+            CursorModelDealMatcher.freeDeadlineText(badgeLabel: "Free until Jan 5", now: date(2026, 12, 28), calendar: calendar),
+            "Free until 5 Jan 2027, 23:59"
+        )
+        // Past dates and undated badges have no precise deadline to name.
+        XCTAssertNil(
+            CursorModelDealMatcher.freeDeadlineText(badgeLabel: "Free until Dec 9, 2026", now: now, calendar: calendar)
+        )
+        XCTAssertNil(
+            CursorModelDealMatcher.freeDeadlineText(badgeLabel: "Free weekend", now: now, calendar: calendar)
         )
     }
 

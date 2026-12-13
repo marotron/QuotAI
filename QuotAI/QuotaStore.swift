@@ -23,8 +23,9 @@ final class QuotaStore: ObservableObject {
     @Published var cursorModels = QuotaMeter(name: "Cursor Models")
     @Published var otherModels = QuotaMeter(name: "Other Models", isUnavailable: true)
     @Published var grokBot = QuotaMeter(name: "Grok Bot", isUnavailable: true)
-    /// Sign-in failure. Replaces the menu-bar icon until re-auth works.
+    /// Sign-in failure. Greys the Cursor/Grok menu-bar dials until re-auth works.
     @Published var authError: String?
+    private(set) var authOutageID = UUID()
     /// Last fetch failed. Shown in the menu; the rings stay up with the previous meters.
     @Published var refreshError: String?
     /// Keep each family's last failed reading distinct across scoped refreshes and retries.
@@ -46,7 +47,11 @@ final class QuotaStore: ObservableObject {
     /// Current billing-period detector events, published for the panel.
     @Published private(set) var cursorDiscrepancyEvents: [CursorDiscrepancyEvent] = []
     /// Active Cursor catalog deal badges from the last successful check, for the panel.
-    @Published private(set) var cursorModelDeals: [CursorModelDeal] = []
+    @Published private var catalogDeals: [CursorModelDeal] = []
+    private var withdrawnDeals: [CursorModelDeal] = []
+    var cursorModelDeals: [CursorModelDeal] {
+        catalogDeals.filter { CursorModelDealMatcher.isActiveFreeDeal($0, now: displayClock) }
+    }
     /// Mid-window used-% cliff events (detect → persist → surface only).
     @Published private(set) var midWindowQuotaResetEvents: [MidWindowQuotaResetEvent] = []
     /// Overlapping Codex weekly schedules, with evidence kept distinct from certainty.
@@ -69,7 +74,6 @@ final class QuotaStore: ObservableObject {
         private let isPreview: Bool
     #endif
 
-    private var didAttemptAuthFailureReimport = false
     private var pollTimer: Timer?
     private var displayClockTimer: Timer?
     private var pollActivity: NSObjectProtocol?
@@ -346,14 +350,16 @@ final class QuotaStore: ObservableObject {
     }
 
     init() {
-        codex = CodexQuotaStore()
+        let preview = PreviewEnvironment.isRunningForPreviews
+        let temporary = preview ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString) : nil
+        codex = CodexQuotaStore(preview: preview)
         #if PANEL_PREVIEW
             isPreview = false
         #endif
-        paceHistoryStore = PaceHistorySampleStore()
-        fiveHourWeeklyRatioStore = CodexFiveHourWeeklyRatioStore()
-        windowObservationStore = CodexWindowObservationStore()
-        midWindowQuotaResetStore = MidWindowQuotaResetStore()
+        paceHistoryStore = PaceHistorySampleStore(fileURL: temporary?.appendingPathComponent(PaceHistorySampleStore.defaultFileURL.lastPathComponent) ?? PaceHistorySampleStore.defaultFileURL)
+        fiveHourWeeklyRatioStore = CodexFiveHourWeeklyRatioStore(fileURL: temporary?.appendingPathComponent(CodexFiveHourWeeklyRatioStore.defaultFileURL.lastPathComponent) ?? CodexFiveHourWeeklyRatioStore.defaultFileURL)
+        windowObservationStore = CodexWindowObservationStore(fileURL: temporary?.appendingPathComponent(CodexWindowObservationStore.defaultFileURL.lastPathComponent) ?? CodexWindowObservationStore.defaultFileURL)
+        midWindowQuotaResetStore = MidWindowQuotaResetStore(fileURL: temporary?.appendingPathComponent(MidWindowQuotaResetStore.defaultFileURL.lastPathComponent) ?? MidWindowQuotaResetStore.defaultFileURL)
         _ = try? fiveHourWeeklyRatioStore.purgePeakZeroArtifacts()
         fiveHourWeeklyRatioRecords = fiveHourWeeklyRatioStore.records
         _ = try? midWindowQuotaResetStore.recoverRetainedHistory(from: paceHistoryStore)
@@ -365,9 +371,9 @@ final class QuotaStore: ObservableObject {
         try? midWindowQuotaResetStore.retain(matchingPeriods: resetPeriods.map { ($0.meterId, $0.accountID, $0.start) })
         midWindowQuotaResetEvents = midWindowQuotaResetStore.allEvents()
         codexEarlyWindowResets = midWindowQuotaResetStore.allWindowEvents()
-        cursorActivityStore = CursorActivityStore()
+        cursorActivityStore = CursorActivityStore(fileURL: temporary?.appendingPathComponent(CursorActivityStore.defaultFileURL.lastPathComponent) ?? CursorActivityStore.defaultFileURL)
         cursorLogActivityReader = CursorLogActivityReader()
-        catalogSnapshotStore = CursorCatalogSnapshotStore.applicationSupportStore()
+        catalogSnapshotStore = temporary.map { CursorCatalogSnapshotStore(directoryURL: $0) } ?? CursorCatalogSnapshotStore.applicationSupportStore()
         let stored = UserDefaults.standard.integer(forKey: Self.pollIntervalKey)
         pollIntervalMinutes = Self.pollIntervalChoices.contains(stored) ? stored : 10
         dynamicRefresh = UserDefaults.standard.bool(forKey: Self.dynamicRefreshKey)
@@ -382,7 +388,9 @@ final class QuotaStore: ObservableObject {
         cursorModelDealsEnabled = UserDefaults.standard.bool(forKey: Self.modelDealDetectionKey)
         cursorModelDealNotificationsEnabled = UserDefaults.standard.object(forKey: Self.modelDealNotificationsKey) == nil
             || UserDefaults.standard.bool(forKey: Self.modelDealNotificationsKey)
-        cursorModelDeals = catalogSnapshotStore.loadSnapshot()?.activeDeals ?? []
+        let savedCatalog = catalogSnapshotStore.loadSnapshot()
+        catalogDeals = savedCatalog?.activeDeals ?? []
+        withdrawnDeals = savedCatalog?.withdrawnDeals ?? []
         if discrepancyDetectionEnabled {
             cursorDiscrepancyEvents = cursorActivityStore.state.events
         }
@@ -399,8 +407,12 @@ final class QuotaStore: ObservableObject {
         codex.onHistorySample = { [weak self] windows, accountID, stamp in
             self?.recordCodexHistory(windows, accountID: accountID, at: stamp)
         }
-        startPolling(refreshNow: true)
-        startDisplayClock()
+        // Canvas previews host the real app: no polling, timers, credential
+        // reads or network while a preview is on screen (see PreviewEnvironment).
+        if !PreviewEnvironment.isRunningForPreviews {
+            startPolling(refreshNow: true)
+            startDisplayClock()
+        }
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -794,6 +806,10 @@ final class QuotaStore: ObservableObject {
                 isRefreshingAll = false
                 return
             }
+        #else
+            // Xcode Canvas previews (main app target): look only — never read
+            // credentials or touch the network from the preview host process.
+            guard !PreviewEnvironment.isRunningForPreviews else { return }
         #endif
         if scope == .all, includeCodex {
             guard !isRefreshingAll else { return }
@@ -807,7 +823,7 @@ final class QuotaStore: ObservableObject {
         guard !isRefreshing else { return }
         isRefreshing = true
         refreshingScope = scope
-        authError = nil
+        if authError == nil { authOutageID = UUID() }
         refreshError = nil
         defer {
             isRefreshing = false
@@ -816,10 +832,16 @@ final class QuotaStore: ObservableObject {
 
         do {
             try await fetchAndApply(scope: scope, forceReimport: forceReimport)
-        } catch CursorConnectClient.ClientError.unauthorized,
-                CursorConnectClient.ClientError.shouldLogout,
-                CursorConnectClient.ClientError.refreshFailed {
-            await handleAuthFailure(scope: scope)
+        } catch KeychainStore.StoreError.accessDenied {
+            authError = "Keychain access denied — allow the macOS prompt, then re-auth"
+        } catch CursorSessionRecovery.Failure.noSession {
+            authError = "No Cursor session found — re-auth or paste token"
+        } catch CursorVscdbImporter.ImportError.unreadableSession {
+            authError = "Could not open Cursor’s saved session — sign in again in Cursor"
+        } catch CursorVscdbImporter.ImportError.databaseUnavailable {
+            authError = "Could not read Cursor’s session database — re-auth or paste token"
+        } catch CursorSessionRecovery.Failure.rejectedSession {
+            authError = "Auth error — re-auth or paste token"
         } catch {
             refreshError = Self.refreshFailureMessage(error)
         }
@@ -866,7 +888,6 @@ final class QuotaStore: ObservableObject {
     }
 
     func reauthFromCursor() async {
-        didAttemptAuthFailureReimport = false
         await refresh(.all, forceReimport: true)
     }
 
@@ -885,42 +906,15 @@ final class QuotaStore: ObservableObject {
         )
         do {
             try KeychainStore.save(creds)
+            cursorSessionRecovery.discardUnsavedCredentials()
             authError = nil
             refreshError = nil
             Task { await self.refresh(.all) }
+        } catch KeychainStore.StoreError.accessDenied {
+            authError = "Keychain access denied — allow the macOS prompt, then re-auth"
         } catch {
             authError = "Could not save token"
         }
-    }
-
-    private func resolveCredentials(forceReimport: Bool) async throws -> QuotAIKeychain.Credentials {
-        try await Task.detached(priority: .userInitiated) {
-            try Self.readCredentials(forceReimport: forceReimport)
-        }.value
-    }
-
-    /// Keychain and Cursor SQLite access can block; never execute on the UI actor.
-    nonisolated private static func readCredentials(forceReimport: Bool) throws -> QuotAIKeychain.Credentials {
-        if !forceReimport, let existing = try KeychainStore.load(), !Self.containsSealedToken(existing) {
-            return existing
-        }
-        if let imported = try CursorVscdbImporter.importCredentials() {
-            try KeychainStore.save(imported)
-            return imported
-        }
-        if let existing = try KeychainStore.load(), !Self.containsSealedToken(existing) {
-            return existing
-        }
-        // Prior import may have saved sealed ciphertext; drop it so Re-auth can recover.
-        if (try? KeychainStore.load()).map(Self.containsSealedToken) == true {
-            try? KeychainStore.clear()
-        }
-        throw CursorConnectClient.ClientError.unauthorized
-    }
-
-    nonisolated private static func containsSealedToken(_ credentials: QuotAIKeychain.Credentials) -> Bool {
-        CursorSealedToken.isSealed(credentials.accessToken)
-            || CursorSealedToken.isSealed(credentials.refreshToken)
     }
 
     private func connectScope(for scope: RefreshScope) -> CursorConnectClient.FetchScope {
@@ -931,15 +925,13 @@ final class QuotaStore: ObservableObject {
         }
     }
 
+    private let cursorSessionRecovery = CursorSessionRecovery()
+
     private func fetchAndApply(scope: RefreshScope, forceReimport: Bool) async throws {
-        let credentials = try await resolveCredentials(forceReimport: forceReimport)
-        let result = try await CursorConnectClient.fetchMeters(
-            credentials: credentials,
-            scope: connectScope(for: scope)
-        )
-        try await Task.detached(priority: .userInitiated) {
-            try KeychainStore.save(result.credentials)
-        }.value
+        let fetchScope = connectScope(for: scope)
+        let result = try await cursorSessionRecovery.fetch(forceReimport: forceReimport) { credentials in
+            try await CursorConnectClient.fetchMeters(credentials: credentials, scope: fetchScope)
+        }
         let stamp = Date()
         var historyBatch: [PaceHistorySample] = []
         if let cursor = result.cursorModels {
@@ -982,14 +974,22 @@ final class QuotaStore: ObservableObject {
         failedQuotaFamilies.subtract(scope.paceFamilies)
         authError = nil
         refreshError = nil
-        didAttemptAuthFailureReimport = false
         restartPollingIfFireChanged()
+        schedulePaceAlertDelivery()
+    }
+
+    private var paceAlertDeliveryTask: Task<Void, Never>?
+
+    private func schedulePaceAlertDelivery() {
+        guard paceAlertDeliveryTask == nil else { return }
         let includeOther = UserDefaults.standard.object(forKey: "showOtherModels") as? Bool ?? true
-        await PaceAlertOrchestrator.handleSuccessfulRefresh(
-            cursor: cursorModels,
-            other: includeOther ? otherModels : nil,
-            grok: grokBot
-        )
+        let cursor = cursorModels
+        let other = includeOther ? otherModels : nil
+        let grok = grokBot
+        paceAlertDeliveryTask = Task { [weak self] in
+            defer { self?.paceAlertDeliveryTask = nil }
+            await PaceAlertOrchestrator.handleSuccessfulRefresh(cursor: cursor, other: other, grok: grok)
+        }
     }
 
     var codexHistoryObservations: [CodexWindowObservationRecord] {
@@ -1188,10 +1188,23 @@ final class QuotaStore: ObservableObject {
             }.value
             guard cursorModelDealsEnabled, !Task.isCancelled else { return }
             let previous = catalogSnapshotStore.loadSnapshot()
-            let snapshot = CursorCatalogSnapshot.make(models: models, fetchedAt: timestamp)
+            var snapshot = CursorCatalogSnapshot.make(models: models, fetchedAt: timestamp)
             let changes = CursorAvailableModels.changes(previous: previous, current: models)
+            let priorDeals = Dictionary(catalogDeals.map { ($0.signature, $0) }, uniquingKeysWith: { first, _ in first })
+            let currentDeals = snapshot.activeDeals
+            let currentSignatures = Set(currentDeals.map(\.signature))
+            withdrawnDeals += catalogDeals.filter { !currentSignatures.contains($0.signature) }.map {
+                var deal = $0
+                deal.withdrawnAt = timestamp
+                return deal
+            }
+            let retentionStart = cursorModels.periodStart ?? otherModels.periodStart ?? timestamp.addingTimeInterval(-45 * 86_400)
+            withdrawnDeals.removeAll { ($0.withdrawnAt ?? timestamp) < retentionStart }
+            catalogDeals = currentDeals.map { priorDeals[$0.signature] ?? $0 }
+            snapshot.dealObservations = catalogDeals
+            snapshot.withdrawnDeals = withdrawnDeals
             try? catalogSnapshotStore.saveSnapshot(snapshot)
-            cursorModelDeals = snapshot.activeDeals
+            let activeDeals = cursorModelDeals
 
             guard cursorModelDealNotificationsEnabled else { return }
             // Pending deals retry until delivery succeeds; the snapshot diff
@@ -1199,10 +1212,10 @@ final class QuotaStore: ObservableObject {
             // example, permission not yet granted at a background launch).
             var notified = Set(UserDefaults.standard.stringArray(forKey: Self.modelDealNotifiedSignaturesKey) ?? [])
             notified = CursorAvailableModels.retainedNotifiedSignatures(
-                active: snapshot.activeDeals, notifiedSignatures: notified
+                active: activeDeals, notifiedSignatures: notified
             )
             let pending = CursorAvailableModels.pendingDeals(
-                active: snapshot.activeDeals, notifiedSignatures: notified
+                active: activeDeals, notifiedSignatures: notified
             )
             let toNotify = pending.map {
                 CursorCatalogChange(kind: .dealStarted, modelName: $0.modelName, displayName: $0.displayName, badgeLabel: $0.badgeLabel)
@@ -1305,7 +1318,7 @@ final class QuotaStore: ObservableObject {
                 turns: recordedTurns,
                 snapshots: recordedSnapshots,
                 billingChecks: state.billingChecks,
-                freeDeals: cursorModelDeals,
+                freeDeals: cursorModelDealsEnabled ? catalogDeals + withdrawnDeals : [],
                 now: timestamp
             )
             let windows = CursorUsageBilling.windows(
@@ -1337,7 +1350,7 @@ final class QuotaStore: ObservableObject {
             state = cursorActivityStore.state
             let events = CursorDiscrepancyReconciler.reconcile(
                 turns: recordedTurns, snapshots: recordedSnapshots, billingChecks: state.billingChecks,
-                freeDeals: cursorModelDeals, now: timestamp
+                freeDeals: cursorModelDealsEnabled ? catalogDeals + withdrawnDeals : [], now: timestamp
             )
             let known = Set(state.events.map(\.notificationSignature))
             let newEvents = events.filter { !known.contains($0.notificationSignature) }
@@ -1372,29 +1385,6 @@ final class QuotaStore: ObservableObject {
         case .unattributedQuotaChange:
             return "\(meter) increased without a matching local activity record."
         }
-    }
-
-    /// One re-read of the Cursor session, then a real fetch. Calling `refresh` here
-    /// no-ops because this attempt is already in flight.
-    private func handleAuthFailure(scope: RefreshScope) async {
-        if !didAttemptAuthFailureReimport {
-            didAttemptAuthFailureReimport = true
-            if let imported = try? CursorVscdbImporter.importCredentials() {
-                try? KeychainStore.save(imported)
-                do {
-                    try await fetchAndApply(scope: scope, forceReimport: false)
-                    return
-                } catch CursorConnectClient.ClientError.unauthorized,
-                        CursorConnectClient.ClientError.shouldLogout,
-                        CursorConnectClient.ClientError.refreshFailed {
-                    // Fall through to the re-auth message.
-                } catch {
-                    refreshError = Self.refreshFailureMessage(error)
-                    return
-                }
-            }
-        }
-        authError = "Auth error — re-auth or paste token"
     }
 
     private static func refreshFailureMessage(_ error: Error) -> String {

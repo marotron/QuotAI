@@ -44,11 +44,14 @@ public struct CursorModelDeal: Codable, Equatable, Sendable {
     public var modelName: String
     public var displayName: String
     public var badgeLabel: String
+    public var observedAt: Date?
+    public var withdrawnAt: Date?
 
-    public init(modelName: String, displayName: String, badgeLabel: String) {
+    public init(modelName: String, displayName: String, badgeLabel: String, observedAt: Date? = nil) {
         self.modelName = modelName
         self.displayName = displayName
         self.badgeLabel = badgeLabel
+        self.observedAt = observedAt
     }
 
     public var signature: String {
@@ -100,6 +103,8 @@ public struct CursorCatalogSnapshot: Codable, Equatable, Sendable {
     }
 
     public var fetchedAt: Date
+    public var dealObservations: [CursorModelDeal]?
+    public var withdrawnDeals: [CursorModelDeal]?
     public var models: [Entry]
 
     public init(fetchedAt: Date, models: [Entry]) {
@@ -121,9 +126,10 @@ public struct CursorCatalogSnapshot: Codable, Equatable, Sendable {
     public var modelNames: Set<String> { Set(models.map(\.name)) }
 
     public var activeDeals: [CursorModelDeal] {
-        models.flatMap { entry in
+        if let dealObservations { return dealObservations }
+        return models.flatMap { entry in
             entry.badges.filter(\.isDeal).map {
-                CursorModelDeal(modelName: entry.name, displayName: entry.displayName, badgeLabel: $0.label)
+                CursorModelDeal(modelName: entry.name, displayName: entry.displayName, badgeLabel: $0.label, observedAt: fetchedAt)
             }
         }
         .sorted { $0.signature < $1.signature }
@@ -331,22 +337,73 @@ public enum CursorModelDealMatcher {
     }
 
     /// Remaining free period parsed from a picker badge label such as
-    /// "Free until Dec 15" or "Free until Dec 15, 2026 at 5:00 PM":
-    /// "5 days left" / "1 day left" / "Last day" / "Free · ends today".
-    /// Day/month only labels roll to next year when already past; labels
-    /// with an explicit past year, or without a recognisable date, give nil
-    /// and the verbatim badge text stands alone.
+    /// "Free until Dec 15" or "Free until Dec 15, 2026 at 5:00 PM", as a
+    /// countdown to the deadline instant: "5d 14h left" while more than a
+    /// day remains (days + hours only), then "14h left" / "45m left" below
+    /// that, via `RemainingTime.formatDetailed`. Day-only labels end at
+    /// local end-of-day — the same bound `isActiveFreeDeal` uses — and
+    /// roll to next year when already past. Labels with an explicit past
+    /// date/time, or without a recognisable date, give nil and the
+    /// verbatim badge text stands alone.
     public static func freeDurationText(
         badgeLabel: String, now: Date, calendar: Calendar = .current
     ) -> String? {
-        guard let parsed = expiry(in: badgeLabel, now: now, calendar: calendar) else { return nil }
-        let today = calendar.startOfDay(for: now)
-        let dayDiff = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: parsed.date)).day ?? -1
-        if dayDiff < 0 { return nil }
-        if dayDiff == 0 {
-            return parsed.hasTime && parsed.date > now ? "Free · ends today" : "Last day"
-        }
-        return dayDiff == 1 ? "1 day left" : "\(dayDiff) days left"
+        guard let parsed = parsedDeadline(in: badgeLabel, now: now, calendar: calendar),
+              parsed.deadline > now
+        else { return nil }
+        let remaining = RemainingTime.formatDetailed(seconds: parsed.deadline.timeIntervalSince(now))
+        return "\(remaining) left"
+    }
+
+    /// Precise deadline for tooltips and accessibility labels:
+    /// "Free until 15 Dec, 23:59" for day-only labels (local end-of-day),
+    /// the badge's own time for time-aware labels. The year appears only
+    /// when it differs from `now`'s year. Nil when the badge has no
+    /// recognisable future date.
+    public static func freeDeadlineText(
+        badgeLabel: String, now: Date, calendar: Calendar = .current
+    ) -> String? {
+        guard let parsed = parsedDeadline(in: badgeLabel, now: now, calendar: calendar),
+              parsed.deadline > now
+        else { return nil }
+        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: parsed.display)
+        guard let month = parts.month, (1...12).contains(month),
+              let day = parts.day, let hour = parts.hour, let minute = parts.minute
+        else { return nil }
+        let monthText = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                         "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month - 1]
+        let yearText = parts.year != calendar.component(.year, from: now) && parts.year != nil
+            ? " \(parts.year!)"
+            : ""
+        return "Free until \(day) \(monthText)\(yearText), \(hour):\(String(format: "%02d", minute))"
+    }
+
+    /// Seconds from `now` to the earliest parseable future deadline across
+    /// `deals`, for the menu-bar deal timeout beside the Cursor dial. Deals
+    /// without a recognisable future date (undated badges, explicit past
+    /// dates) are ignored; nil when no deal carries a deadline.
+    public static func earliestFreeDeadlineSeconds(
+        in deals: [CursorModelDeal], now: Date, calendar: Calendar = .current
+    ) -> TimeInterval? {
+        deals
+            .compactMap { parsedDeadline(in: $0.badgeLabel, now: $0.observedAt ?? now, calendar: calendar)?.deadline }
+            .filter { $0 > now }
+            .min()
+            .map { $0.timeIntervalSince(now) }
+    }
+
+    /// Deadline instant plus its display instant: the parsed instant for
+    /// time-aware labels; next local midnight (displayed as 23:59 on the
+    /// named day) for day-only labels.
+    private static func parsedDeadline(
+        in label: String, now: Date, calendar: Calendar
+    ) -> (deadline: Date, display: Date)? {
+        guard let parsed = expiry(in: label, now: now, calendar: calendar) else { return nil }
+        if parsed.hasTime { return (parsed.date, parsed.date) }
+        let startOfDay = calendar.startOfDay(for: parsed.date)
+        guard let nextMidnight = calendar.date(byAdding: .day, value: 1, to: startOfDay)
+        else { return nil }
+        return (nextMidnight, nextMidnight.addingTimeInterval(-60))
     }
 
     /// Whether a catalog deal still covers `now`. Presence in the latest
@@ -357,7 +414,8 @@ public enum CursorModelDealMatcher {
     public static func isActiveFreeDeal(
         _ deal: CursorModelDeal, now: Date, calendar: Calendar = .current
     ) -> Bool {
-        guard let parsed = expiry(in: deal.badgeLabel, now: now, calendar: calendar) else {
+        if let withdrawnAt = deal.withdrawnAt, now >= withdrawnAt { return false }
+        guard let parsed = expiry(in: deal.badgeLabel, now: deal.observedAt ?? now, calendar: calendar) else {
             let hasExplicitYear = (try? NSRegularExpression(pattern: #"\b20\d{2}\b"#))?
                 .firstMatch(
                     in: deal.badgeLabel,

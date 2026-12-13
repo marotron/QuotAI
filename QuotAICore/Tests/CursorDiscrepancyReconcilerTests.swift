@@ -405,7 +405,7 @@ final class CursorDiscrepancyReconcilerTests: XCTestCase {
         let deal = CursorModelDeal(
             modelName: "muse-ember-1.1",
             displayName: "Muse Ember 1.1",
-            badgeLabel: "Free until Dec 15, 2026 at 5:00 PM"
+            badgeLabel: "Free until Dec 15, 2026 at 5:00 PM", observedAt: now
         )
         let flat = [
             snapshot(offset: 0, cursor: 10, other: 10),

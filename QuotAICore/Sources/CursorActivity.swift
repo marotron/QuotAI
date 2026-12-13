@@ -384,7 +384,11 @@ public enum CursorDiscrepancyReconciler {
         let orderedTurns = turns.filter { turn in
             guard !turn.isOutsideCursorBilling else { return false }
             if let modelID = turn.modelID,
-               CursorModelDealMatcher.deal(forModelID: modelID, in: freeDeals, now: now) != nil {
+               CursorModelDealMatcher.deal(
+                   forModelID: modelID,
+                   in: freeDeals.filter { $0.observedAt.map { $0 <= turn.timestamp } ?? false },
+                   now: turn.timestamp
+               ) != nil {
                 return false
             }
             let check = billingChecks[turn.generationUUID]

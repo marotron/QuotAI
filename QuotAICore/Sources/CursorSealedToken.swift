@@ -16,17 +16,27 @@ public enum CursorSealedToken {
     /// JWT inside a sealed cell, or nil when the password does not open it /
     /// plaintext is not a JWT (wrong key can still PKCS7-unpad to garbage).
     public static func open(stored: String, password: String) -> String? {
+        guard let token = decryptedToken(stored: stored, password: password), isJWT(token) else { return nil }
+        return token
+    }
+
+    /// Cursor can issue opaque refresh tokens. Their shape is independent of the access JWT.
+    public static func openRefreshToken(stored: String, password: String) -> String? {
+        guard let token = decryptedToken(stored: stored, password: password), !token.isEmpty,
+              token.utf8.allSatisfy({ (0x21...0x7e).contains($0) }) else { return nil }
+        return token
+    }
+
+    private static func decryptedToken(stored: String, password: String) -> String? {
         guard isSealed(stored) else { return nil }
         let encoded = String(stored.dropFirst(prefix.count))
         guard let encrypted = Data(base64Encoded: encoded),
               let key = try? deriveKey(password: password),
-              let plain = try? decrypt(encrypted, key: key),
-              let token = String(data: plain, encoding: .utf8),
-              isJWT(token)
+              let plain = try? decrypt(encrypted, key: key)
         else {
             return nil
         }
-        return token
+        return String(data: plain, encoding: .utf8)
     }
 
     /// Seal a token the same way Cursor writes the cell (for tests / write-back).
