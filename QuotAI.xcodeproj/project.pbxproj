@@ -37,6 +37,7 @@
 		158342EFCE61917EEA75EBAD /* BarIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = A474AF98F62D2275255057D5 /* BarIcon.swift */; };
 		1651A19C6B242BCD3AF8489D /* LiveQuotaPanelNotices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FF3893F3426A0E91145056A /* LiveQuotaPanelNotices.swift */; };
 		1662147F4652E067D89B275A /* QuotAIAboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E364CC587B574EDA89401BE2 /* QuotAIAboutView.swift */; };
+		16D0C52F3EC633DE1A1FDDA8 /* RingIconMotifPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 894D60A7381F6DC9A8FCDD17 /* RingIconMotifPreview.swift */; };
 		179AAA6BCBA62E1477C208CA /* RefreshFailureNoticeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85E90CF0C8B3E7CD410D93BA /* RefreshFailureNoticeTests.swift */; };
 		1856722673AE12CDA8B9DE1D /* CursorBenchFamilyLegendStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82581B91072D7030B9ED4C27 /* CursorBenchFamilyLegendStore.swift */; };
 		19D21C5AEE87ECA27CC31E8D /* QuotaUsageSplitBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41D9AA3799ED429470099E15 /* QuotaUsageSplitBar.swift */; };
@@ -148,6 +149,7 @@
 		7C251FC78CCBE2A72385F893 /* PaceHistoryChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCA93C4905C6D4098659DE62 /* PaceHistoryChart.swift */; };
 		7C6725D3CB68E2AA14EACB73 /* PanelNoticeDismissals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D26DF255599A7ECF1FE384A /* PanelNoticeDismissals.swift */; };
 		7CDBB30B5A99074C4BA56A38 /* CodexWindowObservationStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50980D35A7721AB748C5B565 /* CodexWindowObservationStoreTests.swift */; };
+		7F387A4D1FEDD058D2887BE3 /* RingIconMotifPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 894D60A7381F6DC9A8FCDD17 /* RingIconMotifPreview.swift */; };
 		7FD87EDBD96AF33B31D9458B /* RefreshFreshness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A3B27473A43C29FD29082B0 /* RefreshFreshness.swift */; };
 		8111D7C67A95C621BD4C5DC1 /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 787A9D283203FBDF1D37A8D1 /* libsqlite3.tbd */; };
 		821C73A1D04EF95FDAF632E2 /* QuotAIApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A84478A2DFA344FC905215F /* QuotAIApp.swift */; };
@@ -453,6 +455,7 @@
 		82581B91072D7030B9ED4C27 /* CursorBenchFamilyLegendStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CursorBenchFamilyLegendStore.swift; sourceTree = "<group>"; };
 		85E90CF0C8B3E7CD410D93BA /* RefreshFailureNoticeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefreshFailureNoticeTests.swift; sourceTree = "<group>"; };
 		861FE140E53230AB948959DB /* ElapsedRingSegmentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElapsedRingSegmentationTests.swift; sourceTree = "<group>"; };
+		894D60A7381F6DC9A8FCDD17 /* RingIconMotifPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RingIconMotifPreview.swift; sourceTree = "<group>"; };
 		8A84478A2DFA344FC905215F /* QuotAIApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuotAIApp.swift; sourceTree = "<group>"; };
 		8AE60CE09167BD181EF5AE88 /* AppearanceSurfaces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceSurfaces.swift; sourceTree = "<group>"; };
 		8B82BD7D534AE4ADB054F06B /* QuotAICore.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = QuotAICore.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -743,6 +746,7 @@
 				41D9AA3799ED429470099E15 /* QuotaUsageSplitBar.swift */,
 				7A1F996A58280DA484FB3B2F /* QuotaWindowTimingRow.swift */,
 				65F68F209DE9B284DFAE003A /* RingIcon.swift */,
+				894D60A7381F6DC9A8FCDD17 /* RingIconMotifPreview.swift */,
 				1D196ED81F1692DCDD4A5447 /* RingIconPreview.swift */,
 				172E517E55BB1919952F6374 /* SettingsView.swift */,
 				CBD42A41F0F0A7C337501813 /* Resources */,
@@ -1177,6 +1181,7 @@
 				19D21C5AEE87ECA27CC31E8D /* QuotaUsageSplitBar.swift in Sources */,
 				5136476ACDF6D92504C7CE22 /* QuotaWindowTimingRow.swift in Sources */,
 				2339AA01937831D9F5D072E1 /* RingIcon.swift in Sources */,
+				16D0C52F3EC633DE1A1FDDA8 /* RingIconMotifPreview.swift in Sources */,
 				F7FF56AA2DA11C4D3616A236 /* RingIconPreview.swift in Sources */,
 				A108881CC1E979DDC1AA8BDB /* SettingsView.swift in Sources */,
 			);
@@ -1331,6 +1336,7 @@
 				A933CB3E4E013E9E77DF8C83 /* QuotaUsageSplitBar.swift in Sources */,
 				F85C45B131281BEF6E147599 /* QuotaWindowTimingRow.swift in Sources */,
 				A4C0B1482CC682B10F1055CA /* RingIcon.swift in Sources */,
+				7F387A4D1FEDD058D2887BE3 /* RingIconMotifPreview.swift in Sources */,
 				45B7311F1C6A719C83C89586 /* RingIconPreview.swift in Sources */,
 				CE7A9064D2EA35C569483CE2 /* SettingsView.swift in Sources */,
 			);
@@ -1546,14 +1552,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 407;
+				CURRENT_PROJECT_VERSION = 494;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = QuotAI;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSUIElement = YES;
-				INFOPLIST_KEY_QuotAIReleaseCandidate = 14;
+				INFOPLIST_KEY_QuotAIReleaseCandidate = 101;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -1586,14 +1592,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 407;
+				CURRENT_PROJECT_VERSION = 494;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = QuotAI;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSUIElement = YES;
-				INFOPLIST_KEY_QuotAIReleaseCandidate = 14;
+				INFOPLIST_KEY_QuotAIReleaseCandidate = 101;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",

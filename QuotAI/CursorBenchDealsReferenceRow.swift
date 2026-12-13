@@ -11,12 +11,9 @@ struct CursorBenchDealsReferenceRow: View {
     /// deal signature; deals absent here have no benchmark match to quote.
     var scoreRanges: [String: ClosedRange<Double>] = [:]
     let isExpanded: Bool
-    /// First-click spotlight from the bright Deals button: forces the block
-    /// expanded and outlines it for that visit, ignoring the stored toggle.
+    /// First-click spotlight from the bright Deals button.
     var isHighlighted: Bool = false
     let onToggle: () -> Void
-
-    private var effectiveExpanded: Bool { isHighlighted || isExpanded }
 
     /// Matches the on-pace bar green (`UsageBarRGB.onPace`).
     private static let dealGreen = Color(red: 0x2d / 255, green: 0xb8 / 255, blue: 0x4e / 255)
@@ -42,23 +39,28 @@ struct CursorBenchDealsReferenceRow: View {
                         Text("Deals")
                             .font(.system(size: 9, weight: .medium))
                             .foregroundStyle(secondaryText)
-                        Image(systemName: effectiveExpanded ? "chevron.down" : "chevron.right")
+                        Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
                             .font(.system(size: 7, weight: .semibold))
                             .foregroundStyle(secondaryText)
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(effectiveExpanded ? "Hide deals" : "Show deals")
+                .help(isExpanded ? "Hide deals" : "Show deals")
                 .accessibilityLabel("Deals")
-                .accessibilityValue(effectiveExpanded ? "Shown" : "Hidden")
+                .accessibilityValue(isExpanded ? "Shown" : "Hidden")
                 Spacer(minLength: 8)
             }
 
-            if effectiveExpanded {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(uniqueDeals, id: \.signature) { deal in
-                        dealRow(deal)
+            if isExpanded {
+                // Re-render every minute so the countdown stays precise
+                // while the panel stays open; the finest unit shown is
+                // minutes, so a faster tick would only churn layout.
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(uniqueDeals, id: \.signature) { deal in
+                            dealRow(deal, now: context.date)
+                        }
                     }
                 }
             }
@@ -75,10 +77,12 @@ struct CursorBenchDealsReferenceRow: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func dealRow(_ deal: CursorModelDeal) -> some View {
+    private func dealRow(_ deal: CursorModelDeal, now: Date) -> some View {
         let family = CursorBenchModelFamily.classify(deal.displayName)
         let rgb = family.sRGB
         let familyColor = Color(red: rgb.r, green: rgb.g, blue: rgb.b)
+        let duration = CursorModelDealMatcher.freeDurationText(badgeLabel: deal.badgeLabel, now: now)
+        let deadline = CursorModelDealMatcher.freeDeadlineText(badgeLabel: deal.badgeLabel, now: now)
         return HStack(spacing: 6) {
             Image(systemName: "tag.fill")
                 .font(.system(size: CursorBenchFavoriteRow.starPointSize, weight: .semibold))
@@ -111,29 +115,29 @@ struct CursorBenchDealsReferenceRow: View {
                     .layoutPriority(2)
             }
 
-            if let duration = CursorModelDealMatcher.freeDurationText(badgeLabel: deal.badgeLabel, now: Date()) {
-                Text(duration)
-                    .font(.system(size: 9).monospacedDigit())
-                    .lineLimit(1)
-                    .foregroundStyle(secondaryText)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 1)
-                    .background(Capsule().fill(Color.primary.opacity(0.10)))
-                    .layoutPriority(2)
-            }
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(deal.badgeLabel)
+                    .font(.system(size: 9, weight: .bold))
 
-            Text(deal.badgeLabel)
-                .font(.system(size: 9, weight: .bold))
-                .lineLimit(1)
-                .foregroundStyle(.white)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 1)
-                .background(Capsule().fill(Self.dealGreen))
-                .layoutPriority(2)
+                if let duration {
+                    Text("·")
+                        .font(.system(size: 9))
+                        .accessibilityHidden(true)
+                    Text(duration)
+                        .font(.system(size: 9, weight: .medium).monospacedDigit())
+                }
+            }
+            .lineLimit(1)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(Capsule().fill(Self.dealGreen))
+            .layoutPriority(2)
+            .help(deadline ?? deal.badgeLabel)
         }
         .cursorBenchSubCard(minHeight: 0)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(accessibilityLabel(deal, family: family))
+        .accessibilityLabel(accessibilityLabel(deal, family: family, deadline: deadline, duration: duration))
     }
 
     /// Lowest → highest benchmark score across the deal line's efforts;
@@ -145,11 +149,11 @@ struct CursorBenchDealsReferenceRow: View {
         return String(format: "%.1f–%.1f%%", range.lowerBound, range.upperBound)
     }
 
-    private func accessibilityLabel(_ deal: CursorModelDeal, family: CursorBenchModelFamily) -> String {
-        var parts = [deal.displayName, family.label, deal.badgeLabel]
-        if let duration = CursorModelDealMatcher.freeDurationText(badgeLabel: deal.badgeLabel, now: Date()) {
-            parts.append(duration)
-        }
+    private func accessibilityLabel(
+        _ deal: CursorModelDeal, family: CursorBenchModelFamily, deadline: String?, duration: String?
+    ) -> String {
+        var parts = [deal.displayName, family.label, deadline ?? deal.badgeLabel]
+        if let duration { parts.append(duration) }
         if let range = scoreRanges[deal.signature] {
             if range.lowerBound == range.upperBound {
                 parts.append(String(format: "score %.1f percent", range.lowerBound))

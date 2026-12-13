@@ -1,6 +1,17 @@
 # Product requirements — QuotAI
 
-Candidate decision 2026-12-10 (0.29.1): while a Cursor model deal is active, the Cursor card header shows a bright green tag-only button beside **Favourites** and **Rankings**. Clicking it marks the active deal signatures seen (persisted, pruned when deals end, so a new deal turns bright again) and toggles the deal cards in whichever view is showing — meters, Rankings and Favourites share the one persisted show/hide state: in the meters view the seen deal cards expand above the quota bars with a green outline, each row showing how long the offer still runs beside its verbatim "Free until …" badge; in Rankings/Favourites the first click outlines and force-expands the existing Deals block in place for that visit. Once every active deal is seen, the icon dims but stays a show/hide toggle: pale-tinted while its cards show, background-less while hidden, and hovering flips its colors to the opposite state. Running-app verification pending.
+Candidate decision 2026-12-12 (0.29.1). **Settings → Display → Deal countdown** offers **Show timeout** (green text with one floored value), **Show only tag**, **Show tag + one value**, and **Show tag + two values** (default). Tag styles use a tilted bright-green tag with dark-green **FREE** print. Two-value mode stacks values such as `08 D` and `13 H`, aligned with Used and Elapsed. It shows days and hours from a day, hours and minutes from an hour, and minutes below an hour. The one-value styles show one floored value in the largest unit. Earlier Green text and Vertical tag preferences map to Show timeout and Show tag + two values. The feature applies to Rings while a dated Cursor deal is active. Verify each setting and its persisted selection in the running app before release.
+
+Candidate decision 2026-12-13 (0.29.1). Rankings uses the current filters when refreshes overlap. Its refresh timestamp and next-refresh tooltip follow the local date and time conventions. A failed refresh keeps the existing catalogue and timestamp. Email alert settings show a validation error for an invalid SMTP port or address, and email attempts end in a bounded time when the server stops responding.
+
+Candidate decision 2026-12-12 (0.29.1-rc.45). The Deals chevron controls expansion even while the section has a highlight. Dismissing an authentication notice applies to the current outage. A later outage can show the notice and its recovery button again. Running-app verification is pending.
+
+
+Candidate decision 2026-12-10 (0.29.1): while a Cursor model deal is active, the Cursor card header shows a bright green tag-only button beside **Favourites** and **Rankings**. Clicking it marks the active deal signatures seen (persisted, pruned when deals end, so a new deal turns bright again) and toggles the deal cards in whichever view is showing — meters, Rankings and Favourites share the one persisted show/hide state: in the meters view the seen deal cards expand above the quota bars with a green outline, each row showing how long the offer still runs inside its green "Free until …" badge; in Rankings/Favourites the first click outlines and force-expands the existing Deals block in place for that visit. Once every active deal is seen, the icon dims but stays a show/hide toggle: pale-tinted while its cards show, background-less while hidden, and hovering flips its colors to the opposite state. Running-app verification pending.
+
+Candidate decision 2026-12-12 (0.29.1-rc.46). The offer label and time remaining share one green badge in Cards, Favourites and Rankings. A badge with no recognised deadline shows the offer label alone. Running-app verification pending.
+
+Candidate decision 2026-12-11 (0.29.1): deal rows count down precisely to the parsed "Free until …" deadline instead of whole calendar days: while more than 24 hours remain the countdown shows days + hours only (for example `4d 13h left`), below that hours + minutes (then minutes alone under an hour), ticking every minute while the Deals block is expanded in any view. Day-only badges end at local end-of-day — the bound deal activity already uses — and keep their verbatim green pill; the precise deadline (`Free until 15 Dec, 23:59`, or the badge's own time for time-aware labels) is named in the pill's hover tooltip and accessibility label instead of widening the row. Running-app verification pending.
 
 Candidate decision 2026-12-11 (0.29.1): every Live panel notice carries a small **Dismiss** button on its text line (trailing). Dismissing persists that exact notice instance's signature (discrepancy `notificationSignature`, reset event `id`, the active deal signatures as one set, or visible text for auth/refresh/blocked) and hides it across relaunches; a later notice with a different signature still appears, and dismissing the latest discrepancy/reset does not fall through to older events. Running-app verification pending.
 
@@ -20,7 +31,7 @@ Decision 2026-12-05 (0.27.1 candidate). Quota History window date ranges use loc
 
 
 Candidate decision 2026-11-14: menu-bar timeline rings use 1.6 pt elapsed stroke, 3.2 pt single usage stroke, 0.8 pt separation, 10 pt center opening, and a 21 pt slot (21.2 pt visible diameter). Codex windows use matching geometry and an elapsed ring when reset and duration permit; running-app visual verification is pending.
-Last updated: 2026-11-14
+Last updated: 2026-12-13
 
 **0.21.0** implements optional direct-native Codex subscription quotas. The [Codex quota contract](codex-quota.md) records confirmed scope, credentials, per-window display, refresh rules and outstanding running-app verification.
 
@@ -78,7 +89,7 @@ Candidate follow-up 2026-12-09: Live pace endpoint Icons/Labels move to the lead
 
 This is the application-wide product specification. [Tech specs](tech-specs.md) define implementation boundaries; the [Cursor discrepancy contract](cursor-discrepancies.md) defines detailed diagnostic rules. Shared Lab → Quota → Window → Meter vocabulary lives in the [glossary](glossary.md). Historical tickets and research explain decisions but do not override these contracts.
 
-The baseline below describes the 0.19.3 release. Further discrepancy warning-policy refinements remain open in the detailed contract.
+The current shipped baseline is 0.29.0. Dated candidate decisions describe 0.29.1. The Cursor activity diagnostics section preserves the 0.19.3 verification baseline, and the detailed discrepancy contract tracks current behaviour and open warning-policy questions.
 
 ## Goal
 
@@ -99,7 +110,7 @@ macOS menu-bar app for understanding Cursor Spending quota, time to reset, and c
 
 - Hybrid capture: auto-read Cursor `state.vscdb`, else paste.
 - Keychain SoT: service `dev.marotron.QuotAI`, account `default`, JSON `{accessToken, refreshToken}`, `AfterFirstUnlockThisDeviceOnly`.
-- Fail: one DB re-import → quiet menu **Re-auth from Cursor** / **Paste token…** / **Open Cursor Spending**.
+- Auth recovery (candidate 0.29.1-rc.43, 2026-12-12): automatic refresh starts with QuotAI’s saved session and tries Cursor’s local session once if the saved one is unavailable or rejected. **Re-auth from Cursor** starts with the local session. A denied Keychain request, unreadable local session, or unsuccessful sign-in shows a quiet menu notice with recovery actions. A successful live reading appears even if macOS declines to save the validated session into QuotAI’s Keychain. Menu-bar indication (2026-12-11) greys the Cursor/Grok dials in place with a single segment travelling around their time rings. Bars grey likewise and Codex keeps its colour.
 - No auth-failure notifications.
 - Provider API keys and prompt content are not needed for discrepancy analysis.
 

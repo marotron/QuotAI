@@ -32,24 +32,66 @@ public enum RemainingTime {
     }
 
     /// Stacked menu-bar lockout countdown beside the wait-motif dial.
-    /// ≥1h → `["hh", ":mm"]`; otherwise → `["mm", ":ss"]`; done → `["↻"]`.
+    /// ≥1 day → `["2d", "3h"]`; ≥1 hour → `["4h", "37m"]`; otherwise → `["42m", "10s"]`; done → `["↻"]`.
     public static func lockoutStack(seconds: TimeInterval) -> [String] {
         let remaining = max(0, seconds)
         if remaining < 1 { return ["↻"] }
         let total = Int(remaining.rounded(.down))
-        let hours = total / Int(hour)
+        let days = total / Int(day)
+        let hours = (total % Int(day)) / Int(hour)
         let mins = (total % Int(hour)) / Int(minute)
         let secs = total % Int(minute)
-        if hours > 0 {
-            return [
-                String(format: "%02d", hours),
-                String(format: ":%02d", mins),
-            ]
+        if days > 0 {
+            return ["\(days)d", "\(hours)h"]
         }
-        return [
-            String(format: "%02d", mins),
-            String(format: ":%02d", secs),
-        ]
+        if hours > 0 {
+            return ["\(hours)h", "\(mins)m"]
+        }
+        return ["\(mins)m", "\(secs)s"]
+    }
+
+    /// Remainder fraction within the floored unit of `dealTimeoutStack`:
+    /// 3d 20h → 20/24 (3 days shown, the extra 20h in the level), 3h 20m →
+    /// 20/60. In minutes mode the fraction quantizes to 6-second steps
+    /// (10% resolution), so a level fed by it updates every 6s.
+    public static func dealTimeoutRemainderFraction(seconds: TimeInterval) -> Double {
+        let remaining = max(0, seconds)
+        if remaining >= day {
+            return remaining.truncatingRemainder(dividingBy: day) / day
+        }
+        if remaining >= hour {
+            return remaining.truncatingRemainder(dividingBy: hour) / hour
+        }
+        let withinMinute = remaining.truncatingRemainder(dividingBy: minute)
+        return floor(withinMinute / 6) * 6 / minute
+    }
+
+    /// Two floored components for the menu-bar motif deal countdown:
+    /// ≥1 day → `["8d", "13h"]`; ≥1 hour → `["13h", "45m"]`; under an
+    /// hour → `["45m"]` (minutes alone, like `dealTimeoutStack`).
+    public static func dealTimeoutColumns(seconds: TimeInterval) -> [String] {
+        let remaining = max(0, seconds)
+        let days = Int(remaining / day)
+        let hours = Int(remaining.truncatingRemainder(dividingBy: day) / hour)
+        let mins = Int(remaining.truncatingRemainder(dividingBy: hour) / minute)
+        if days > 0 { return ["\(days)d", "\(hours)h"] }
+        if hours > 0 { return ["\(hours)h", "\(mins)m"] }
+        return ["\(mins)m"]
+    }
+
+    /// One combined floored column for the tag + one-value motif
+    /// countdown: `["8d"]` at ≥1 day, `["13h"]` at ≥1 hour, `["45m"]`
+    /// below that (the `dealTimeoutStack` pair joined).
+    public static func dealTimeoutColumn(seconds: TimeInterval) -> [String] {
+        [dealTimeoutStack(seconds: seconds).joined()]
+    }
+
+    /// One floored value and its unit, for the menu-bar deal countdown.
+    public static func dealTimeoutStack(seconds: TimeInterval) -> [String] {
+        let remaining = max(0, seconds)
+        if remaining >= day { return ["\(Int(remaining / day))", "d"] }
+        if remaining >= hour { return ["\(Int(remaining / hour))", "h"] }
+        return ["\(Int(remaining / minute))", "m"]
     }
 
     private static func labeled(_ remaining: TimeInterval, roundingUp: Bool) -> String {

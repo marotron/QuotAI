@@ -19,6 +19,7 @@ struct SettingsView: View {
     @AppStorage("showOtherModels") private var showOtherModels = true
     @AppStorage(AppearancePreferences.reduceTransparencyKey) private var reduceTransparency = false
     @AppStorage(IconLook.nestCursorRingsKey) private var nestCursorRings = true
+    @AppStorage(RingIcon.DealBesideStyle.storageKey) private var dealBesideStyle: RingIcon.DealBesideStyle = .verticalTag
     @AppStorage(CursorBenchPreferences.maxCostPerTaskKey)
     private var cursorBenchMaxCostPerTask = CursorBenchPreferences.defaultMaxCostPerTask
     @AppStorage(CursorBenchPreferences.modelCountKey)
@@ -199,6 +200,13 @@ struct SettingsView: View {
                 Toggle("Show Other Models", isOn: $showOtherModels)
                 settingsRow(help: "With Rings selected and Other Models visible, show both Cursor quotas in one dial.") {
                     Toggle("Nest Cursor rings", isOn: $nestCursorRings)
+                }
+                settingsRow(help: "How an active model deal's timeout renders beside the Cursor dials (Rings only; needs a dated deal). Beside Other Models when the Cursor dials are separate, otherwise beside the combined dial.") {
+                    menuPicker("Deal countdown", selection: $dealBesideStyle) {
+                        ForEach(RingIcon.DealBesideStyle.allCases, id: \.self) { style in
+                            Text(style.pickerTitle).tag(style)
+                        }
+                    }
                 }
             } header: {
                 Text("Cursor")

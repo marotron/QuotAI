@@ -46,7 +46,7 @@ Ship sequence: **PR green → merge → signed tag → Release (DMG only)**. Mer
 
 `xcodegen generate`, then `xcodebuild test -scheme QuotAI -destination 'platform=macOS'`.
 
-CI installs XcodeGen with Homebrew (same untap guard as Release), then runs `make test`. In-progress runs for the same ref are cancelled (`concurrency`).
+CI runs `make test TEST_PROJECT_PREREQUISITE=` against the checked-in Xcode project. Regenerate and include the project when changing `project.yml` or adding source files. Local `make test` regenerates it by default. In-progress runs for the same ref are cancelled (`concurrency`).
 
 ## Continuous delivery (GitHub Release)
 
@@ -125,4 +125,4 @@ make dmg
 
 - Contributor summary: [README.md](../../README.md) Build / Release
 - Versioning / signed tags: [AGENTS.md](../../AGENTS.md), `.cursor/rules/versioning.mdc`
-- **2026-12-01:** `main` and ship tags were force-updated to rewrite Bytesnap author identity → `marotron <marotron@gmail.com>`. Old SHAs are obsolete; `git fetch && git reset --hard origin/main`.
+- **2026-12-01:** `main` and ship tags were force-updated to rewrite Bytesnap author identity → `marotron <marotron@gmail.com>`. Old SHAs refer to the pre-rewrite history. If repairing a clone still on that history, first check `git status` and preserve any local changes and commits. Then use `git fetch` and, only from a clean local `main` with any divergent commits backed up, `git reset --hard origin/main`.

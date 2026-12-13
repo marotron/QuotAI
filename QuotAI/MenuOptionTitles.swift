@@ -28,6 +28,17 @@ extension IconColorMode {
     }
 }
 
+extension RingIcon.DealBesideStyle {
+    var pickerTitle: String {
+        switch self {
+        case .text: return "Show timeout"
+        case .tagOnly: return "Show only tag"
+        case .tagOneValue: return "Show tag + one value"
+        case .verticalTag: return "Show tag + two values"
+        }
+    }
+}
+
 extension RingCenterContent {
     var pickerTitle: String {
         switch self {
