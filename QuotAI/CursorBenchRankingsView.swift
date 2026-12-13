@@ -17,6 +17,11 @@ struct CursorBenchRankingsView: View {
 
     @State private var fixture: CursorBenchFixture?
     @State private var fullFixture: CursorBenchFixture?
+    @State private var lastRefreshedAt: Date?
+    @State private var isRefreshingCatalog = false
+    @State private var catalogLoadID: UUID?
+    @State private var requestedRefresh: UUID?
+    @State private var completedRefresh: UUID?
     @State private var loadFailed = false
     @State private var otherOnly = false
     @AppStorage(CursorBenchFamilyLegendStore.storageKey) private var familyLegendRaw = ""
@@ -80,6 +85,7 @@ struct CursorBenchRankingsView: View {
     }
 
     var body: some View {
+        let request = catalogRequest
         Group {
             if let fixture {
                 rankingsContent(fixture)
@@ -91,8 +97,8 @@ struct CursorBenchRankingsView: View {
                     .frame(maxWidth: .infinity, minHeight: 80)
             }
         }
-        .task(id: catalogTaskID) {
-            await reloadCatalog()
+        .task(id: request) {
+            await reloadCatalog(request)
         }
         .onChange(of: favoriteModelsRaw) { _, newValue in
             let encoded = CursorBenchFavoritesStore.encode(CursorBenchFavoritesStore.decode(newValue))
@@ -106,8 +112,20 @@ struct CursorBenchRankingsView: View {
         }
     }
 
-    private var catalogTaskID: String {
-        "\(costCeiling)|\(CursorBenchPreferences.clampModelCount(modelCount))|\(CursorBenchPreferences.clampRefreshIntervalDays(refreshIntervalDays))"
+    private struct CatalogRequest: Equatable {
+        let maxCostPerTask: Double
+        let modelCount: Int
+        let refreshIntervalDays: Int
+        let explicitRefresh: UUID?
+    }
+
+    private var catalogRequest: CatalogRequest {
+        CatalogRequest(
+            maxCostPerTask: costCeiling,
+            modelCount: CursorBenchPreferences.clampModelCount(modelCount),
+            refreshIntervalDays: CursorBenchPreferences.clampRefreshIntervalDays(refreshIntervalDays),
+            explicitRefresh: requestedRefresh
+        )
     }
 
     private var emptyState: some View {
@@ -190,16 +208,57 @@ struct CursorBenchRankingsView: View {
     }
 
     /// Benchmark name links to the original ranking; the rest follows the scatter scope.
+    /// Trailing refresh button re-downloads the full list now; while a fetch is
+    /// in flight it shows a spinner (the previous chart stays put on failure).
     private func rankingsMeta(_ fixture: CursorBenchFixture) -> some View {
-        CursorBenchRankingLink.metaText(
-            benchmark: fixture.benchmark,
-            rest: " · as of \(fixture.asOf) · top \(fixture.models.count) · ≤\(CursorBenchChartZoom.moneyTickLabel(costCeiling))",
-            tint: Self.tertiary
-        )
-            .font(.system(size: 9))
-            .foregroundStyle(Self.tertiary)
-            .lineLimit(1)
+        let refreshed = lastRefreshedAt.map {
+            " · refreshed \(QuotaHistoryDateRange.format(start: $0, end: nil, includeToday: false))"
+        } ?? ""
+        return HStack(spacing: 4) {
+            CursorBenchRankingLink.metaText(
+                benchmark: fixture.benchmark,
+                rest: " · as of \(fixture.asOf) · top \(fixture.models.count) · ≤\(CursorBenchChartZoom.moneyTickLabel(costCeiling))\(refreshed)",
+                tint: Self.tertiary
+            )
+                .font(.system(size: 9))
+                .foregroundStyle(Self.tertiary)
+                .lineLimit(1)
+            Button {
+                requestedRefresh = UUID()
+            } label: {
+                if isRefreshingCatalog {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .frame(width: 12, height: 12)
+                } else {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(Self.tertiary)
+                        .frame(width: 12, height: 12)
+                        .contentShape(Rectangle())
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(isRefreshingCatalog)
+            .help(refreshHelpText)
+            .accessibilityLabel("Refresh rankings now")
+        }
     }
+
+    private var refreshHelpText: String {
+        guard let lastRefreshedAt else { return "Refresh rankings now" }
+        let now = Date()
+        let refreshed = QuotaHistoryDateRange.format(start: lastRefreshedAt, end: nil, now: now)
+        var text = "Refreshed \(refreshed)"
+        if let next = CursorBenchCatalogStore.nextFullRefreshAt(
+            lastFullRefreshAt: lastRefreshedAt,
+            intervalDays: refreshIntervalDays
+        ) {
+            text += " · next refresh \(QuotaHistoryDateRange.format(start: next, end: nil, now: now))"
+        }
+        return text + " · click to refresh now"
+    }
+
 
     /// Models in the current cost window and billing scope, before family legend toggles.
     private func scopedModels(from fixture: CursorBenchFixture) -> [CursorBenchModel] {
@@ -984,21 +1043,33 @@ struct CursorBenchRankingsView: View {
         return Color(red: rgb.r, green: rgb.g, blue: rgb.b)
     }
 
-    private func reloadCatalog() async {
+    private func reloadCatalog(_ request: CatalogRequest) async {
+        guard request == catalogRequest, !Task.isCancelled else { return }
+        let loadID = UUID()
+        catalogLoadID = loadID
         loadFailed = false
+        isRefreshingCatalog = true
+        defer {
+            if catalogLoadID == loadID { isRefreshingCatalog = false }
+        }
         let resolved = await CursorBenchCatalogLoader.resolve(
-            maxCostPerTask: maxCostPerTask,
-            modelCount: modelCount,
-            refreshIntervalDays: refreshIntervalDays
+            maxCostPerTask: request.maxCostPerTask,
+            modelCount: request.modelCount,
+            refreshIntervalDays: request.refreshIntervalDays,
+            forceRefresh: request.explicitRefresh != completedRefresh
         )
+        guard catalogLoadID == loadID, request == catalogRequest, !Task.isCancelled else { return }
+        completedRefresh = request.explicitRefresh
         guard let resolved else {
             fixture = nil
             fullFixture = nil
+            lastRefreshedAt = nil
             loadFailed = true
             return
         }
         fixture = resolved.filtered
         fullFixture = resolved.full
+        lastRefreshedAt = resolved.lastFullRefreshAt
         xDomain = CursorBenchChartZoom.clamp(xDomain, fullCost: costCeiling)
         let encoded = CursorBenchFavoritesStore.encode(
             CursorBenchFavoritesStore.decode(favoriteModelsRaw)

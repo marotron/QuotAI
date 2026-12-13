@@ -159,6 +159,106 @@ final class CursorBenchCatalogStoreTests: XCTestCase {
         XCTAssertEqual(second.filtered.models.map(\.model), ["Mid", "Low"])
         XCTAssertFalse(second.refreshed)
     }
+
+    func testForceRefreshFetchesEvenWhenNotDue() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let store = CursorBenchCatalogStore(directoryURL: dir)
+        let seeded = CursorBenchFixture(
+            source: "test",
+            benchmark: "CursorBench 4.1",
+            asOf: "2026-12-07",
+            models: [CursorBenchModel(model: "Seeded", score: 50, costPerTask: 1)]
+        )
+        let fresh = CursorBenchFixture(
+            source: "test",
+            benchmark: "CursorBench 4.1",
+            asOf: "2026-12-11",
+            models: [CursorBenchModel(model: "Fresh", score: 55, costPerTask: 1)]
+        )
+        let t0 = Date(timeIntervalSince1970: 2_000_000)
+        let first = await store.resolve(
+            maxCostPerTask: 10,
+            modelCount: 50,
+            refreshIntervalDays: 7,
+            now: t0,
+            bundled: seeded,
+            fetchFull: { seeded }
+        )
+        XCTAssertEqual(first.lastFullRefreshAt, t0)
+
+        var fetchCount = 0
+        let forced = await store.resolve(
+            maxCostPerTask: 10,
+            modelCount: 50,
+            refreshIntervalDays: 7,
+            now: t0.addingTimeInterval(100),
+            forceRefresh: true,
+            bundled: seeded,
+            fetchFull: {
+                fetchCount += 1
+                return fresh
+            }
+        )
+        XCTAssertEqual(fetchCount, 1)
+        XCTAssertTrue(forced.refreshed)
+        XCTAssertEqual(forced.full.models.map(\.model), ["Fresh"])
+        XCTAssertEqual(forced.lastFullRefreshAt, t0.addingTimeInterval(100))
+    }
+
+    func testFailedForceRefreshKeepsPreviousCacheAndTimestamp() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let store = CursorBenchCatalogStore(directoryURL: dir)
+        let seeded = CursorBenchFixture(
+            source: "test",
+            benchmark: "CursorBench 4.1",
+            asOf: "2026-12-07",
+            models: [CursorBenchModel(model: "Seeded", score: 50, costPerTask: 1)]
+        )
+        let t0 = Date(timeIntervalSince1970: 3_000_000)
+        _ = await store.resolve(
+            maxCostPerTask: 10,
+            modelCount: 50,
+            refreshIntervalDays: 7,
+            now: t0,
+            bundled: seeded,
+            fetchFull: { seeded }
+        )
+
+        let failed = await store.resolve(
+            maxCostPerTask: 10,
+            modelCount: 50,
+            refreshIntervalDays: 7,
+            now: t0.addingTimeInterval(100),
+            forceRefresh: true,
+            bundled: seeded,
+            fetchFull: { throw URLError(.badServerResponse) }
+        )
+        XCTAssertFalse(failed.refreshed)
+        XCTAssertEqual(failed.full.models.map(\.model), ["Seeded"])
+        XCTAssertEqual(failed.lastFullRefreshAt, t0)
+    }
+
+    func testNextFullRefreshAt() {
+        let last = Date(timeIntervalSince1970: 4_000_000)
+        XCTAssertEqual(
+            CursorBenchCatalogStore.nextFullRefreshAt(lastFullRefreshAt: last, intervalDays: 1),
+            last.addingTimeInterval(86_400)
+        )
+        XCTAssertEqual(
+            CursorBenchCatalogStore.nextFullRefreshAt(lastFullRefreshAt: last, intervalDays: 7),
+            last.addingTimeInterval(7 * 86_400)
+        )
+        XCTAssertNil(CursorBenchCatalogStore.nextFullRefreshAt(lastFullRefreshAt: nil, intervalDays: 7))
+        XCTAssertNil(
+            CursorBenchCatalogStore.nextFullRefreshAt(lastFullRefreshAt: .distantPast, intervalDays: 7)
+        )
+    }
 }
 
 final class CursorBenchHTMLParserTests: XCTestCase {
@@ -293,4 +393,39 @@ final class CursorBenchChartZoomTests: XCTestCase {
         XCTAssertEqual(fixture.models.count, 1)
         XCTAssertEqual(fixture.models[0].model, "Gemini 4 Neon")
     }
+}
+
+final class CursorBenchRemoteTests: XCTestCase {
+    func testRemoteRejectsAnOversizedCatalogueFromItsHeaders() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [OversizedCursorBenchResponse.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+
+        do {
+            _ = try await CursorBenchRemote.fetchFullFixture(session: session)
+            XCTFail("Expected oversized catalogue to be rejected")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .dataLengthExceedsMaximum)
+        }
+    }
+}
+
+private final class OversizedCursorBenchResponse: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        let response = HTTPURLResponse(
+            url: CursorBenchRemote.sourceURL,
+            statusCode: 200,
+            httpVersion: nil,
+            headerFields: ["Content-Length": "16777216"]
+        )!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
 }
