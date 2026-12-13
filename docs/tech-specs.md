@@ -75,7 +75,7 @@ Read with [product requirements](pr.md). The [Cursor discrepancy contract](curso
 
 ## App Sandbox and local Cursor data
 
-App Sandbox is disabled for the direct-distribution app because Cursor integration reads the editor’s `state.vscdb` and optional Agent Host logs from the user’s Library. The importer opens SQLite read-only, reads the token pair from one snapshot, and uses macOS Keychain for stored credentials and the Cursor Safe Storage key. Preview paths skip credential access. The DMG packager enables hardened runtime for Developer ID builds and disables it in the ad-hoc path for embedded framework loading. A sandbox-compatible import would require a separate access design for those files.
+App Sandbox is disabled for the direct-distribution app because Cursor integration reads the editor’s `state.vscdb` and optional Agent Host logs from the user’s Library. The importer opens SQLite read-only, reads the token pair from one snapshot, and uses macOS Keychain for stored credentials and the Cursor Safe Storage key. On 13 Dec, the recovery path imported the signed-in editor session and retrieved Cursor Models, Other Models and Grok Bot. The read-only validation harness left the app's stored Keychain entry untouched. The app's denial and persistence paths still require manual verification. Preview paths skip credential access. The DMG packager enables hardened runtime for Developer ID builds and disables it in the ad-hoc path for embedded framework loading. A sandbox-compatible import would require a separate access design for those files.
 
 ## SMTP email alerts
 

@@ -55,6 +55,8 @@ targets:
     postbuildScripts:
       - name: Embed CHANGELOG and git commit
         basedOnDependencyAnalysis: false
+        inputFiles:
+          - "$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)"
         script: |
           set -euo pipefail
           RES="${BUILT_PRODUCTS_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"
@@ -71,8 +73,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.marotron.QuotAI
         MARKETING_VERSION: "0.29.1"
-        CURRENT_PROJECT_VERSION: 495
-        INFOPLIST_KEY_QuotAIReleaseCandidate: 102
+        CURRENT_PROJECT_VERSION: 496
+        INFOPLIST_KEY_QuotAIReleaseCandidate: 103
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: QuotAI
         INFOPLIST_KEY_LSUIElement: YES
