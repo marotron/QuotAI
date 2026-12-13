@@ -1,11 +1,12 @@
 # Makefile
 
 .PHONY: project test run preview dmg release
+TEST_PROJECT_PREREQUISITE ?= project
 
 project:
 	xcodegen generate
 
-test: project
+test: $(TEST_PROJECT_PREREQUISITE)
 	xcodebuild test -scheme QuotAI -destination 'platform=macOS' -quiet
 
 run: project

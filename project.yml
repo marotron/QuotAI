@@ -55,6 +55,8 @@ targets:
     postbuildScripts:
       - name: Embed CHANGELOG and git commit
         basedOnDependencyAnalysis: false
+        inputFiles:
+          - "$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)"
         script: |
           set -euo pipefail
           RES="${BUILT_PRODUCTS_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"
@@ -70,9 +72,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.marotron.QuotAI
-        MARKETING_VERSION: "0.29.0"
-        CURRENT_PROJECT_VERSION: 393
-        INFOPLIST_KEY_QuotAIReleaseCandidate: 0
+        MARKETING_VERSION: "0.29.1"
+        CURRENT_PROJECT_VERSION: 496
+        INFOPLIST_KEY_QuotAIReleaseCandidate: 103
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: QuotAI
         INFOPLIST_KEY_LSUIElement: YES
@@ -89,11 +91,18 @@ targets:
     sources:
       - QuotAICore/Tests
       - QuotAI/AppearanceSurfaces.swift
+      - QuotAI/CursorConnectClient.swift
+      - QuotAI/CursorSafeStorageKey.swift
+      - QuotAI/CursorSessionRecovery.swift
+      - QuotAI/CursorVscdbImporter.swift
+      - QuotAI/EmailAlertService.swift
+      - QuotAI/KeychainStore.swift
       - QuotAI/CursorLogActivityReader.swift
       - QuotAI/CursorUsageBillingClient.swift
       - QuotAI/CursorAvailableModelsClient.swift
     dependencies:
       - target: QuotAICore
+      - sdk: libsqlite3.tbd
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.marotron.QuotAICoreTests

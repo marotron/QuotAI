@@ -11,6 +11,9 @@ public enum CursorBenchPreferences: Sendable {
     public static let showFavouritesListKey = "cursorBenchShowFavouritesList"
     /// Expanded state of the Rankings model-deals reference block.
     public static let showCursorModelDealsKey = "cursorBenchShowCursorModelDeals"
+    /// Deal signatures the user already expanded via the bright Deals button
+    /// (newline-joined in `@AppStorage`); pruned when a deal ends.
+    public static let seenCursorModelDealsKey = "cursorBenchSeenCursorModelDeals"
 
     public static let defaultMaxCostPerTask: Double = 10
     public static let defaultModelCount: Int = 50

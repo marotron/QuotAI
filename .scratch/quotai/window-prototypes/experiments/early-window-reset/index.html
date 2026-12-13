@@ -6,19 +6,20 @@
 body { font: 13px -apple-system, BlinkMacSystemFont, sans-serif; background: #e2e4ec; color: #252730; }
 .qh-well { width: 440px; margin: 20px; padding: 10px; background: #e2e4ec; border: 1px solid #c9cdda; border-radius: 8px; }
 .qh-chart { height: 140px; position: relative; border: 1px solid #c9cdda; }
-.qh-band { position: absolute; left: 15%; right: 0; height: 100%; background: rgba(245,158,11,.12); }
-.qh-line { position: absolute; left: 0; right: 0; bottom: 25%; border-top: 2px solid #007599; transform: rotate(-8deg); }
+.qh-remainder { position: absolute; left: 15%; right: 0; height: 100%; background: rgba(37,39,48,.08); }
+.qh-band { position: absolute; left: 15%; width: 2.5%; height: 100%; background: rgba(245,158,11,.45); }
+.qh-line { position: absolute; left: 0; width: 15%; bottom: 22%; border-top: 2px solid #007599; transform: rotate(-6deg); transform-origin: left center; }
 .qh-list { list-style: none; padding: 0; margin: 10px 0 0; }
 .qh-list li { padding: 7px 4px; display: flex; justify-content: space-between; gap: 5px; border-top: 1px solid #c9cdda; }
 .qh-muted { color: #565b69; }
 </style>
 <section class="qh-well" aria-label="Quota history reset experiment">
-  <div class="qh-chart" aria-label="Earlier weekly schedule, overlap shaded"><div class="qh-band"></div><div class="qh-line"></div></div>
+  <div class="qh-chart" aria-label="Earlier weekly schedule superseded at new window start, short amber boundary band, gray scheduled remainder"><div class="qh-remainder"></div><div class="qh-band"></div><div class="qh-line"></div></div>
   <p>Events · <strong>Resets</strong></p>
   <ul class="qh-list">
-    <li><span>Codex · Possible window reset</span><span class="qh-muted">03 Dec · old scheduled end 09 Dec</span></li>
+    <li><span>Codex · Possible window reset</span><span class="qh-muted">Overlap · 03 Dec · old scheduled end 09 Dec</span></li>
     <li><span>Grok · 47.9% → 0% used</span><span class="qh-muted">Observed between readings</span></li>
   </ul>
-  <p class="qh-muted">The amber overlap shows the old schedule after the new window started; it does not establish the exact reset time.</p>
+  <p class="qh-muted">Gray shows the old scheduled remainder after the new window started; the short amber band spans the last reading of the old window to the first reading of the new window. It does not establish the exact reset time.</p>
 </section>
 </html>

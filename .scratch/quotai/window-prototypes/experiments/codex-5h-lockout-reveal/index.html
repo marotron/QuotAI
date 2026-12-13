@@ -528,7 +528,7 @@
   <div class="model">
     <strong>Model under test · reveal inks</strong>
     <ol>
-      <li><strong>G · Wait motif</strong> (current) → opaque red/green faces; coffee punch-out; big shaded Codex; stacked timeout beside the dial (<code>hh</code>/<code>:mm</code> or <code>mm</code>/<code>:ss</code>).</li>
+      <li><strong>G · Wait motif</strong> (current) → opaque red/green faces; coffee punch-out; big shaded Codex; stacked timeout beside the dial (<code>Nh</code>/<code>Nm</code>, or <code>Nm</code>/<code>Ns</code> under 1h).</li>
       <li><strong>F · Live rings + icon</strong> → same rings; pie reveals Codex mark instead.</li>
       <li><strong>A–E</strong> → earlier experiments (dim exhausted base + pie over various bright inks).</li>
       <li>Weekly elapsed advances while locked; weekly used stays frozen.</li>
@@ -617,7 +617,7 @@
           <input id="show-timeout" type="checkbox" checked>
           <span>
             <strong>Show beside timeout stack</strong><br>
-            Wait motif: <code>hh</code> / <code>:mm</code> (≥1h) or <code>mm</code> / <code>:ss</code> beside the dial (never inside)
+            Wait motif: <code>Nd</code> / <code>Nh</code> (≥1d), <code>Nh</code> / <code>Nm</code> (≥1h) or <code>Nm</code> / <code>Ns</code> (&lt;1h) beside the dial (never inside)
           </span>
         </label>
         <label class="ctrl">
@@ -2037,20 +2037,21 @@ function lockoutStackLines(seconds) {
   const s = Math.max(0, seconds);
   if (s < 1) return ["↻"];
   const total = Math.floor(s);
-  const hours = Math.floor(total / 3600);
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
   const mins = Math.floor((total % 3600) / 60);
   const secs = total % 60;
-  const pad2 = (n) => String(n).padStart(2, "0");
-  if (hours > 0) return [pad2(hours), `:${pad2(mins)}`];
-  return [pad2(mins), `:${pad2(secs)}`];
+  if (days > 0) return [`${days}d`, `${hours}h`];
+  if (hours > 0) return [`${hours}h`, `${mins}m`];
+  return [`${mins}m`, `${secs}s`];
 }
 
-/** Beside the wait face (right): stacked hh/:mm (≥1h) or mm/:ss (<1h), right-aligned. */
+/** Beside the wait face (right): stacked Nd/Nh (≥1d), Nh/Nm (≥1h) or Nm/Ns (<1h), right-aligned. */
 function sideTimeoutStack(g, seconds, { ink = "#9aa3b5" } = {}) {
   if (seconds == null || !Number.isFinite(seconds)) return { svg: "", extraWidth: 0 };
   const lines = lockoutStackLines(seconds);
-  const font = 9 * g.scale;
-  const step = 7 * g.scale;
+  const font = 10 * g.scale;
+  const step = 9 * g.scale;
   const gap = 2 * g.scale;
   const x = g.cx + g.waitR + g.waitStroke / 2 + gap;
   const colWidth = font * 2.6;

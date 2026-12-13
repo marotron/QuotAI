@@ -28,6 +28,8 @@ public struct CursorBenchCatalogStore {
     public static let bundledResourceName = "cursorbench-top80"
     public static let cacheFileName = "cursorbench-cache.json"
 
+    private static let writeLock = NSLock()
+
     public var directoryURL: URL
 
     public init(directoryURL: URL) {
@@ -57,6 +59,17 @@ public struct CursorBenchCatalogStore {
         return now.timeIntervalSince(lastFullRefreshAt) >= Double(days) * 86_400
     }
 
+    /// When the next automatic full refresh becomes due; nil when the cached
+    /// list was never downloaded (bundled fallback carries `.distantPast`).
+    public static func nextFullRefreshAt(
+        lastFullRefreshAt: Date?,
+        intervalDays: Int
+    ) -> Date? {
+        guard let lastFullRefreshAt, lastFullRefreshAt != .distantPast else { return nil }
+        let days = CursorBenchPreferences.clampRefreshIntervalDays(intervalDays)
+        return lastFullRefreshAt.addingTimeInterval(Double(days) * 86_400)
+    }
+
     public func loadDocument() -> CursorBenchCacheDocument? {
         guard let data = try? Data(contentsOf: cacheURL) else { return nil }
         let decoder = JSONDecoder()
@@ -72,15 +85,25 @@ public struct CursorBenchCatalogStore {
         try data.write(to: cacheURL, options: .atomic)
     }
 
-    /// Ensures filtered cache matches preferences; refreshes the full list when due.
+    private func saveUnlessNewer(_ document: CursorBenchCacheDocument) {
+        Self.writeLock.lock()
+        defer { Self.writeLock.unlock() }
+        if let current = loadDocument(), current.lastFullRefreshAt > document.lastFullRefreshAt { return }
+        try? saveDocument(document)
+    }
+
+    /// Ensures filtered cache matches preferences; refreshes the full list when due
+    /// (or immediately when `forceRefresh` is set — a failed forced fetch keeps
+    /// the previous cache and its refresh timestamp).
     public func resolve(
         maxCostPerTask: Double,
         modelCount: Int,
         refreshIntervalDays: Int,
         now: Date = Date(),
+        forceRefresh: Bool = false,
         bundled: CursorBenchFixture?,
         fetchFull: () async throws -> CursorBenchFixture
-    ) async -> (filtered: CursorBenchFixture, full: CursorBenchFixture, refreshed: Bool) {
+    ) async -> (filtered: CursorBenchFixture, full: CursorBenchFixture, refreshed: Bool, lastFullRefreshAt: Date?) {
         let cost = CursorBenchPreferences.clampMaxCost(maxCostPerTask)
         let limit = CursorBenchPreferences.clampModelCount(modelCount)
         let interval = CursorBenchPreferences.clampRefreshIntervalDays(refreshIntervalDays)
@@ -88,7 +111,7 @@ public struct CursorBenchCatalogStore {
         var document = loadDocument()
         var refreshed = false
 
-        let shouldRefresh = Self.needsFullRefresh(
+        let shouldRefresh = forceRefresh || Self.needsFullRefresh(
             lastFullRefreshAt: document?.lastFullRefreshAt,
             intervalDays: interval,
             now: now
@@ -116,9 +139,10 @@ public struct CursorBenchCatalogStore {
                     filterMaxCost: cost,
                     filterLimit: limit
                 )
-                try? saveDocument(document!)
+                saveUnlessNewer(document!)
                 refreshed = true
             } catch {
+                document = loadDocument() ?? document
                 if document == nil, let bundled {
                     let filtered = CursorBenchSelection.makeFilteredFixture(
                         from: bundled,
@@ -132,7 +156,7 @@ public struct CursorBenchCatalogStore {
                         filterMaxCost: cost,
                         filterLimit: limit
                     )
-                    try? saveDocument(document!)
+                    saveUnlessNewer(document!)
                 }
             }
         }
@@ -145,7 +169,7 @@ public struct CursorBenchCatalogStore {
                 maxCostPerTask: cost,
                 models: []
             )
-            return (empty, empty, false)
+            return (empty, empty, false, nil)
         }
 
         if abs(doc.filterMaxCost - cost) > 1e-9 || doc.filterLimit != limit {
@@ -156,16 +180,22 @@ public struct CursorBenchCatalogStore {
             )
             doc.filterMaxCost = cost
             doc.filterLimit = limit
-            try? saveDocument(doc)
+            saveUnlessNewer(doc)
         }
 
-        return (doc.filtered, doc.full, refreshed)
+        return (
+            doc.filtered,
+            doc.full,
+            refreshed,
+            doc.lastFullRefreshAt == .distantPast ? nil : doc.lastFullRefreshAt
+        )
     }
 }
 
 /// Network fetch of the public CursorBench page.
 public enum CursorBenchRemote: Sendable {
     public static let sourceURL = URL(string: "https://cursor.com/cursorbench")!
+    private static let maximumResponseBytes = 8 * 1024 * 1024
 
     public static func fetchFullFixture(
         session: URLSession = .shared,
@@ -181,9 +211,23 @@ public enum CursorBenchRemote: Sendable {
         request.setValue("text/html,application/xhtml+xml", forHTTPHeaderField: "Accept")
         request.timeoutInterval = 60
 
-        let (data, response) = try await session.data(for: request)
+        let (bytes, response) = try await session.bytes(for: request)
+        defer { bytes.task.cancel() }
         if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             throw URLError(.badServerResponse)
+        }
+        guard response.expectedContentLength <= Int64(maximumResponseBytes) else {
+            throw URLError(.dataLengthExceedsMaximum)
+        }
+        var data = Data()
+        if response.expectedContentLength > 0 {
+            data.reserveCapacity(Int(response.expectedContentLength))
+        }
+        for try await byte in bytes {
+            guard data.count < maximumResponseBytes else {
+                throw URLError(.dataLengthExceedsMaximum)
+            }
+            data.append(byte)
         }
         let html = String(data: data, encoding: .utf8)
             ?? String(data: data, encoding: .isoLatin1)

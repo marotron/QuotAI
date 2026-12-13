@@ -78,6 +78,14 @@ final class CursorUsageBillingTests: XCTestCase {
         XCTAssertTrue(CursorUsageBilling.windows(events: [event(long)], turns: [long], checks: [:], lastLookup: nil, now: stamp).isEmpty)
     }
 
+    func testUnknownWithRelatedRecordsRetriesHourlyNotDaily() {
+        let historical = turn(offset: -7200)
+        let stamp = now.addingTimeInterval(600)
+        let withRecords = CursorBillingCheck(status: .unknown, checkedAt: now, activityEnd: historical.endedAt!, eventIDs: ["found"])
+        XCTAssertTrue(CursorUsageBilling.windows(events: [event(historical)], turns: [historical], checks: [historical.id: withRecords], lastLookup: nil, now: stamp).isEmpty)
+        XCTAssertFalse(CursorUsageBilling.windows(events: [event(historical)], turns: [historical], checks: [historical.id: withRecords], lastLookup: nil, now: stamp.addingTimeInterval(3600)).isEmpty)
+    }
+
     func testFreeEvidenceSuppressesOnlyThatTurnAndExpiresOnNewActivity() throws {
         let free = turn()
         let genuine = turn("genuine", offset: 60)

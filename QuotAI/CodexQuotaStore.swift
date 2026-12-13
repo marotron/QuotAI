@@ -12,6 +12,7 @@ private enum CodexCredentialStore {
     ]
 
     static func load() throws -> CodexCredentials? {
+        guard !PreviewEnvironment.isRunningForPreviews else { return nil }
         var lookup = query
         lookup[kSecReturnData as String] = true
         lookup[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -23,6 +24,7 @@ private enum CodexCredentialStore {
     }
 
     static func save(_ credentials: CodexCredentials) throws {
+        guard !PreviewEnvironment.isRunningForPreviews else { return }
         let attributes: [String: Any] = [
             kSecValueData as String: try JSONEncoder().encode(credentials),
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
@@ -34,6 +36,7 @@ private enum CodexCredentialStore {
     }
 
     static func clear() throws {
+        guard !PreviewEnvironment.isRunningForPreviews else { return }
         let status = SecItemDelete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw failure() }
     }

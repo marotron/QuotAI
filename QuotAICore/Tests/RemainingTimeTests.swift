@@ -35,14 +35,87 @@ final class RemainingTimeTests: XCTestCase {
         XCTAssertEqual(RemainingTime.formatDetailed(seconds: 0), "0m")
     }
 
+    func testLockoutStackDays() {
+        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 2 * 86_400 + 3 * 3_600), ["2d", "3h"])
+        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 25 * 3_600), ["1d", "1h"])
+        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 2 * 86_400), ["2d", "0h"])
+    }
+
     func testLockoutStackHours() {
-        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 1 * 3_600 + 2 * 60 + 3), ["01", ":02"])
-        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 5 * 3_600), ["05", ":00"])
+        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 1 * 3_600 + 2 * 60 + 3), ["1h", "2m"])
+        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 5 * 3_600), ["5h", "0m"])
+    }
+
+    func testDealTimeoutStackDays() {
+        XCTAssertEqual(RemainingTime.dealTimeoutStack(seconds: 4 * 86_400 + 13 * 3_600), ["4", "d"])
+        XCTAssertEqual(RemainingTime.dealTimeoutStack(seconds: 25 * 3_600), ["1", "d"])
+        XCTAssertEqual(RemainingTime.dealTimeoutStack(seconds: 4 * 86_400), ["4", "d"])
+    }
+
+    func testDealTimeoutStackHours() {
+        XCTAssertEqual(RemainingTime.dealTimeoutStack(seconds: 13 * 3_600 + 45 * 60), ["13", "h"])
+        XCTAssertEqual(RemainingTime.dealTimeoutStack(seconds: 3_600), ["1", "h"])
+    }
+
+    func testDealCountdownBoundaries() {
+        XCTAssertEqual(RemainingTime.dealTimeoutStack(seconds: 86_399), ["23", "h"])
+        XCTAssertEqual(RemainingTime.dealTimeoutStack(seconds: 86_400), ["1", "d"])
+        XCTAssertEqual(RemainingTime.dealTimeoutStack(seconds: 3_599), ["59", "m"])
+        XCTAssertEqual(RemainingTime.dealTimeoutStack(seconds: 3_600), ["1", "h"])
+    }
+
+    func testDealTimeoutStackMinutes() {
+        XCTAssertEqual(RemainingTime.dealTimeoutStack(seconds: 45 * 60), ["45", "m"])
+        XCTAssertEqual(RemainingTime.dealTimeoutStack(seconds: 30), ["0", "m"])
+    }
+
+    func testDealTimeoutColumnsDays() {
+        XCTAssertEqual(RemainingTime.dealTimeoutColumns(seconds: 8 * 86_400 + 13 * 3_600), ["8d", "13h"])
+        XCTAssertEqual(RemainingTime.dealTimeoutColumns(seconds: 86_400), ["1d", "0h"])
+    }
+
+    func testDealTimeoutColumn() {
+        XCTAssertEqual(RemainingTime.dealTimeoutColumn(seconds: 8 * 86_400 + 13 * 3_600), ["8d"])
+        XCTAssertEqual(RemainingTime.dealTimeoutColumn(seconds: 13 * 3_600 + 45 * 60), ["13h"])
+        XCTAssertEqual(RemainingTime.dealTimeoutColumn(seconds: 45 * 60), ["45m"])
+        XCTAssertEqual(RemainingTime.dealTimeoutColumn(seconds: 30), ["0m"])
+    }
+
+    func testDealTimeoutColumnsHoursAndMinutes() {
+        XCTAssertEqual(RemainingTime.dealTimeoutColumns(seconds: 13 * 3_600 + 45 * 60), ["13h", "45m"])
+        XCTAssertEqual(RemainingTime.dealTimeoutColumns(seconds: 3_600), ["1h", "0m"])
+        XCTAssertEqual(RemainingTime.dealTimeoutColumns(seconds: 45 * 60), ["45m"])
+        XCTAssertEqual(RemainingTime.dealTimeoutColumns(seconds: 30), ["0m"])
+    }
+
+    func testDealTimeoutRemainderFraction() {
+        XCTAssertEqual(RemainingTime.dealTimeoutRemainderFraction(seconds: 3 * 86_400 + 20 * 3_600), 20.0 / 24.0, accuracy: 0.001)
+        XCTAssertEqual(RemainingTime.dealTimeoutRemainderFraction(seconds: 4 * 86_400 + 13 * 3_600), 13.0 / 24.0, accuracy: 0.001)
+        XCTAssertEqual(RemainingTime.dealTimeoutRemainderFraction(seconds: 3 * 3_600 + 20 * 60), 1.0 / 3.0, accuracy: 0.001)
+        XCTAssertEqual(RemainingTime.dealTimeoutRemainderFraction(seconds: 13 * 3_600 + 45 * 60), 0.75, accuracy: 0.001)
+    }
+
+    func testDealTimeoutRemainderFractionBoundaries() {
+        XCTAssertEqual(RemainingTime.dealTimeoutRemainderFraction(seconds: 86_400), 0, accuracy: 0.001)
+        XCTAssertEqual(RemainingTime.dealTimeoutRemainderFraction(seconds: 86_399), 3_599.0 / 3_600.0, accuracy: 0.001)
+        XCTAssertEqual(RemainingTime.dealTimeoutRemainderFraction(seconds: 3_600), 0, accuracy: 0.001)
+        XCTAssertEqual(RemainingTime.dealTimeoutRemainderFraction(seconds: 0), 0, accuracy: 0.001)
+        XCTAssertEqual(RemainingTime.dealTimeoutRemainderFraction(seconds: -60), 0, accuracy: 0.001)
+    }
+
+    func testDealTimeoutRemainderFractionMinutesQuantizedToSixSeconds() {
+        XCTAssertEqual(RemainingTime.dealTimeoutRemainderFraction(seconds: 45 * 60), 0, accuracy: 0.001)
+        XCTAssertEqual(RemainingTime.dealTimeoutRemainderFraction(seconds: 45 * 60 + 5), 0, accuracy: 0.001)
+        XCTAssertEqual(RemainingTime.dealTimeoutRemainderFraction(seconds: 45 * 60 + 30), 0.5, accuracy: 0.001)
+        XCTAssertEqual(RemainingTime.dealTimeoutRemainderFraction(seconds: 45 * 60 + 35), 0.5, accuracy: 0.001)
+        XCTAssertEqual(RemainingTime.dealTimeoutRemainderFraction(seconds: 45 * 60 + 36), 0.6, accuracy: 0.001)
+        XCTAssertEqual(RemainingTime.dealTimeoutRemainderFraction(seconds: 59), 0.9, accuracy: 0.001)
     }
 
     func testLockoutStackMinutes() {
-        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 19 * 60 + 45), ["19", ":45"])
-        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 59), ["00", ":59"])
+        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 42 * 60 + 10), ["42m", "10s"])
+        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 19 * 60 + 45), ["19m", "45s"])
+        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 59), ["0m", "59s"])
         XCTAssertEqual(RemainingTime.lockoutStack(seconds: 0.4), ["↻"])
     }
 }

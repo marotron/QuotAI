@@ -18,6 +18,36 @@ final class CursorBillingRoutingTests: XCTestCase {
         }
     }
 
+    func testDefaultPoolByokTurnStaysInsideCursorBilling() throws {
+        for modelID in ["default", "auto"] {
+            let log = "2026-12-01 10:00:00.000 [info] Selected Agent Host turn runtime {\"generationUUID\":\"\(uuid)\",\"modelId\":\"\(modelID)\",\"runtime\":\"connect\",\"disposition\":\"fallback\",\"reason\":\"byok-connect-routed\"}\n"
+            let turn = try XCTUnwrap(CursorActivityParser.parse(log: log).first)
+            XCTAssertFalse(turn.isOutsideCursorBilling, "\(modelID) pool stays Cursor-billed via Connect fallback")
+            XCTAssertEqual(turn.modelID, "auto")
+            XCTAssertEqual(turn.meter, .cursorModels)
+        }
+        // Named models keep the own-key exclusion.
+        let followedUp = try XCTUnwrap(CursorActivityParser.parse(log: runtime(reason: "byok-connect-routed")).first)
+        XCTAssertTrue(followedUp.isOutsideCursorBilling)
+    }
+
+    func testDefaultByokTurnExpectsAndExplainsCursorQuota() throws {
+        let log = "2026-12-01 10:00:00.000 [info] Selected Agent Host turn runtime {\"generationUUID\":\"\(uuid)\",\"modelId\":\"default\",\"runtime\":\"connect\",\"disposition\":\"fallback\",\"reason\":\"byok-connect-routed\"}\n"
+        let turn = try XCTUnwrap(CursorActivityParser.parse(log: log).first)
+        func snapshots(_ next: Double) -> [CursorMeterSnapshot] {
+            [
+                CursorMeterSnapshot(timestamp: turn.timestamp.addingTimeInterval(-60), cursorModelsPercentUsed: 20, otherModelsPercentUsed: 30),
+                CursorMeterSnapshot(timestamp: turn.timestamp.addingTimeInterval(600), cursorModelsPercentUsed: next, otherModelsPercentUsed: 30),
+            ]
+        }
+        let now = turn.timestamp.addingTimeInterval(1200)
+        XCTAssertEqual(
+            CursorDiscrepancyReconciler.reconcile(turns: [turn], snapshots: snapshots(20), now: now).map(\.kind),
+            [.unbilledActivity]
+        )
+        XCTAssertTrue(CursorDiscrepancyReconciler.reconcile(turns: [turn], snapshots: snapshots(21), now: now).isEmpty)
+    }
+
     func testBackfillAndLaterActivityPreserveRoutingAndLongestInterval() throws {
         var legacy = try XCTUnwrap(CursorActivityParser.parse(log: runtime()).first)
         legacy.endedAt = legacy.timestamp.addingTimeInterval(600)

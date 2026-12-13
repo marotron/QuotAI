@@ -19,6 +19,14 @@ struct ProviderQuotaCardsView: View {
     @AppStorage("showMonthlyBilling") private var showMonthlyBilling = false
     @AppStorage("showCursorBenchRankings") private var showCursorBenchRankings = false
     @AppStorage("showCursorBenchFavourites") private var showCursorBenchFavourites = false
+    @AppStorage(CursorBenchPreferences.seenCursorModelDealsKey) private var seenDealsRaw = ""
+    @AppStorage(CursorBenchPreferences.showCursorModelDealsKey) private var showDealsSection = true
+    @AppStorage(CursorBenchPreferences.maxCostPerTaskKey) private var benchMaxCostPerTask = CursorBenchPreferences.defaultMaxCostPerTask
+    @AppStorage(CursorBenchPreferences.modelCountKey) private var benchModelCount = CursorBenchPreferences.defaultModelCount
+    @AppStorage(CursorBenchPreferences.refreshIntervalDaysKey) private var benchRefreshIntervalDays = CursorBenchPreferences.defaultRefreshIntervalDays
+    @State private var highlightDeals = false
+    @State private var dealButtonHovered = false
+    @State private var benchFullModels: [CursorBenchModel] = []
     @AppStorage(CodexBillingCycleDates.renewalDateDefaultsKey) private var planRenewalInterval: Double = 0
     @AppStorage(RingIcon.Reading.timeRemainingKey) private var highlightTimeLeft = false
     @State private var monthlySegmented = false
@@ -29,6 +37,82 @@ struct ProviderQuotaCardsView: View {
         colorScheme == .dark
             ? Color(red: 0x8e / 255, green: 0x8e / 255, blue: 0x93 / 255)
             : Color(red: 0x6e / 255, green: 0x6e / 255, blue: 0x73 / 255)
+    }
+
+    private static let dealGreen = Color(red: 0x2d / 255, green: 0xb8 / 255, blue: 0x4e / 255)
+
+    private var activeDeals: [CursorModelDeal] {
+        store.cursorModelDealsEnabled ? store.cursorModelDeals : []
+    }
+
+    private var seenDealSignatures: Set<String> {
+        Set(seenDealsRaw.split(separator: "\n").map(String.init))
+    }
+
+    private var unseenDeals: [CursorModelDeal] {
+        CursorAvailableModels.unseenDeals(active: activeDeals, seenSignatures: seenDealSignatures)
+    }
+
+    private var seenActiveDeals: [CursorModelDeal] {
+        activeDeals.filter { seenDealSignatures.contains($0.signature) }
+    }
+
+    private func markActiveDealsSeen() {
+        let union = CursorAvailableModels.retainedSeenSignatures(
+            active: activeDeals, seenSignatures: seenDealSignatures
+        ).union(activeDeals.map(\.signature))
+        seenDealsRaw = union.sorted().joined(separator: "\n")
+        highlightDeals = true
+    }
+
+    /// Icon-only header toggle shared by every view: an unseen deal always
+    /// opens its cards (and marks it seen); once every deal is seen, the icon
+    /// toggles the one persisted show/hide state used by the meters card and
+    /// the Rankings/Favourites Deals blocks alike.
+    private func toggleInlineDeals() {
+        if !unseenDeals.isEmpty {
+            markActiveDealsSeen()
+            showDealsSection = true
+        } else {
+            showDealsSection.toggle()
+            highlightDeals = showDealsSection
+        }
+    }
+
+    /// Icon-only tag toggle in the Models row: solid green alert while a deal
+    /// is unseen; once seen, a pale tint while its cards show and no
+    /// background while hidden. Hover flips to the opposite state's colors.
+    @ViewBuilder
+    private var dealHeaderControl: some View {
+        if !activeDeals.isEmpty {
+            let allSeen = unseenDeals.isEmpty
+            // Hover flips the resting colors: filled (solid/white) ↔ outline
+            // (clear or pale bg, green icon).
+            let background: Color = dealButtonHovered
+                ? (allSeen ? Self.dealGreen : Color.clear)
+                : (!allSeen ? Self.dealGreen : (showDealsSection ? Self.dealGreen.opacity(0.14) : Color.clear))
+            let foreground: Color = (!dealButtonHovered && !allSeen) || (dealButtonHovered && allSeen)
+                ? .white : Self.dealGreen
+            Button(action: toggleInlineDeals) {
+                Image(systemName: "tag.fill")
+                    .font(.system(size: CursorBenchFavoriteRow.starPointSize, weight: .semibold))
+                    .foregroundStyle(foreground)
+                    .padding(.horizontal, 6)
+                    .frame(height: 16)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .background(Capsule().fill(background))
+            .onHover { dealButtonHovered = $0 }
+            .help(showDealsSection ? "Hide deals" : "Show deals")
+            .accessibilityLabel("Deals")
+            .accessibilityValue(showDealsSection ? "Shown" : "Hidden")
+            .accessibilityHint(allSeen ? "Show or hide active cursor model deals" : "Show active cursor model deals")
+        }
+    }
+
+    private var benchCatalogTaskID: String {
+        "\(CursorBenchPreferences.clampMaxCost(benchMaxCostPerTask))|\(CursorBenchPreferences.clampModelCount(benchModelCount))|\(CursorBenchPreferences.clampRefreshIntervalDays(benchRefreshIntervalDays))|\(seenActiveDeals.map(\.signature).joined(separator: ","))"
     }
 
     var body: some View {
@@ -61,25 +145,38 @@ struct ProviderQuotaCardsView: View {
                     .font(.system(size: 10))
                     .foregroundStyle(Color.primary.opacity(0.75))
                 QuotaSubtleToggle(title: "Favourites", icon: .favourite, isOn: showCursorBenchFavourites) {
+                    highlightDeals = false
                     showCursorBenchFavourites.toggle()
                     if showCursorBenchFavourites {
                         showCursorBenchRankings = false
                     }
                 }
                 QuotaSubtleToggle(title: "Rankings", icon: .rankings, isOn: showCursorBenchRankings) {
+                    highlightDeals = false
                     showCursorBenchRankings.toggle()
                     if showCursorBenchRankings {
                         showCursorBenchFavourites = false
                     }
                 }
+                dealHeaderControl
             }
         } content: {
             if showCursorBenchFavourites {
-                CursorBenchFavouritesView(deals: store.cursorModelDealsEnabled ? store.cursorModelDeals : [])
+                CursorBenchFavouritesView(deals: activeDeals, highlightDeals: highlightDeals)
             } else if showCursorBenchRankings {
-                CursorBenchRankingsView(deals: store.cursorModelDealsEnabled ? store.cursorModelDeals : [])
+                CursorBenchRankingsView(deals: activeDeals, highlightDeals: highlightDeals)
             } else {
                 VStack(alignment: .leading, spacing: 4) {
+                    if showDealsSection && !seenActiveDeals.isEmpty {
+                        CursorBenchDealsReferenceRow(
+                            deals: seenActiveDeals,
+                            scoreRanges: CursorModelDealMatcher.scoreRanges(for: seenActiveDeals, in: benchFullModels),
+                            isExpanded: true,
+                            isHighlighted: true,
+                            onToggle: { showDealsSection = false }
+                        )
+                        .padding(.bottom, 6)
+                    }
                     windowUsage(
                         title: "Cursor Models",
                         meter: models,
@@ -99,6 +196,21 @@ struct ProviderQuotaCardsView: View {
             }
         } notice: {
             EmptyView()
+        }
+        .onChange(of: activeDeals.map(\.signature)) {
+            seenDealsRaw = CursorAvailableModels.retainedSeenSignatures(
+                active: activeDeals, seenSignatures: seenDealSignatures
+            ).sorted().joined(separator: "\n")
+        }
+        .task(id: benchCatalogTaskID) {
+            guard !seenActiveDeals.isEmpty else { return }
+            if let resolved = await CursorBenchCatalogLoader.resolve(
+                maxCostPerTask: benchMaxCostPerTask,
+                modelCount: benchModelCount,
+                refreshIntervalDays: benchRefreshIntervalDays
+            ) {
+                benchFullModels = resolved.full.models
+            }
         }
     }
 

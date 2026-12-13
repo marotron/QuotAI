@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuotAI · Menu-bar beside text — two-line rule + deal timeout</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#111318;color:#edeef2;font:14px -apple-system,BlinkMacSystemFont,sans-serif;padding:36px 40px 110px}
+  main{max-width:1180px;margin:auto}
+  h1{font-size:28px;letter-spacing:-.5px;font-weight:600;margin:8px 0}
+  h2{font-size:17px;font-weight:550;margin:0 0 14px}
+  p{color:#a5abb9;line-height:1.65;max-width:920px}
+  code{background:#232936;border-radius:4px;padding:1px 5px;font-size:12px;color:#cdd6f4}
+  .eyebrow{font-size:11px;color:#bfcbff;letter-spacing:1.2px;text-transform:uppercase}
+  .panel{background:#191d25;border:1px solid #2e3440;border-radius:12px;padding:22px 24px;margin:18px 0}
+  .caption{display:flex;justify-content:space-between;gap:16px;font-size:12px;color:#a5abb9;margin:0 0 10px;flex-wrap:wrap}
+  .caption strong{color:#e0e4ef;font-weight:500}
+  .tag{border:1px solid #46506a;border-radius:20px;padding:3px 10px;color:#c5ceff;font-size:11px;white-space:nowrap}
+  .tag.rec{border-color:#2d8a4e;color:#7ee2a3}
+  .stage{background:#000;border-radius:8px;overflow:auto}
+  .stage svg{display:block;width:100%;height:auto;min-width:640px}
+  .dim{stroke:#8fb0ff;stroke-width:.8;fill:none}
+  .dimtext{font:11px -apple-system,sans-serif;fill:#a9c2ff}
+  .guide{stroke:#5a6b8c;stroke-width:.7;stroke-dasharray:3 3;fill:none}
+  .mid{stroke:#5a6b8c;stroke-width:.7;stroke-dasharray:8 3;fill:none}
+  .mono{font-family:"SF Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+  .rows{display:grid;gap:14px}
+  .mrow{display:grid;grid-template-columns:210px 1fr 28px 1fr;gap:12px;align-items:center;background:#141820;border:1px solid #262e3f;border-radius:10px;padding:14px 16px}
+  .mrow .what{font-size:13px;color:#dbe1ee;line-height:1.5}
+  .mrow .what small{display:block;color:#8b96ab;font-size:11.5px;margin-top:4px;line-height:1.5}
+  .mrow .arrow{color:#8fb0ff;font-size:18px;text-align:center}
+  .cell{background:#000;border-radius:6px;padding:14px 16px;overflow:auto}
+  .cell svg{display:block}
+  .cell .cap{font-size:11px;color:#8b96ab;margin-bottom:8px;letter-spacing:.6px;text-transform:uppercase}
+  .cell .cap.after{color:#7ee2a3}
+  .controls{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin:16px 0 4px}
+  button{font:inherit;color:inherit;background:#252a35;border:1px solid #414858;border-radius:7px;padding:7px 12px;cursor:pointer}
+  button.active{background:#c5ceff;color:#171c31;border-color:#c5ceff}
+  button:hover{filter:brightness(1.12)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #303643;vertical-align:top;line-height:1.55}
+  th{color:#c5ceff;font-weight:500}
+  td{color:#c3cad9}
+  .ok{color:#7ee2a3}.no{color:#f0a08a}
+  ul{color:#a5abb9;line-height:1.7}
+</style>
+<body>
+<main>
+  <p class="eyebrow">Experiment · menu-bar beside text · 2026-12-11</p>
+  <h1>Two-line beside-ring text, as a rule — with dimensions</h1>
+  <p>Source of truth in img1 (Cursor dial, <code>38%</code> over <code>73%</code>) is the existing dual stack in
+  <code>RingIcon.Metrics</code>: <code>dualFontSize 10</code>, <code>dualLineOffset 4.5</code>, <code>metricGap 2</code>,
+  <code>besideKern −0.8</code> (scaled from 8pt → −1.0 at 10pt). This prototype pins those numbers as the rule,
+  shows every current beside/motif text before → after, and previews the new deal-timeout column beside the Cursor dial.
+  SVG coordinates are points (pt); specimens render at 3×.</p>
+
+  <!-- reusable dial symbols (21pt box) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="dialCursor" viewBox="0 0 21 21">
+        <circle cx="10.5" cy="10.5" r="9.5" fill="none" stroke="#4fb8ac" stroke-width="1.6" stroke-dasharray="2.4 1.9" opacity=".85"/>
+        <circle cx="10.5" cy="10.5" r="6.9" fill="none" stroke="#d7dde8" stroke-width="1.6" opacity=".28"/>
+        <circle cx="10.5" cy="10.5" r="6.9" fill="none" stroke="#8ab4f5" stroke-width="1.6" stroke-dasharray="16.5 43.4" transform="rotate(-90 10.5 10.5)" stroke-linecap="round"/>
+        <path d="M10.5 6.2 L14.6 13.4 L6.4 13.4 Z" fill="none" stroke="#e8ecf3" stroke-width="1.1" opacity=".9"/>
+      </symbol>
+      <symbol id="dialCodex" viewBox="0 0 21 21">
+        <circle cx="10.5" cy="10.5" r="9.5" fill="none" stroke="#8a7ff0" stroke-width="1.6" stroke-dasharray="30 29.7" transform="rotate(-90 10.5 10.5)" stroke-linecap="round"/>
+        <circle cx="10.5" cy="10.5" r="9.5" fill="none" stroke="#e8ecf3" stroke-width="1.6" stroke-dasharray="18 41.7" stroke-dashoffset="-31" transform="rotate(-90 10.5 10.5)" stroke-linecap="round" opacity=".75"/>
+        <path d="M8.2 7.6 L4.8 10.5 L8.2 13.4 M12.8 7.6 L16.2 10.5 L12.8 13.4" fill="none" stroke="#e8ecf3" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="dialWait" viewBox="0 0 21 21">
+        <circle cx="10.5" cy="10.5" r="9.5" fill="none" stroke="#9aa3b5" stroke-width="1.6" stroke-dasharray="28 31.7" transform="rotate(-90 10.5 10.5)" opacity=".8"/>
+        <circle cx="10.5" cy="10.5" r="5.2" fill="none" stroke="#e8ecf3" stroke-width="1.1"/>
+        <path d="M10.5 5.3 L10.5 10.5 L13.8 12.4" fill="none" stroke="#e8ecf3" stroke-width="1.1" stroke-linecap="round"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- ============ 1 · Canonical specimen with dimensions ============ -->
+  <section class="panel">
+    <div class="caption"><strong>1 · Canonical beside stack (img1)</strong><span>Cursor nested dial · used % line 1, elapsed % line 2 (faded)</span><span class="tag rec">geometry canonical · light (2026-12-11)</span></div>
+    <div class="stage">
+      <svg viewBox="0 0 440 104" role="img" aria-label="Canonical two-line beside-ring stack with dimensions">
+        <!-- strip: icon row height 22pt, midY = 52 -->
+        <rect x="0" y="41" width="440" height="22" fill="#050607"/>
+        <line x1="0" y1="52" x2="440" y2="52" class="mid"/>
+        <text x="376" y="49" class="dimtext">midY</text>
+        <!-- dial -->
+        <use href="#dialCursor" x="14" y="41.5" width="21" height="21"/>
+        <!-- beside text: ring right edge 35, +2 gap -> x 37 -->
+        <text x="37" y="47.5" class="mono" font-size="10" font-weight="300" fill="#fff" dominant-baseline="central">38%</text>
+        <text x="37" y="56.5" class="mono" font-size="10" font-weight="300" fill="#fff" fill-opacity=".72" dominant-baseline="central">73%</text>
+        <!-- gap dimension -->
+        <path d="M35 34 L35 39 M37 34 L37 39 M35 36.5 L37 36.5" class="dim"/>
+        <text x="8" y="31" class="dimtext">2pt gap</text>
+        <!-- line-centre guides + distance -->
+        <path d="M37 47.5 L150 47.5 M37 56.5 L150 56.5" class="guide"/>
+        <path d="M166 47.5 L166 56.5 M162 47.5 L170 47.5 M162 56.5 L170 56.5" class="dim"/>
+        <text x="174" y="50.5" class="dimtext">9pt between centres</text>
+        <text x="174" y="62" class="dimtext" fill="#7e8db0">±4.5pt from midY</text>
+        <!-- font leader -->
+        <path d="M62 43 L62 30 L150 30" class="guide"/>
+        <text x="154" y="33" class="dimtext">10pt monospacedDigit light · kern −1.0</text>
+        <!-- ring diameter -->
+        <path d="M14 72 L14 77 M35 72 L35 77 M14 74.5 L35 74.5" class="dim"/>
+        <text x="8" y="90" class="dimtext">Ø 21pt dial</text>
+        <!-- row height -->
+        <path d="M430 41 L430 63 M427 41 L433 41 M427 63 L433 63" class="dim"/>
+        <text x="392" y="38" class="dimtext">22pt row</text>
+        <!-- faded note -->
+        <path d="M60 60 L120 79 L196 79" class="guide"/>
+        <text x="200" y="82" class="dimtext">line 2 faded (72% ink) when secondary</text>
+      </svg>
+    </div>
+    <ul>
+      <li>Column gap between beside columns is the same <code>metricGap 2pt</code> (currently only exercised by Codex split columns).</li>
+      <li>Single-line beside text under this rule: same 10pt font, centred on midY (see row 2 below).</li>
+    </ul>
+  </section>
+
+  <!-- ============ 2 · Deal timeout beside Cursor dial ============ -->
+  <section class="panel">
+    <div class="caption"><strong>2 · Deal timeout — new column beside the Cursor dial</strong><span>toggle state + ink to decide visually</span><span class="tag">new</span></div>
+    <div class="controls" aria-label="Deal specimen controls">
+      <span>Remaining:</span>
+      <button id="btnGt" class="active">&gt; 24h → days / hours</button>
+      <button id="btnLt">&lt; 24h → hours / minutes</button>
+      <span style="margin-left:16px">Ink:</span>
+      <button id="inkStd" class="active">Standard beside ink</button>
+      <button id="inkGreen">Deal green</button>
+    </div>
+    <div class="stage">
+      <svg viewBox="0 0 440 112" role="img" aria-label="Deal timeout column beside Cursor dial">
+        <rect x="0" y="41" width="440" height="22" fill="#050607"/>
+        <line x1="0" y1="52" x2="440" y2="52" class="mid"/>
+        <use href="#dialCursor" x="14" y="41.5" width="21" height="21"/>
+        <!-- column 1 pinned to its measured 18pt width; deal column at 37 + 18 + 2 = 57 -->
+        <text x="37" y="47.5" class="mono" font-size="10" fill="#fff" dominant-baseline="central" textLength="18" lengthAdjust="spacingAndGlyphs">38%</text>
+        <text x="37" y="56.5" class="mono" font-size="10" fill="#fff" fill-opacity=".72" dominant-baseline="central" textLength="18" lengthAdjust="spacingAndGlyphs">73%</text>
+        <path d="M55 43 L55 61" stroke="#39465f" stroke-width=".8" stroke-dasharray="2 2"/>
+        <path d="M55 34 L55 39 M57 34 L57 39 M55 36.5 L57 36.5" class="dim"/>
+        <text x="62" y="31" class="dimtext">2pt column gap</text>
+        <text id="dealL1" x="57" y="47.5" class="mono" font-size="10" font-weight="300" fill="#fff" dominant-baseline="central">4d</text>
+        <text id="dealL2" x="57" y="56.5" class="mono" font-size="10" font-weight="300" fill="#fff" fill-opacity=".72" dominant-baseline="central">13h</text>
+        <path d="M57 47.5 L150 47.5 M57 56.5 L150 56.5" class="guide"/>
+        <text x="154" y="50" id="dealNote" class="dimtext">>24h: days / hours (minutes dropped)</text>
+        <text x="14" y="86" class="dimtext" font-size="9.5">Separate dials: beside Other Models only · otherwise: combined Cursor.</text>
+        <text x="14" y="98" class="dimtext" font-size="9.5">Earliest parseable deadline wins · undated deals: no column.</text>
+        <text x="14" y="110" class="dimtext" font-size="9.5">Shown regardless of beside toggles · Rings look only (forks 1/5 decided).</text>
+      </svg>
+    </div>
+    <p style="margin-bottom:0">Exactly <code>4d 0h</code> → single centred line <code>4d</code>; under one hour → <code>45m</code> (mirrors <code>RemainingTime.formatDetailed</code> zero-unit omission).</p>
+  </section>
+
+  <!-- ============ 2b · Deal countdown in a tag ============ -->
+  <section class="panel">
+    <div class="caption"><strong>2b · Deal countdown inside a tag instead of green text</strong><span>inspired by img2 price tag + img1 double tag · current green text is the baseline in §2</span><span class="tag">prototype · undecided</span></div>
+    <div class="controls" aria-label="Tag specimen controls">
+      <span>Remaining:</span>
+      <button id="tagBtnGt" class="active">&gt; 24h → days / hours</button>
+      <button id="tagBtnLt">&lt; 24h → hours / minutes</button>
+    </div>
+    <div class="rows">
+
+      <div class="mrow">
+        <div class="what">A · Vertical price tag<small>Img2 shape: pointed top, punched hole, text below. Fills the full 22pt row, so point + hole eat ≈7pt and the text drops to <span class="no">8.5pt at a 7pt step</span> — breaks the canonical 10pt / ±4.5pt rule. Hole punches to the menu-bar background. Width hugs the longest line (+1pt per side, min 12pt); motif lifted 1pt (apex just crops) with the bottom flush to the row bottom; apex held ≈105° by scaling the shoulder drop with width, and the text rises by the height that frees — the 22pt specimen below is the widest case (<code>45m</code>), unlifted.</small></div>
+        <div class="cell"><div class="cap">True size · 22pt row</div>
+          <svg width="84" height="22" viewBox="0 0 84 22"><rect width="84" height="22" fill="#050607"/><use href="#dialCursor" x="0" y="0.5" width="21" height="21"/><path d="M34 0 L45 7 L45 22 L23 22 L23 7 Z" fill="#2db84e"/><circle cx="34" cy="5.5" r="1.7" fill="#050607"/><text x="34" y="12.5" text-anchor="middle" class="mono" font-size="8.5" fill="#fff" dominant-baseline="central" data-deal1>4d</text><text x="34" y="19.5" text-anchor="middle" class="mono" font-size="8.5" fill="#fff" fill-opacity=".72" dominant-baseline="central" data-deal2>13h</text></svg>
+        </div>
+        <div class="arrow">→</div>
+        <div class="cell"><div class="cap after">Magnified 3× · ordinary readings pinned 18pt</div>
+          <svg viewBox="0 0 118 46" style="width:354px;max-width:100%;height:auto"><rect x="0" y="9" width="118" height="22" fill="#050607"/><line x1="0" y1="20" x2="118" y2="20" class="mid"/><use href="#dialCursor" x="4" y="9.5" width="21" height="21"/><text x="27" y="15.5" class="mono" font-size="10" fill="#fff" dominant-baseline="central">38%</text><text x="27" y="24.5" class="mono" font-size="10" fill="#fff" fill-opacity=".72" dominant-baseline="central">73%</text><path d="M58 9 L69 16 L69 31 L47 31 L47 16 Z" fill="#2db84e"/><circle cx="58" cy="14.5" r="1.7" fill="#050607"/><text x="58" y="21.5" text-anchor="middle" class="mono" font-size="8.5" fill="#fff" dominant-baseline="central" data-deal1>4d</text><text x="58" y="28.5" text-anchor="middle" class="mono" font-size="8.5" fill="#fff" fill-opacity=".72" dominant-baseline="central" data-deal2>13h</text><path d="M47 35 L47 37 M69 35 L69 37 M47 36 L69 36" class="dim"/><text x="47" y="42" class="dimtext" style="font-size:4.5px">hugs text +1/side</text></svg>
+          <div style="font-size:11px;color:#8b96ab;margin-top:6px">h22 full row · point + hole ≈7pt · 8.5pt text at 7pt step (breaks canon)</div>
+        </div>
+      </div>
+
+      <div class="mrow">
+        <div class="what">B · Horizontal pill tag<small>Rounded tag with a left notch pointing at the dial, rotated from img2. Keeps <span class="ok">10pt white text at the canonical ±4.5pt centres</span>; notch tip sits 2pt after the ordinary column. Pill is 19pt tall inside the 22pt row.</small></div>
+        <div class="cell"><div class="cap">True size · 22pt row</div>
+          <svg width="84" height="22" viewBox="0 0 84 22"><rect width="84" height="22" fill="#050607"/><use href="#dialCursor" x="0" y="0.5" width="21" height="21"/><path d="M23 11 L28 7 L28 15 Z" fill="#2db84e"/><rect x="26" y="1.5" width="28" height="19" rx="5" fill="#2db84e"/><text x="31" y="6.5" class="mono" font-size="10" fill="#fff" dominant-baseline="central" data-deal1>4d</text><text x="31" y="15.5" class="mono" font-size="10" fill="#fff" fill-opacity=".72" dominant-baseline="central" data-deal2>13h</text></svg>
+        </div>
+        <div class="arrow">→</div>
+        <div class="cell"><div class="cap after">Magnified 3× · ordinary readings pinned 18pt</div>
+          <svg viewBox="0 0 118 46" style="width:354px;max-width:100%;height:auto"><rect x="0" y="9" width="118" height="22" fill="#050607"/><line x1="0" y1="20" x2="118" y2="20" class="mid"/><use href="#dialCursor" x="4" y="9.5" width="21" height="21"/><text x="27" y="15.5" class="mono" font-size="10" fill="#fff" dominant-baseline="central">38%</text><text x="27" y="24.5" class="mono" font-size="10" fill="#fff" fill-opacity=".72" dominant-baseline="central">73%</text><path d="M47 20 L52 16 L52 24 Z" fill="#2db84e"/><rect x="50" y="10.5" width="28" height="19" rx="5" fill="#2db84e"/><text x="55" y="15.5" class="mono" font-size="10" fill="#fff" dominant-baseline="central" data-deal1>4d</text><text x="55" y="24.5" class="mono" font-size="10" fill="#fff" fill-opacity=".72" dominant-baseline="central" data-deal2>13h</text><path d="M50 35 L50 37 M78 35 L78 37 M50 36 L78 36" class="dim"/><text x="50" y="42" class="dimtext" style="font-size:4.5px">28pt</text></svg>
+          <div style="font-size:11px;color:#8b96ab;margin-top:6px">pill h19 r5 · notch tip toward dial · 10pt text at canonical ±4.5 centres · fixed 28pt body</div>
+        </div>
+      </div>
+
+      <div class="mrow">
+        <div class="what">C · Double tag<small>Img1 echo: B with a darker green twin peeking +3pt right / −1.5pt up behind it. Same canonical text as B; the back tag’s top aligns with the row edge, so it cannot peek further without clipping the 22pt image.</small></div>
+        <div class="cell"><div class="cap">True size · 22pt row</div>
+          <svg width="84" height="22" viewBox="0 0 84 22"><rect width="84" height="22" fill="#050607"/><use href="#dialCursor" x="0" y="0.5" width="21" height="21"/><rect x="29" y="0" width="28" height="19" rx="5" fill="#157731"/><path d="M23 11 L28 7 L28 15 Z" fill="#2db84e"/><rect x="26" y="1.5" width="28" height="19" rx="5" fill="#2db84e"/><text x="31" y="6.5" class="mono" font-size="10" fill="#fff" dominant-baseline="central" data-deal1>4d</text><text x="31" y="15.5" class="mono" font-size="10" fill="#fff" fill-opacity=".72" dominant-baseline="central" data-deal2>13h</text></svg>
+        </div>
+        <div class="arrow">→</div>
+        <div class="cell"><div class="cap after">Magnified 3× · ordinary readings pinned 18pt</div>
+          <svg viewBox="0 0 118 46" style="width:354px;max-width:100%;height:auto"><rect x="0" y="9" width="118" height="22" fill="#050607"/><line x1="0" y1="20" x2="118" y2="20" class="mid"/><use href="#dialCursor" x="4" y="9.5" width="21" height="21"/><text x="27" y="15.5" class="mono" font-size="10" fill="#fff" dominant-baseline="central">38%</text><text x="27" y="24.5" class="mono" font-size="10" fill="#fff" fill-opacity=".72" dominant-baseline="central">73%</text><rect x="53" y="9" width="28" height="19" rx="5" fill="#157731"/><path d="M47 20 L52 16 L52 24 Z" fill="#2db84e"/><rect x="50" y="10.5" width="28" height="19" rx="5" fill="#2db84e"/><text x="55" y="15.5" class="mono" font-size="10" fill="#fff" dominant-baseline="central" data-deal1>4d</text><text x="55" y="24.5" class="mono" font-size="10" fill="#fff" fill-opacity=".72" dominant-baseline="central" data-deal2>13h</text><path d="M50 35 L50 37 M81 35 L81 37 M50 36 L81 36" class="dim"/><text x="50" y="42" class="dimtext" style="font-size:4.5px">31pt incl. peek</text></svg>
+          <div style="font-size:11px;color:#8b96ab;margin-top:6px">back tag #157731 offset +3 / −1.5 peeking top-right · front = variant B</div>
+        </div>
+      </div>
+
+    </div>
+    <p style="margin-bottom:0">All variants ride the same gating as the green text (Separate → Other Models only; otherwise combined Cursor), regardless of beside toggles, Rings look only. B and C keep the fixed 28pt body for every tier — only the glyphs change (<code>4d</code>/<code>13h</code>, <code>13h</code>/<code>45m</code>, single centred line when a unit is zero — in B/C the lone line stays on the top centre; centring it on midY is a fork if B/C wins).</p>
+  </section>
+
+<!-- ============ 3 · Before -> after per motif ============ -->
+  <section class="panel">
+    <div class="caption"><strong>3 · Every beside / motif text — before → after</strong><span>rendered 3×, pt geometry preserved</span></div>
+    <div class="rows">
+
+      <div class="mrow">
+        <div class="what">Dual-% stack<small>used % + elapsed % (img1). Geometry canonical; weight regular → light (2026-12-11).</small></div>
+        <div class="cell"><div class="cap">Before · regular</div>
+          <svg width="150" height="27" viewBox="0 0 100 22"><rect width="100" height="22" fill="#000"/><use href="#dialCursor" x="2" y="0.5" width="21" height="21"/><text x="25" y="6.5" class="mono" font-size="10" fill="#fff" dominant-baseline="central">38%</text><text x="25" y="15.5" class="mono" font-size="10" fill="#fff" fill-opacity=".72" dominant-baseline="central">73%</text></svg>
+        </div>
+        <div class="arrow">→</div>
+        <div class="cell"><div class="cap after">After · light</div>
+          <svg width="150" height="27" viewBox="0 0 100 22"><rect width="100" height="22" fill="#000"/><use href="#dialCursor" x="2" y="0.5" width="21" height="21"/><text x="25" y="6.5" class="mono" font-size="10" font-weight="300" fill="#fff" dominant-baseline="central">38%</text><text x="25" y="15.5" class="mono" font-size="10" font-weight="300" fill="#fff" fill-opacity=".72" dominant-baseline="central">73%</text></svg>
+        </div>
+      </div>
+
+      <div class="mrow">
+        <div class="what">Sole single reading<small>only quota % on (img2 centre toggle). <span class="no">11pt</span> today.</small></div>
+        <div class="cell"><div class="cap">Now · 11pt</div>
+          <svg width="150" height="27" viewBox="0 0 100 22"><rect width="100" height="22" fill="#000"/><use href="#dialCursor" x="2" y="0.5" width="21" height="21"/><text x="25" y="11" class="mono" font-size="11" fill="#fff" dominant-baseline="central">38%</text></svg>
+        </div>
+        <div class="arrow">→</div>
+        <div class="cell"><div class="cap after">After · 10pt centred, light</div>
+          <svg width="150" height="27" viewBox="0 0 100 22"><rect width="100" height="22" fill="#000"/><use href="#dialCursor" x="2" y="0.5" width="21" height="21"/><text x="25" y="11" class="mono" font-size="10" font-weight="300" fill="#fff" dominant-baseline="central">38%</text></svg>
+        </div>
+      </div>
+
+      <div class="mrow">
+        <div class="what">Three readings<small>quota + elapsed + time-to-reset → 2 columns. <span class="no">2nd column 9pt</span> today.</small></div>
+        <div class="cell"><div class="cap">Now · col 2 at 9pt</div>
+          <svg width="210" height="27" viewBox="0 0 140 22"><rect width="140" height="22" fill="#000"/><use href="#dialCursor" x="2" y="0.5" width="21" height="21"/><text x="25" y="6.5" class="mono" font-size="10" fill="#fff" dominant-baseline="central" textLength="18" lengthAdjust="spacingAndGlyphs">38%</text><text x="25" y="15.5" class="mono" font-size="10" fill="#fff" fill-opacity=".72" dominant-baseline="central" textLength="18" lengthAdjust="spacingAndGlyphs">73%</text><text x="45" y="11" class="mono" font-size="9" fill="#fff" fill-opacity=".85" dominant-baseline="central">12d</text></svg>
+        </div>
+        <div class="arrow">→</div>
+        <div class="cell"><div class="cap after">After · 10pt everywhere, light</div>
+          <svg width="210" height="27" viewBox="0 0 140 22"><rect width="140" height="22" fill="#000"/><use href="#dialCursor" x="2" y="0.5" width="21" height="21"/><text x="25" y="6.5" class="mono" font-size="10" font-weight="300" fill="#fff" dominant-baseline="central" textLength="18" lengthAdjust="spacingAndGlyphs">38%</text><text x="25" y="15.5" class="mono" font-size="10" font-weight="300" fill="#fff" fill-opacity=".72" dominant-baseline="central" textLength="18" lengthAdjust="spacingAndGlyphs">73%</text><text x="45" y="11" class="mono" font-size="10" font-weight="300" fill="#fff" fill-opacity=".85" dominant-baseline="central">12d</text></svg>
+        </div>
+      </div>
+
+      <div class="mrow">
+        <div class="what">Codex split columns<small><code>5h 38%</code> + <code>7d 73%</code>, one line each. <span class="no">9pt</span> today.</small></div>
+        <div class="cell"><div class="cap">Now · 9pt</div>
+          <svg width="240" height="27" viewBox="0 0 160 22"><rect width="160" height="22" fill="#000"/><use href="#dialCodex" x="2" y="0.5" width="21" height="21"/><text x="25" y="11" class="mono" font-size="9" fill="#fff" dominant-baseline="central" textLength="34" lengthAdjust="spacingAndGlyphs">5h 38%</text><text x="61" y="11" class="mono" font-size="9" fill="#fff" fill-opacity=".85" dominant-baseline="central">7d 73%</text></svg>
+        </div>
+        <div class="arrow">→</div>
+        <div class="cell"><div class="cap after">After · 10pt, light</div>
+          <svg width="240" height="27" viewBox="0 0 160 22"><rect width="160" height="22" fill="#000"/><use href="#dialCodex" x="2" y="0.5" width="21" height="21"/><text x="25" y="11" class="mono" font-size="10" font-weight="300" fill="#fff" dominant-baseline="central" textLength="38" lengthAdjust="spacingAndGlyphs">5h 38%</text><text x="65" y="11" class="mono" font-size="10" font-weight="300" fill="#fff" fill-opacity=".85" dominant-baseline="central">7d 73%</text></svg>
+        </div>
+      </div>
+
+      <div class="mrow">
+        <div class="what">Codex lockout stack<small>wait-motif countdown. Was <span class="no">bare <code>hh</code> / <code>:mm</code> at 9pt light, 7pt step</span>. Decided 2026-12-11: labelled units, unify size + spacing, keep grey + light + right-aligned.</small></div>
+        <div class="cell"><div class="cap">Before · 9pt / 7pt step</div>
+          <svg width="180" height="27" viewBox="0 0 120 22"><rect width="120" height="22" fill="#000"/><use href="#dialWait" x="2" y="0.5" width="21" height="21"/><text x="25" y="7.5" class="mono" font-size="9" font-weight="300" fill="#9aa3b5" dominant-baseline="central">05</text><text x="25" y="14.5" class="mono" font-size="9" font-weight="300" fill="#9aa3b5" dominant-baseline="central">:42</text></svg>
+        </div>
+        <div class="arrow">→</div>
+        <div class="cell"><div class="cap after">After · 10pt light, ±4.5pt, right-aligned</div>
+          <svg width="180" height="27" viewBox="0 0 120 22"><rect width="120" height="22" fill="#000"/><use href="#dialWait" x="2" y="0.5" width="21" height="21"/><text x="43" y="6.5" text-anchor="end" class="mono" font-size="10" font-weight="300" fill="#9aa3b5" dominant-baseline="central">4h</text><text x="43" y="15.5" text-anchor="end" class="mono" font-size="10" font-weight="300" fill="#9aa3b5" dominant-baseline="central">37m</text></svg>
+          <div style="font-size:11px;color:#8b96ab;margin-top:6px">≥1d → 2d/3h · &lt;1h → 42m/10s · done → ↻</div>
+        </div>
+      </div>
+
+      <div class="mrow">
+        <div class="what">BarIcon (Bars look)<small>8pt semibold, one line per provider row, 4pt gaps. Two 10pt lines cannot fit 11pt rows in a 22pt icon.</small></div>
+        <div class="cell"><div class="cap">Now</div>
+          <svg width="240" height="39" viewBox="0 0 160 26"><rect width="160" height="26" fill="#000"/>
+            <path d="M2 4 L11 4 L6.5 12 Z" fill="#e8ecf3"/><rect x="14" y="5" width="28" height="3" fill="#8ab4f5"/><rect x="14" y="9" width="28" height="1.5" fill="#fff" opacity=".5"/>
+            <text x="46" y="8" class="mono" font-size="8" font-weight="600" fill="#fff" dominant-baseline="central">38%</text><text x="68" y="8" class="mono" font-size="8" font-weight="600" fill="#fff" dominant-baseline="central">12d</text>
+            <circle cx="6.5" cy="20" r="4.5" fill="none" stroke="#e8ecf3" stroke-width="1.2"/><rect x="14" y="18.5" width="28" height="3" fill="#e8c15a"/><rect x="14" y="23" width="28" height="1.5" fill="#fff" opacity=".5"/>
+            <text x="46" y="21" class="mono" font-size="8" font-weight="600" fill="#fff" dominant-baseline="central">7%</text><text x="68" y="21" class="mono" font-size="8" font-weight="600" fill="#fff" dominant-baseline="central">2d</text></svg>
+        </div>
+        <div class="arrow">→</div>
+        <div class="cell"><div class="cap after">After · unchanged (fork 1 rec.)</div>
+          <svg width="240" height="39" viewBox="0 0 160 26"><rect width="160" height="26" fill="#000"/>
+            <path d="M2 4 L11 4 L6.5 12 Z" fill="#e8ecf3"/><rect x="14" y="5" width="28" height="3" fill="#8ab4f5"/><rect x="14" y="9" width="28" height="1.5" fill="#fff" opacity=".5"/>
+            <text x="46" y="8" class="mono" font-size="8" font-weight="600" fill="#fff" dominant-baseline="central">38%</text><text x="68" y="8" class="mono" font-size="8" font-weight="600" fill="#fff" dominant-baseline="central">12d</text>
+            <circle cx="6.5" cy="20" r="4.5" fill="none" stroke="#e8ecf3" stroke-width="1.2"/><rect x="14" y="18.5" width="28" height="3" fill="#e8c15a"/><rect x="14" y="23" width="28" height="1.5" fill="#fff" opacity=".5"/>
+            <text x="46" y="21" class="mono" font-size="8" font-weight="600" fill="#fff" dominant-baseline="central">7%</text><text x="68" y="21" class="mono" font-size="8" font-weight="600" fill="#fff" dominant-baseline="central">2d</text></svg>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============ 4 · Rule + forks ============ -->
+  <section class="panel">
+    <div class="caption"><strong>4 · The rule, stated once</strong><span>to be recorded in specs + a <code>.cursor/rules</code> file</span></div>
+    <table>
+      <tr><th style="width:230px">Property</th><th>Rule value</th><th style="width:300px">Source today</th></tr>
+      <tr><td>Font</td><td>10pt monospaced-digit, <strong>light</strong> — every beside-ring text, single- or two-line (decided 2026-12-11; centre-in-dial text keeps its weights). Unit letters <code>d/h/m/s</code> render <strong>thin</strong> at the same size, digits stay light (decided later 2026-12-11; specimens below not yet re-rendered with mixed weights)</td><td><code>Metrics.dualFont</code> et al.</td></tr>
+      <tr><td>Line centres</td><td>midY ∓ 4.5pt (9pt apart); single line centred on midY</td><td><code>dualLineOffset</code></td></tr>
+      <tr><td>Gap ring → text / column → column</td><td>2pt</td><td><code>metricGap</code></td></tr>
+      <tr><td>Kern</td><td><code>besideKern</code> −0.8 scaled from 8pt (−1.0 at 10pt)</td><td><code>tracking(for:)</code></td></tr>
+      <tr><td>Primary / secondary line</td><td>full ink / 72% ink (85% for a lone secondary line)</td><td>dual stack drawing</td></tr>
+      <tr><td>Deal timeout column</td><td>&gt;24h: <code>&lt;days&gt;d</code> / <code>&lt;hours&gt;h</code> · &lt;24h: <code>&lt;hours&gt;h</code> / <code>&lt;minutes&gt;m</code></td><td>new, from previous slice’s deadline parser</td></tr>
+      <tr><td>Lockout timeout stack</td><td>≥1d: <code>&lt;days&gt;d</code> / <code>&lt;hours&gt;h</code> · ≥1h: <code>&lt;hours&gt;h</code> / <code>&lt;minutes&gt;m</code> · &lt;1h: <code>&lt;minutes&gt;m</code> / <code>&lt;seconds&gt;s</code> · done: <code>↻</code></td><td><code>RemainingTime.lockoutStack</code> · 10pt light grey, right-aligned (colour excepted)</td></tr>
+    </table>
+    <h2 style="margin-top:22px">Forks — recommendations marked</h2>
+    <table>
+      <tr><th style="width:300px">Fork</th><th>Options (recommended first)</th></tr>
+      <tr><td>1 · BarIcon scope</td><td><span class="ok">Exclude Bars look; rule covers ring dials.</span> Alternative: force two-line stacks per row (icon outgrows 22pt).</td></tr>
+      <tr><td>2 · Lockout stack</td><td><span class="ok">Decided 2026-12-11: labelled units + unify size/spacing (10pt, ±4.5pt); keep grey ink, light weight, right alignment.</span> Implemented in native with the unit change.</td></tr>
+      <tr><td>3 · Single-line size</td><td><span class="ok">Decided 2026-12-11: 10pt everywhere beside rings</span> (11pt sole and 9pt multi-column converge). Implemented in native with the deal column.</td></tr>
+      <tr><td>4 · Deal ink</td><td><span class="ok">Decided 2026-12-11 (later superseded same day): deal-green tint <code>#2db84e</code>, line 2 at 72%.</span> Toggle in §2 kept for reference.</td></tr>
+      <tr><td>5 · Deal gating</td><td><span class="ok">Decided 2026-12-11: earliest deadline, regardless of beside toggles, Rings look only — beside Other Models when the Cursor dials are separate, otherwise beside the combined Cursor dial.</span></td></tr>
+      <tr><td>6 · Deal tag shape</td><td><span class="ok">Decided 2026-12-11: try both A and B in native</span> behind Settings → Display → Deal countdown (Green text / Vertical tag / Pill tag, default Vertical). C double tag not implemented.</td></tr>
+    </table>
+    <p style="margin-bottom:0">Out of scope: ring-centre contents, panel/SwiftUI texts, Settings toggle semantics (img2 is context only).</p>
+  </section>
+</main>
+<script>
+  const l1 = document.getElementById('dealL1'), l2 = document.getElementById('dealL2'), note = document.getElementById('dealNote');
+  const btnGt = document.getElementById('btnGt'), btnLt = document.getElementById('btnLt');
+  function setState(gt) {
+    l1.textContent = gt ? '4d' : '13h';
+    l2.textContent = gt ? '13h' : '45m';
+    note.textContent = gt ? '>24h: days / hours (minutes dropped)' : '<24h: hours / minutes';
+    btnGt.classList.toggle('active', gt); btnLt.classList.toggle('active', !gt);
+  }
+  btnGt.onclick = () => setState(true); btnLt.onclick = () => setState(false);
+  const inkStd = document.getElementById('inkStd'), inkGreen = document.getElementById('inkGreen');
+  function setInk(green) {
+    const c = green ? '#2db84e' : '#fff';
+    l1.setAttribute('fill', c); l2.setAttribute('fill', c);
+    inkStd.classList.toggle('active', !green); inkGreen.classList.toggle('active', green);
+  }
+  inkStd.onclick = () => setInk(false); inkGreen.onclick = () => setInk(true);
+  const tagBtnGt = document.getElementById('tagBtnGt'), tagBtnLt = document.getElementById('tagBtnLt');
+  function setTagState(gt) {
+    document.querySelectorAll('[data-deal1]').forEach(el => el.textContent = gt ? '4d' : '13h');
+    document.querySelectorAll('[data-deal2]').forEach(el => el.textContent = gt ? '13h' : '45m');
+    tagBtnGt.classList.toggle('active', gt); tagBtnLt.classList.toggle('active', !gt);
+  }
+  tagBtnGt.onclick = () => setTagState(true); tagBtnLt.onclick = () => setTagState(false);
+</script>
+</body>
+</html>

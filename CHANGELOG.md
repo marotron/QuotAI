@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The Cursor card header gains a bright green tag button beside **Favourites**/**Rankings** while a model deal is active. Clicking it marks the deal seen and shows its card above the quota bars in the same deal-row format as Rankings (tag icon, family pill, effort score range, plus how long the offer still runs in its “Free until …” badge); click again to hide it. The icon dims once every active deal has been seen — no background while its card is hidden, and hovering flips its colors to the opposite state — until a new deal arrives.
+- Every panel notice gains a small **Dismiss** button on its text line. Dismissing hides that exact notice instance for good (persisted across relaunches), while a new discrepancy, quota reset or model deal still appears; dismissing the latest discrepancy or reset does not fall through to older events.
+- Rankings gains a refresh button beside its CursorBench meta line. The line now shows when the full list was last downloaded (`refreshed 10 Dec, 19:11`), the button's tooltip names the next scheduled refresh, and clicking it re-downloads the full top-80 list immediately — if that download fails, the previous chart and refreshed time stay as they were.
+
+### Changed
+
+- An active dated Cursor deal can show its countdown beside the menu-bar rings. Settings → Display → **Deal countdown** offers **Show timeout**, **Show only tag**, **Show tag + one value**, and **Show tag + two values**. The default places stacked values such as `08 D` and `13 H` next to the green **FREE** tag. Existing text and vertical-tag settings retain their corresponding styles.
+- Cards, Favourites and Rankings show the remaining time inside the green “Free until …” badge. It counts down in days and hours, then hours and minutes, and updates each minute while Deals is open. The tooltip and VoiceOver label give the exact local deadline.
+- The Codex 5-hour lockout countdown beside the wait-motif dial now carries units (`4h` over `37m`; `42m` over `10s` under an hour) at the standard beside-ring text size, keeping its grey, light, right-aligned rendering.
+- All menu-bar beside-ring readings (dual percentages, single and remaining-time columns) now render in light weight, matching the lockout countdown; text inside the dials keeps its previous weights.
+- Menu-bar auth errors no longer replace the icon with a warning triangle and `QuotAI · auth` label: the Cursor and Grok dials grey out in place (bars likewise) and a single segment travels around their time rings until re-auth succeeds — including before the first successful fetch, when no period exists yet; Codex keeps its colour and the panel notice is unchanged.
+- Panel notices (discrepancy, model deal, resets and the like) now use 10pt text, matching the Cards timing row under the elapsed bar.
+- History marks a superseded Codex weekly window with a short amber band from its last reading to the new window's first reading and a gray scheduled remainder, instead of amber-shading the whole overlap; back-to-back early resets no longer cover most of a short-lived window's chart.
+- History chart hover tips also show the calendar date and time at the hovered elapsed position, including over stretches with no snapped reading.
+
+### Fixed
+
+- Email alerts validate the server port and addresses, handle multiline SMTP replies, and time out if the server stops responding. Quota refresh continues independently of email delivery.
+- Rankings keeps the current filters when refreshes overlap, limits the size of the downloaded catalogue, and uses local dates and times for refresh labels.
+- Anchor cached Cursor deals to their first observation and apply deal evidence to the time of the turn. Keep the Deals chevron in sync with the expanded section.
+- Retain a verified Cursor session in memory when Keychain cannot save it. Show the authentication notice again on a new outage.
+- Isolate preview history and use the bundled Rankings fixture in previews. Protect the Rankings cache from stale concurrent writes and stop the menu-bar animation timer when idle.
+
+- Cursor re-auth accepts encrypted opaque refresh tokens alongside the access JWT, including sessions created by signing back into Cursor Desktop.
+- Cursor re-auth reads both tokens from one database snapshot and asks macOS for the Safe Storage key once per import. Each refresh tries each credential source at most once, uses a newly imported session directly, and saves it only after Cursor accepts it. A declined Keychain prompt or unreadable Cursor session has a specific error message. The panel auth notice offers **Re-auth** beside **Dismiss**.
+- Xcode Canvas previews skip quota polling, quota refresh requests and Keychain access used by Cursor, Codex and email settings.
+- Discrepancy detection no longer flags activity on models with an active “Free until …” catalogue deal as unbilled, and the suppression lifts automatically when the deal ends.
+- Cursor Models increases following local Auto turns routed via Connect fallback are no longer reported as unattributed; own-key named models still stay out of Cursor quota matching.
+- Very long turns (over an hour) no longer raise “unbilled” warnings that billing verification could never check; they stay pending instead.
+
 ## 0.29.0 — 2026-12-10
 
 ### Added

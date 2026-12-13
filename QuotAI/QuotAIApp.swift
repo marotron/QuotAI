@@ -27,6 +27,7 @@ struct QuotAIApp: App {
     @AppStorage("ringCenterContent") private var ringCenterContent: RingCenterContent = .icon
     @AppStorage("showOtherModels") private var showOtherModels = true
     @AppStorage(IconLook.nestCursorRingsKey) private var nestCursorRings = true
+    @AppStorage(RingIcon.DealBesideStyle.storageKey) private var dealBesideStyle: RingIcon.DealBesideStyle = .verticalTag
     @AppStorage("blinkSignificantPace") private var blinkSignificantPace = false
     @AppStorage("blinkUnderPercent") private var blinkUnderPercent = 75
     @AppStorage("blinkOverPercent") private var blinkOverPercent = 130
@@ -105,6 +106,7 @@ struct QuotAIApp: App {
                 ringCenterContent: ringCenterContent,
                 showOtherModels: showOtherModels,
                 nestCursorRings: nestCursorRings,
+                dealBesideStyle: dealBesideStyle,
                 blinkSignificantPace: blinkSignificantPace,
                 blinkUnderPercent: blinkUnderPercent,
                 blinkOverPercent: blinkOverPercent,
@@ -409,6 +411,7 @@ private struct MenuBarIconLabel: View {
     let ringCenterContent: RingCenterContent
     let showOtherModels: Bool
     let nestCursorRings: Bool
+    let dealBesideStyle: RingIcon.DealBesideStyle
     let blinkSignificantPace: Bool
     let blinkUnderPercent: Int
     let blinkOverPercent: Int
@@ -420,7 +423,6 @@ private struct MenuBarIconLabel: View {
 
     /// Shared animation tick (0.5s). Significant = 2; paired = 5; elapsed↔remaining = 10.
     @State private var iconAnimTick = 0
-    private let iconAnimTimer = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
     private var blinkUnderRatio: Double { Double(blinkUnderPercent) / 100 }
     private var blinkOverRatio: Double { Double(blinkOverPercent) / 100 }
@@ -434,43 +436,37 @@ private struct MenuBarIconLabel: View {
     /// Elapsed % ↔ time to reset — 5.0s half-cycle (10 ticks). Synced: flips every 2 paired cycles.
     private var alternateShowsRemainingPhase: Bool { (iconAnimTick / 10) % 2 == 1 }
 
-    private var presentation: MenuPresentation {
-        MenuPresenter.present(
-            cursorModels: store.cursorModels,
-            otherModels: showOtherModels ? store.otherModels : nil,
-            grokBot: store.grokBot,
-            authError: store.authError,
-            notice: store.refreshError,
-            onPaceLo: onPaceLo,
-            onPaceHi: onPaceHi
-        )
-    }
-
     var body: some View {
-        Group {
-            if store.authError == nil {
-                Image(nsImage: compactIcon())
-                    // Wait-motif lockout bakes gray→clear / washed colors; keep original so punch-out survives.
-                    .renderingMode(
-                        iconColorMode == .monochrome && !needsCodexLockoutReveal ? .template : .original
-                    )
-                    .id(iconAnimTick)
-            } else {
-                HStack(spacing: 4) {
-                    Image(nsImage: codexIndicators(appendingTo: symbolIcon))
-                    Text(presentation.barTitle)
+        // Auth errors grey the Cursor/Grok dials in place (see ringIcon/barIcon);
+        // the compact icon and its readings always stay — no label swap.
+        Image(nsImage: compactIcon())
+            // Wait-motif lockout bakes gray→clear / washed colors; keep original so punch-out survives.
+            .renderingMode(
+                iconColorMode == .monochrome && !needsCodexLockoutReveal ? .template : .original
+            )
+            .id(iconAnimTick)
+            .task(id: needsAnimatedIcon) {
+                guard needsAnimatedIcon else { return }
+                while !Task.isCancelled {
+                    do {
+                        try await Task.sleep(for: .milliseconds(500))
+                    } catch {
+                        return
+                    }
+                    guard !Task.isCancelled else { return }
+                    iconAnimTick += 1
                 }
             }
-        }
-        .onReceive(iconAnimTimer) { _ in
-            guard needsAnimatedIcon else { return }
-            iconAnimTick += 1
-        }
     }
 
     private var needsAnimatedIcon: Bool {
         needsCursorAvatarPulse || needsSignificantBlink || needsPairedUsedBlink
-            || needsElapsedRemainingBlink || needsCodexLockoutReveal
+            || needsElapsedRemainingBlink || needsCodexLockoutReveal || needsAuthTravel
+    }
+
+    /// Auth-error travelling segment on the greyed time rings (0.5s steps).
+    private var needsAuthTravel: Bool {
+        iconLook == .rings && store.authError != nil
     }
 
     /// Local-clock 5h lockout pie needs frequent redraws while exhausted.
@@ -604,7 +600,7 @@ private struct MenuBarIconLabel: View {
         // padding so every pair of dial slots has the same spacing as RingIcon.
         let ringStyle = iconLook == .rings
         let betweenImages: CGFloat = ringStyle ? RingIcon.dialSpacing - 2 * RingIcon.imageEdgePadding : 3
-        let firstGap: CGFloat = ringStyle && store.authError == nil ? betweenImages : 3
+        let firstGap: CGFloat = ringStyle ? betweenImages : 3
         let width = base.size.width + firstGap + images.reduce(CGFloat(0)) { $0 + $1.size.width }
             + CGFloat(images.count - 1) * betweenImages
         let image = NSImage(size: NSSize(width: width, height: 22), flipped: true) { _ in
@@ -740,8 +736,15 @@ private struct MenuBarIconLabel: View {
             cursorBaseColors = [paceBarColor(cursor)]
             cursorMeters = [cursor]
         }
+        // Auth error greys the auth-bound bars (Cursor/Grok rows); Codex
+        // indicators append normally. Monochrome dims by alpha (template).
+        func authGrey(_ color: NSColor?) -> NSColor? {
+            guard store.authError != nil, color != nil else { return color }
+            let alpha: CGFloat = iconColorMode == .monochrome ? 0.45 : 1
+            return Self.unavailableQuotaColor.withAlphaComponent(alpha)
+        }
         let cursorColors = zip(cursorBaseColors, cursorMeters).map { color, meter in
-            blinkedBarColor(color, meter: meter)
+            authGrey(blinkedBarColor(color, meter: meter))
         }
 
         // Same billing cycle for Cursor Models + Other Models → one shared remaining + timeline.
@@ -751,20 +754,20 @@ private struct MenuBarIconLabel: View {
 
         let grokFill = grok.isUnavailable ? nil : grok.percentUsed
         let grokBaseColors: [NSColor?] = [paceBarColor(grok)]
-        let grokColors = [blinkedBarColor(grokBaseColors[0], meter: grok)]
+        let grokColors = [authGrey(blinkedBarColor(grokBaseColors[0], meter: grok))]
         let rows = [
             BarIcon.Row(
                 avatar: .cursor,
                 fills: cursorFills,
                 remaining: cursorRemaining,
                 barColors: cursorColors,
-                avatarColor: blinkedAvatarColor(
+                avatarColor: authGrey(blinkedAvatarColor(
                     lightAvatarColor(
                         from: cursorBaseColors,
                         slowPulse: needsCursorAvatarPulse
                     ),
                     meters: cursorMeters
-                ),
+                )),
                 timeline: cursorTimeline
             ),
             BarIcon.Row(
@@ -772,10 +775,10 @@ private struct MenuBarIconLabel: View {
                 fills: [grokFill],
                 remaining: liveRemaining(grok),
                 barColors: grokColors,
-                avatarColor: blinkedAvatarColor(
+                avatarColor: authGrey(blinkedAvatarColor(
                     lightAvatarColor(from: grokBaseColors),
                     meters: [grok]
-                ),
+                )),
                 timeline: grokTimeline
             ),
         ]
@@ -806,6 +809,31 @@ private struct MenuBarIconLabel: View {
         // One phase for center icon color and beside used %; elapsed↔remaining is 2× slower.
         let showOtherPhase = nestCursorRings && showOtherModels && pairedShowsOther
 
+        // Deal timeout beside the Cursor dials (Rings look only): separate dials put it
+        // only next to Other Models; otherwise (combined Cursor dial, or the sole
+        // Cursor dial when Other is hidden) it rides that dial. Earliest deadline wins.
+        let dealStack: [String]? = {
+            guard store.cursorModelDealsEnabled,
+                  let seconds = CursorModelDealMatcher.earliestFreeDeadlineSeconds(
+                      in: store.cursorModelDeals, now: clock)
+            else { return nil }
+            // Deal countdown presentation (Settings → Deal countdown):
+            // timeout only = single floored stack; tag + one value = one
+            // combined column; tag + two values = two columns. Tag-only
+            // reuses the two-column lines as a presence trigger — RingIcon
+            // draws the tag alone and reserves only its width.
+            let stack: [String]
+            switch dealBesideStyle {
+            case .text:
+                stack = RemainingTime.dealTimeoutStack(seconds: seconds)
+            case .tagOneValue:
+                stack = RemainingTime.dealTimeoutColumn(seconds: seconds)
+            case .tagOnly, .verticalTag:
+                stack = RemainingTime.dealTimeoutColumns(seconds: seconds)
+            }
+            return stack.isEmpty ? nil : stack
+        }()
+
         let dials: [RingIcon.Dial]
         let cursorAvatarColor: NSColor? = {
             if showOtherModels {
@@ -829,6 +857,10 @@ private struct MenuBarIconLabel: View {
                     elapsedPct: cursorElapsed,
                     segmentCount: cursorSegments,
                     remaining: cursorRemaining,
+                    // Separate dials: the deal timeout belongs to Other Models below;
+                    // only when Other is hidden does the deal ride this sole Cursor dial.
+                    dealBesideStack: showOtherModels ? nil : dealStack,
+                    dealBesideStyle: dealBesideStyle,
                     displayedUsedIndex: 0,
                     blinkOff: [quotaBlinkOff(cursor)]
                 ),
@@ -843,6 +875,8 @@ private struct MenuBarIconLabel: View {
                     elapsedPct: cursorElapsed,
                     segmentCount: cursorSegments,
                     remaining: cursorRemaining,
+                    dealBesideStack: dealStack,
+                    dealBesideStyle: dealBesideStyle,
                     displayedUsedIndex: 0,
                     blinkOff: [quotaBlinkOff(other)]
                 ))
@@ -886,6 +920,8 @@ private struct MenuBarIconLabel: View {
                     elapsedPct: cursorElapsed,
                     segmentCount: cursorSegments,
                     remaining: cursorRemaining,
+                    dealBesideStack: dealStack,
+                    dealBesideStyle: dealBesideStyle,
                     displayedUsedIndex: showOtherPhase ? 1 : 0,
                     blinkOff: cursorBlink
                 ),
@@ -904,8 +940,17 @@ private struct MenuBarIconLabel: View {
             ]
         }
 
+        // Auth error: grey the auth-bound dials (Cursor, Grok) with one
+        // travelling segment per time ring; Codex indicators append normally.
+        let greyedDials: [RingIcon.Dial] = dials.map { dial in
+            guard store.authError != nil else { return dial }
+            var copy = dial
+            copy.authGreyed = true
+            copy.authTravelPhase = iconAnimTick
+            return copy
+        }
         return RingIcon.image(
-            dials: dials,
+            dials: greyedDials,
             showAvatarsBeside: showAvatars,
             showUsedPercent: showUsedPercent,
             showElapsedPercent: alternateElapsedActive ? false : showElapsedPercent,
@@ -916,22 +961,6 @@ private struct MenuBarIconLabel: View {
             reading: ringReading,
             foreground: .white
         )
-    }
-
-    /// Template (monochrome) or palette-tinted symbol; NSImage so the status item honors the color.
-    private var symbolIcon: NSImage {
-        let base = NSImage(systemSymbolName: presentation.symbolName, accessibilityDescription: nil)
-            ?? NSImage()
-        switch iconColorMode {
-        case .monochrome:
-            base.isTemplate = true
-            return base
-        case .byLevel:
-            let config = NSImage.SymbolConfiguration(paletteColors: [Self.unavailableQuotaColor])
-            let tinted = base.withSymbolConfiguration(config) ?? base
-            tinted.isTemplate = false
-            return tinted
-        }
     }
 
     private static let unavailableQuotaColor = NSColor(srgbRed: 0x9c / 255, green: 0x9c / 255, blue: 0xa3 / 255, alpha: 1)

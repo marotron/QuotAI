@@ -52,7 +52,7 @@ if [[ ! -f "$PUB" ]]; then
   exit 1
 fi
 
-if git rev-parse "$TAG" >/dev/null 2>&1; then
+if git show-ref --verify --quiet "refs/tags/$TAG" && [[ "$PUSH" -eq 0 ]]; then
   echo "error: tag already exists locally: $TAG (delete only with explicit retag authorization)" >&2
   exit 1
 fi
@@ -64,9 +64,15 @@ trap cleanup EXIT
 # allowed_signers format: principals + public key material (never the private key)
 printf '%s %s\n' "$IDENTITY" "$(cat "$PUB")" >"$ALLOWED"
 
-ssh-add --apple-use-keychain "$KEY" 2>/dev/null || true
-
-git -c gpg.format=ssh -c user.signingkey="$KEY" tag -s "$TAG" -m "$MSG"
+if git show-ref --verify --quiet "refs/tags/$TAG"; then
+  if [[ "$(git rev-parse "refs/tags/$TAG^{commit}")" != "$(git rev-parse HEAD)" ]]; then
+    echo "error: $TAG points to a different commit. Check out the ship commit before pushing." >&2
+    exit 1
+  fi
+else
+  ssh-add --apple-use-keychain "$KEY" 2>/dev/null || true
+  git -c gpg.format=ssh -c user.signingkey="$KEY" tag -s "$TAG" -m "$MSG"
+fi
 git -c gpg.ssh.allowedSignersFile="$ALLOWED" verify-tag "$TAG"
 echo "verified: $TAG"
 

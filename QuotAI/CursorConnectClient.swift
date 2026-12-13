@@ -132,7 +132,7 @@ enum CursorConnectClient {
 
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw ClientError.refreshFailed }
-        guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        guard let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             throw ClientError.refreshFailed
         }
         if obj["shouldLogout"] as? Bool == true { throw ClientError.shouldLogout }
