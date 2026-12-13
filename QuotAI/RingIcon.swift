@@ -2219,7 +2219,6 @@ enum RingIcon {
                                      maxBlockH: availableTagH - 3)
         let tagH = flipSidewaysTagHeight(blockH: cols.blockH, geometry: geometry, metrics: m)
         let top = midY - tagH / 2
-        let bottom = midY + tagH / 2
         let drop = verticalTagShoulderDrop(w: tagH, geometry: geometry)
         let outline = flipSidewaysOutline(x: x, midY: midY, w: w, tagH: tagH, geometry: geometry)
         func tagPath() -> NSBezierPath {
@@ -2425,8 +2424,8 @@ enum RingIcon {
             }
             var upright = geometry
             upright.previewFlipLayout = .upright
-            let textWidth = dealVerticalTagBaseWidth(lines: lines, geometry: upright, metrics: m)
-            return flipMotifReservedWidth(geometry: geometry) + flipMotifGap(geometry: geometry) + textWidth
+            let uprightTextWidth = dealVerticalTagBaseWidth(lines: lines, geometry: upright, metrics: m)
+            return flipMotifReservedWidth(geometry: geometry) + flipMotifGap(geometry: geometry) + uprightTextWidth
         }
         if geometry.previewFlipCards {
             // Columns stacked in the upright tag: width = widest column.

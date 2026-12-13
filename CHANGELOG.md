@@ -10,7 +10,7 @@
 
 ### Changed
 
-- An active dated Cursor deal can show its countdown beside the menu-bar rings. Settings → Display → **Deal countdown** offers **Show timeout**, **Show only tag**, **Show tag + one value**, and **Show tag + two values**. The last style is the default and places stacked values next to the green **FREE** tag. Existing text and vertical-tag settings retain their corresponding styles.
+- An active dated Cursor deal can show its countdown beside the menu-bar rings. Settings → Display → **Deal countdown** offers **Show timeout**, **Show only tag**, **Show tag + one value**, and **Show tag + two values**. The default places stacked values such as `08 D` and `13 H` next to the green **FREE** tag. Existing text and vertical-tag settings retain their corresponding styles.
 - Cards, Favourites and Rankings show the remaining time inside the green “Free until …” badge. It counts down in days and hours, then hours and minutes, and updates each minute while Deals is open. The tooltip and VoiceOver label give the exact local deadline.
 - The Codex 5-hour lockout countdown beside the wait-motif dial now carries units (`4h` over `37m`; `42m` over `10s` under an hour) at the standard beside-ring text size, keeping its grey, light, right-aligned rendering.
 - All menu-bar beside-ring readings (dual percentages, single and remaining-time columns) now render in light weight, matching the lockout countdown; text inside the dials keeps its previous weights.
