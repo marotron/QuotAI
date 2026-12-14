@@ -135,7 +135,7 @@ struct DealTagPreviewView: View {
     @State private var lift: Double = 1.7
     @State private var extraTextRaise: Double = -1
     @State private var bottomInset: Double = 0
-    @State private var tagVerticalOffset: Double = 0
+    @State private var tagVerticalOffset: Double = -0.5
     @State private var textVerticalOffset: Double = 0
     @State private var contentHorizontalOffset: Double = 0
 
