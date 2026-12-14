@@ -13,8 +13,8 @@
 ### Fixed
 
 - The menu-bar deal indicator (FREE tag, timeout values and green-text style) now follows Monochrome instead of staying green.
-- The Codex lockout countdown gains a small gap between digits and unit letter; in Monochrome the mug's coffee fill is white against the `#9e9e9e` glass, steam waves shade grey at the edges and white inside, unit letters print in `#fc8780` (Color) / `#9e9e9e` (Monochrome), and leading zeros print in `#2e2e2e` in both color modes.
-- The deal indicator shares the lockout print: the same small gap before its unit letters, unit letters in `#18702c` (Color) / `#9e9e9e` (Monochrome), leading zeros in `#2e2e2e` in both modes, and the FREE tag nudged 0.5pt up so it sits optically centred with its values.
+- The Codex lockout countdown gains a small gap between digits and unit letter; in Monochrome the mug's coffee fill is white against the `#9e9e9e` glass, steam waves shade grey at the edges and white inside, unit letters print in `#fc8780` (Color) / `#9e9e9e` (Monochrome), and leading zeros print in the lighter `#9e9e9e` grey in both color modes.
+- The deal indicator shares the lockout print: the same small gap before its unit letters, unit letters in the main tag green `#2db84e` (Color) / `#9e9e9e` (Monochrome), leading zeros in `#9e9e9e` in both modes, and the FREE tag nudged 0.5pt up so it sits optically centred with its values.
 
 ## 0.29.2 — 2026-12-14
 

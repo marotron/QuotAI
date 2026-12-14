@@ -461,9 +461,9 @@ enum RingIcon {
     /// letter. Monochrome: `#9e9e9e` glass with white coffee; unit letters
     /// print as white@0.62 (≈ `#9e9e9e` on a dark bar — alpha is what
     /// survives `.template` rendering, see `monochromeUnitInk`).
-    /// Leading zeros print `#2e2e2e` in Color, white@0.18 (≈ `#2e2e2e`
-    /// on a dark bar) in Monochrome — the same zero shade as the deal
-    /// indicator in both modes.
+    /// Leading zeros print `#9e9e9e` in Color, white@0.62 in Monochrome —
+    /// the same lighter grey as the Monochrome unit letters, and the
+    /// same zero shade as the deal indicator in both modes.
     private struct WaitMotifPalette {
         var cup: NSColor
         /// Coffee fill: same red as the glass by pace; white in Monochrome
@@ -473,7 +473,7 @@ enum RingIcon {
         var timeoutZero: NSColor
 
         static func resolve(colorMode: IconColorMode) -> WaitMotifPalette {
-            let zeroGrey = NSColor(srgbRed: 0x2e / 255, green: 0x2e / 255, blue: 0x2e / 255, alpha: 1)
+            let zeroGrey = NSColor(srgbRed: 0x9e / 255, green: 0x9e / 255, blue: 0x9e / 255, alpha: 1)
             switch colorMode {
             case .byLevel:
                 let red = NSColor(srgbRed: 0xfc / 255, green: 0x87 / 255, blue: 0x80 / 255, alpha: 1)
@@ -483,7 +483,7 @@ enum RingIcon {
                 return WaitMotifPalette(
                     cup: grey, coffee: .white,
                     timeoutUnit: .white.withAlphaComponent(0.62),
-                    timeoutZero: .white.withAlphaComponent(0.18)
+                    timeoutZero: .white.withAlphaComponent(0.62)
                 )
             }
         }
@@ -1430,22 +1430,25 @@ enum RingIcon {
     static let digitUnitGap: CGFloat = 1.6
     /// Monochrome print shades as white × alpha: `.template` rendering
     /// discards RGB, so alpha is the only shade that survives (on a dark
-    /// bar white@0.62 reads as `#9e9e9e`, white@0.18 as `#2e2e2e`).
+    /// bar white@0.62 reads as `#9e9e9e`). Units and leading zeros share
+    /// that lighter grey in Monochrome.
     static let monochromeUnitInk = NSColor.white.withAlphaComponent(0.62)
-    static let monochromeZeroInk = NSColor.white.withAlphaComponent(0.18)
-    /// Dark green for deal unit letters in Color mode.
-    static let dealUnitColorInk = NSColor(srgbRed: 0x18 / 255, green: 0x70 / 255, blue: 0x2c / 255, alpha: 1)
-    /// Leading-zero grey in Color mode (the Monochrome zero shade).
-    static let zeroColorInk = NSColor(srgbRed: 0x2e / 255, green: 0x2e / 255, blue: 0x2e / 255, alpha: 1)
+    static let monochromeZeroInk = NSColor.white.withAlphaComponent(0.62)
+    /// Main FREE-tag green for deal unit letters in Color mode (the
+    /// `FREE` tag fill, `Metrics.dealVerticalTagInk` / `dealBesideInk`).
+    static let dealUnitColorInk = NSColor(srgbRed: 0x2d / 255, green: 0xb8 / 255, blue: 0x4e / 255, alpha: 1)
+    /// Leading-zero grey in Color mode (the Monochrome unit shade).
+    static let zeroColorInk = NSColor(srgbRed: 0x9e / 255, green: 0x9e / 255, blue: 0x9e / 255, alpha: 1)
 
-    /// Deal unit-letter ink for the mode: `#18702c` in Color, the
-    /// `#9e9e9e` alpha shade in Monochrome.
+    /// Deal unit-letter ink for the mode: the main tag green `#2db84e`
+    /// in Color, the `#9e9e9e` alpha shade in Monochrome.
     static func dealUnitInk(colorMode: IconColorMode) -> NSColor {
         colorMode == .monochrome ? monochromeUnitInk : dealUnitColorInk
     }
 
-    /// Deal leading-zero ink for the mode: `#2e2e2e` in Color, its
-    /// white@0.18 alpha equivalent in Monochrome.
+    /// Deal leading-zero ink for the mode: `#9e9e9e` in Color, its
+    /// white@0.62 alpha equivalent in Monochrome (the Monochrome
+    /// unit shade).
     static func dealZeroInk(colorMode: IconColorMode) -> NSColor {
         colorMode == .monochrome ? monochromeZeroInk : zeroColorInk
     }
