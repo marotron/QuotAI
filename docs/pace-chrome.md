@@ -1,6 +1,6 @@
 # Pace chrome (ring / bar color + blink)
 
-How QuotAI picks **fill color** and **blink** for each quota meter when Color mode is set to By pace.
+How QuotAI picks **fill color** and **blink** for each quota meter in Color mode.
 
 **Code:** `PaceChromeResolver` in QuotAICore · tests: `PaceChromeTests`  
 **Settings:** Alerts (per-family Cursor | Grok Bot corridor dials + blink toggle)

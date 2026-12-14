@@ -453,7 +453,7 @@ enum RingIcon {
     }
 
     /// Wait-motif inks (absolute menu-bar colors, ignoring window appearance).
-    /// By pace: dial-critical red cup and red timeout unit letter. Monochrome:
+    /// Color: dial-critical red cup and red timeout unit letter. Monochrome:
     /// beside grey (`#9aa3b5`) for both — the timeout digits already use it.
     private struct WaitMotifPalette {
         var cup: NSColor
@@ -708,6 +708,8 @@ enum RingIcon {
                 let lockoutStack = dial.lockoutBesideStack != nil
                 // Lockout timeout print, deal-tag style: white digits, grey leading zeros, thin red unit.
                 let lockoutUnitInk = WaitMotifPalette.resolve(colorMode: colorMode).timeoutUnit
+                // Deal column ink: deal green by pace, plain dial ink in Monochrome.
+                let dealInk = colorMode == .monochrome ? ink : m.dealBesideInk
                 for (col, column) in columns.enumerated() {
                     let lines = column.lines
                     let gap = (col == 0 && lockoutStack) ? m.lockoutMetricGap : m.metricGap
@@ -720,7 +722,7 @@ enum RingIcon {
                     if isDealColumn, dial.dealBesideStyle != .text {
                         drawDealTag(lines: lines, style: dial.dealBesideStyle,
                                     geometry: dial.dealTagGeometry,
-                                    x: labelX, midY: m.midY, metrics: m)
+                                    x: labelX, midY: m.midY, colorMode: colorMode, metrics: m)
                     } else if lockoutStack, lines.count >= 2 {
                         let n = lines.count
                         let step = m.dualLineOffset * 2
@@ -743,9 +745,9 @@ enum RingIcon {
                             )
                         }
                     } else if lines.count == 2 {
-                        let topInk = isDealColumn ? m.dealBesideInk : dialInk
+                        let topInk = isDealColumn ? dealInk : dialInk
                         let bottomInk = isDealColumn
-                            ? m.dealBesideInk.withAlphaComponent(0.72)
+                            ? dealInk.withAlphaComponent(0.72)
                             : (lines[1].faded ? dialInk.withAlphaComponent(0.72) : dialInk)
                         let stackFont = isDealColumn ? m.dealBesideFont : m.dualFont
                         drawText(lines[0].text, x: labelX, midY: m.midY - m.dualLineOffset, font: stackFont, ink: topInk, besideKern: m.besideKern)
@@ -766,7 +768,7 @@ enum RingIcon {
                         let lineInk = lockoutStack
                             ? ink
                             : (isDealColumn
-                                ? m.dealBesideInk
+                                ? dealInk
                                 : (only.faded ? dialInk.withAlphaComponent(0.85) : dialInk))
                         let drawX: CGFloat = {
                             guard lockoutStack else { return labelX }
@@ -938,7 +940,7 @@ enum RingIcon {
         let emptyAlpha: CGFloat = lockoutDim ? 0.10 : 0.18
         let fillAlpha: CGFloat = lockoutDim ? 0.32 : 1
         // Monochrome renders as a template mask, so grey shows as dimmed
-        // alpha there; By pace paints the grey ink itself instead.
+        // alpha there; Color paints the grey ink itself instead.
         let greyDim: CGFloat = dial.authGreyed && colorMode == .monochrome ? 0.45 : 1
         let avatarOpacity: CGFloat = (lockoutDim ? 0.28 : 0.5) * greyDim
 
@@ -1989,6 +1991,7 @@ enum RingIcon {
         x: CGFloat,
         midY: CGFloat,
         geometry: DealTagGeometry,
+        colorMode: IconColorMode,
         metrics m: Metrics,
         mainInk: NSColor
     ) {
@@ -1996,12 +1999,14 @@ enum RingIcon {
         let digitFont = motifPlainDigitFont(geometry: geometry, metrics: m)
         let digitExtraKern = motifPlainDigitExtraKern(geometry: geometry)
         let digitInk = geometry.previewMatchReadingRows ? mainInk : inks.text
-        let unitLetterInk = NSColor(
-            srgbRed: min(max(geometry.previewMotifUnitFirstLetterColorRed, 0), 1),
-            green: min(max(geometry.previewMotifUnitFirstLetterColorGreen, 0), 1),
-            blue: min(max(geometry.previewMotifUnitFirstLetterColorBlue, 0), 1),
-            alpha: min(max(geometry.previewMotifUnitFirstLetterOpacity, 0), 1)
-        )
+        let unitLetterInk = colorMode == .monochrome
+            ? NSColor.white.withAlphaComponent(min(max(geometry.previewMotifUnitFirstLetterOpacity, 0), 1))
+            : NSColor(
+                srgbRed: min(max(geometry.previewMotifUnitFirstLetterColorRed, 0), 1),
+                green: min(max(geometry.previewMotifUnitFirstLetterColorGreen, 0), 1),
+                blue: min(max(geometry.previewMotifUnitFirstLetterColorBlue, 0), 1),
+                alpha: min(max(geometry.previewMotifUnitFirstLetterOpacity, 0), 1)
+            )
         let kern = tracking(for: "00", font: digitFont, besideKern: m.besideKern, extraKern: digitExtraKern)
         var cursorX = x + flipMotifReservedWidth(geometry: geometry) + flipMotifGap(geometry: geometry)
             + geometry.previewContentHorizontalOffset
@@ -2048,6 +2053,7 @@ enum RingIcon {
         x: CGFloat,
         midY: CGFloat,
         geometry: DealTagGeometry,
+        colorMode: IconColorMode,
         metrics m: Metrics,
         mainInk: NSColor
     ) {
@@ -2056,7 +2062,7 @@ enum RingIcon {
         if geometry.previewMotifStackedRows, segments.count > 1 {
             drawMotifStackedRows(
                 segments: segments, x: x, midY: midY,
-                geometry: geometry, metrics: m, mainInk: mainInk
+                geometry: geometry, colorMode: colorMode, metrics: m, mainInk: mainInk
             )
             return
         }
@@ -2068,18 +2074,22 @@ enum RingIcon {
         // faded by its own controls).
         let digitInk = geometry.previewMatchReadingRows ? mainInk : inks.text
         let unitFont = motifUnitFont(geometry: geometry)
-        let unitInk = NSColor(
-            srgbRed: min(max(geometry.previewMotifUnitColorRed, 0), 1),
-            green: min(max(geometry.previewMotifUnitColorGreen, 0), 1),
-            blue: min(max(geometry.previewMotifUnitColorBlue, 0), 1),
-            alpha: min(max(geometry.previewUnitTextOpacity, 0), 1)
-        )
-        let unitFirstLetterInk = NSColor(
-            srgbRed: min(max(geometry.previewMotifUnitFirstLetterColorRed, 0), 1),
-            green: min(max(geometry.previewMotifUnitFirstLetterColorGreen, 0), 1),
-            blue: min(max(geometry.previewMotifUnitFirstLetterColorBlue, 0), 1),
-            alpha: min(max(geometry.previewMotifUnitFirstLetterOpacity, 0), 1)
-        )
+        let unitInk = colorMode == .monochrome
+            ? NSColor.white.withAlphaComponent(min(max(geometry.previewUnitTextOpacity, 0), 1))
+            : NSColor(
+                srgbRed: min(max(geometry.previewMotifUnitColorRed, 0), 1),
+                green: min(max(geometry.previewMotifUnitColorGreen, 0), 1),
+                blue: min(max(geometry.previewMotifUnitColorBlue, 0), 1),
+                alpha: min(max(geometry.previewUnitTextOpacity, 0), 1)
+            )
+        let unitFirstLetterInk = colorMode == .monochrome
+            ? NSColor.white.withAlphaComponent(min(max(geometry.previewMotifUnitFirstLetterOpacity, 0), 1))
+            : NSColor(
+                srgbRed: min(max(geometry.previewMotifUnitFirstLetterColorRed, 0), 1),
+                green: min(max(geometry.previewMotifUnitFirstLetterColorGreen, 0), 1),
+                blue: min(max(geometry.previewMotifUnitFirstLetterColorBlue, 0), 1),
+                alpha: min(max(geometry.previewMotifUnitFirstLetterOpacity, 0), 1)
+            )
         var cursorX = x + flipMotifReservedWidth(geometry: geometry) + flipMotifGap(geometry: geometry)
             + geometry.previewContentHorizontalOffset
         let digitMidY = midY - m.dualLineOffset + geometry.previewTextVerticalOffset
@@ -2166,6 +2176,7 @@ enum RingIcon {
         x: CGFloat,
         midY: CGFloat,
         geometry: DealTagGeometry,
+        colorMode: IconColorMode,
         metrics m: Metrics
     ) {
         // Tag vertical offset: the whole tag (outline, hole, back copy)
@@ -2190,12 +2201,14 @@ enum RingIcon {
             path.close()
             return path
         }
-        let mainInk = NSColor(
-            srgbRed: min(max(geometry.tagColorRed, 0), 1),
-            green: min(max(geometry.tagColorGreen, 0), 1),
-            blue: min(max(geometry.tagColorBlue, 0), 1),
-            alpha: min(max(geometry.previewTagOpacity, 0), 1)
-        )
+        let mainInk = colorMode == .monochrome
+            ? NSColor.white.withAlphaComponent(min(max(geometry.previewTagOpacity, 0), 1))
+            : NSColor(
+                srgbRed: min(max(geometry.tagColorRed, 0), 1),
+                green: min(max(geometry.tagColorGreen, 0), 1),
+                blue: min(max(geometry.tagColorBlue, 0), 1),
+                alpha: min(max(geometry.previewTagOpacity, 0), 1)
+            )
         let contourWidth = min(max(geometry.previewContourWidth, 0.25), 3)
         // Back copy: same outline rotated about the punched hole by the
         // full fan angle, shaded darker. Like the upright tag it is
@@ -2619,6 +2632,7 @@ enum RingIcon {
         geometry: DealTagGeometry,
         x: CGFloat,
         midY: CGFloat,
+        colorMode: IconColorMode,
         metrics m: Metrics
     ) {
         // The caller only routes tag styles here (see `showsTag`).
@@ -2637,7 +2651,7 @@ enum RingIcon {
             drawSidewaysDealTag(
                 rawLines: rawLineTexts,
                 paddedLines: lines.map(\.text),
-                x: x, midY: midY, geometry: geometry, metrics: m
+                x: x, midY: midY, geometry: geometry, colorMode: colorMode, metrics: m
             )
             return
         }
@@ -2663,12 +2677,15 @@ enum RingIcon {
             path.close()
             return path
         }
-        let mainInk = NSColor(
-            srgbRed: min(max(geometry.tagColorRed, 0), 1),
-            green: min(max(geometry.tagColorGreen, 0), 1),
-            blue: min(max(geometry.tagColorBlue, 0), 1),
-            alpha: 1
-        )
+        // Monochrome: white tag (letters still punched through), never deal green.
+        let mainInk = colorMode == .monochrome
+            ? NSColor.white
+            : NSColor(
+                srgbRed: min(max(geometry.tagColorRed, 0), 1),
+                green: min(max(geometry.tagColorGreen, 0), 1),
+                blue: min(max(geometry.tagColorBlue, 0), 1),
+                alpha: 1
+            )
         let backShade = min(max(geometry.backTagShade, 0), 1)
         let backInk = mainInk.blended(withFraction: backShade, of: .black) ?? mainInk
         #if DEBUG
@@ -2841,7 +2858,7 @@ enum RingIcon {
                     drawMotifPlainColumns(
                         rawLines: rawLineTexts,
                         paddedLines: lines.map(\.text),
-                        x: x, midY: midY, geometry: geometry, metrics: m, mainInk: mainInk
+                        x: x, midY: midY, geometry: geometry, colorMode: colorMode, metrics: m, mainInk: mainInk
                     )
                 }
                 return
@@ -2957,18 +2974,20 @@ enum RingIcon {
         )
         // Contour mode may still ask for tag-coloured text; that wins over
         // the picked colour, but the text opacity applies either way.
-        let textInk = geometry.renderMode == .contour && geometry.contourTextUsesTagColor
-            ? mainInk.withAlphaComponent(textOpacity) : customTextInk
+        let textInk = colorMode == .monochrome ? NSColor.white
+            : (geometry.renderMode == .contour && geometry.contourTextUsesTagColor
+                ? mainInk.withAlphaComponent(textOpacity) : customTextInk)
         // Unit ink is picked independently (unit letters / unit line); the
         // contour tag-colour override wins over it too, at the text opacity.
-        let unitTextInk = geometry.renderMode == .contour && geometry.contourTextUsesTagColor
-            ? mainInk.withAlphaComponent(textOpacity)
-            : NSColor(
-                srgbRed: min(max(geometry.previewUnitTextColorRed, 0), 1),
-                green: min(max(geometry.previewUnitTextColorGreen, 0), 1),
-                blue: min(max(geometry.previewUnitTextColorBlue, 0), 1),
-                alpha: min(max(geometry.previewUnitTextOpacity, 0), 1)
-            )
+        let unitTextInk = colorMode == .monochrome ? NSColor.white
+            : (geometry.renderMode == .contour && geometry.contourTextUsesTagColor
+                ? mainInk.withAlphaComponent(textOpacity)
+                : NSColor(
+                    srgbRed: min(max(geometry.previewUnitTextColorRed, 0), 1),
+                    green: min(max(geometry.previewUnitTextColorGreen, 0), 1),
+                    blue: min(max(geometry.previewUnitTextColorBlue, 0), 1),
+                    alpha: min(max(geometry.previewUnitTextOpacity, 0), 1)
+                ))
         let flipInks = flipPreviewInks(geometry: geometry, mainInk: mainInk)
         let zeroTextInk = flipInks.zero
         let flipperBoxInk = flipInks.box

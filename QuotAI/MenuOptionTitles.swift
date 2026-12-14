@@ -23,7 +23,7 @@ extension IconColorMode {
     var pickerTitle: String {
         switch self {
         case .monochrome: return "Monochrome"
-        case .byLevel: return "By pace"
+        case .byLevel: return "Color"
         }
     }
 }

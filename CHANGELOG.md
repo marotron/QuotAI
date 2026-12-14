@@ -6,6 +6,14 @@
 
 - Settings → Display → Codex gains a **5-hour wait motif** picker (Rings): **Mug + countdown** (default, the 0.29.2 look), **Mug only**, or **Ordinary dial** (no motif while the 5-hour window is exhausted).
 
+### Changed
+
+- The coloured menu-bar option is renamed from “By pace” to **Color** (Settings → Display → Color mode); stored preferences are unchanged.
+
+### Fixed
+
+- The menu-bar deal indicator (FREE tag, timeout values and green-text style) now follows Monochrome instead of staying green.
+
 ## 0.29.2 — 2026-12-14
 
 ### Changed

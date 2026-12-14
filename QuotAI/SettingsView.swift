@@ -148,7 +148,7 @@ struct SettingsView: View {
 
     private var iconHelp: String {
         if iconLook == .bars {
-            return "Show icons beside the tracks. In By pace mode, the Cursor icon can alternate when Models and Other Models have opposing pace alerts."
+            return "Show icons beside the tracks. In Color mode, the Cursor icon can alternate when Models and Other Models have opposing pace alerts."
         }
         return "Show icons beside the dials or inside them when Center is set to Icon."
     }
@@ -344,7 +344,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    settingsRow(help: "In By pace mode, the nested Cursor icon can alternate when Models and Other Models have opposing pace alerts.") {
+                    settingsRow(help: "In Color mode, the nested Cursor icon can alternate when Models and Other Models have opposing pace alerts.") {
                         menuPicker("Center", selection: $ringCenterContent) {
                             ForEach(RingCenterContent.allCases, id: \.self) { content in
                                 Text(content.pickerTitle).tag(content)
@@ -684,7 +684,7 @@ struct SettingsView: View {
             }
 
             Section {
-                settingsRow(help: "In By pace mode, on-pace quotas are green, under pace is blue, over pace is orange, and exhausted is red. Failed or unavailable readings are grey.") {
+                settingsRow(help: "In Color mode, on-pace quotas are green, under pace is blue, over pace is orange, and exhausted is red. Failed or unavailable readings are grey.") {
                     Toggle("Use corridor alerts", isOn: $useSmartPaceAlerts)
                 }
 
