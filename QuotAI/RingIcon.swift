@@ -457,16 +457,21 @@ enum RingIcon {
     /// beside grey (`#9aa3b5`) for both — the timeout digits already use it.
     private struct WaitMotifPalette {
         var cup: NSColor
+        /// Coffee fill: same red as the glass by pace; white in Monochrome
+        /// so the sinking level reads against the grey outline.
+        var coffee: NSColor
         var timeoutUnit: NSColor
 
         static func resolve(colorMode: IconColorMode) -> WaitMotifPalette {
             switch colorMode {
             case .byLevel:
                 let red = NSColor(srgbRed: 0xfc / 255, green: 0x87 / 255, blue: 0x80 / 255, alpha: 1)
-                return WaitMotifPalette(cup: red, timeoutUnit: red)
+                return WaitMotifPalette(cup: red, coffee: red, timeoutUnit: red)
             case .monochrome:
                 let grey = NSColor(srgbRed: 0x9a / 255, green: 0xa3 / 255, blue: 0xb5 / 255, alpha: 1)
-                return WaitMotifPalette(cup: grey, timeoutUnit: grey)
+                // Units (and leading zeros) a bit deeper grey than the outline.
+                let deepGrey = NSColor(srgbRed: 0x7c / 255, green: 0x85 / 255, blue: 0x98 / 255, alpha: 1)
+                return WaitMotifPalette(cup: grey, coffee: .white, timeoutUnit: deepGrey)
             }
         }
     }
@@ -485,6 +490,9 @@ enum RingIcon {
         /// The mug's handle ink ends ~4.4pt inside the slot edge, so this pulls
         /// the timeout print to the deal look's ~2pt ink-to-text gap.
         let lockoutMetricGap: CGFloat = -2.4
+        /// Extra space between the last digit and the unit letter in the
+        /// lockout beside stack (`28 M` over `02 S`).
+        let lockoutUnitGap: CGFloat = 1.6
         let outerR: CGFloat = 9.8
         let timelineStroke: CGFloat = 1.6
         let quotaStroke: CGFloat = 1.6
@@ -656,7 +664,8 @@ enum RingIcon {
                     if column.lines.count > 1 { return m.dualFont }
                     return columns.count == 1 ? m.singleFont : m.besideRemainingFont
                 }()
-                return textWidth(column.lines.map(\.text) + column.alternatives, font: font, besideKern: m.besideKern)
+                return textWidth(column.lines.map(\.text) + column.alternatives, font: font, besideKern: m.besideKern,
+                                 unitGap: dials[dialIdx].lockoutBesideStack != nil ? m.lockoutUnitGap : 0)
             }.max() ?? 0
         }
 
@@ -708,6 +717,8 @@ enum RingIcon {
                 let lockoutStack = dial.lockoutBesideStack != nil
                 // Lockout timeout print, deal-tag style: white digits, grey leading zeros, thin red unit.
                 let lockoutUnitInk = WaitMotifPalette.resolve(colorMode: colorMode).timeoutUnit
+                // Leading zeros take the deeper grey unit ink in Monochrome.
+                let lockoutZeroInk = colorMode == .monochrome ? lockoutUnitInk : m.lockoutBesideInk
                 // Deal column ink: deal green by pace, plain dial ink in Monochrome.
                 let dealInk = colorMode == .monochrome ? ink : m.dealBesideInk
                 for (col, column) in columns.enumerated() {
@@ -731,7 +742,8 @@ enum RingIcon {
                             let lineW = textWidth(
                                 [line.text],
                                 font: m.lockoutBesideFont,
-                                besideKern: m.besideKern
+                                besideKern: m.besideKern,
+                                unitGap: m.lockoutUnitGap
                             )
                             drawText(
                                 line.text,
@@ -740,8 +752,9 @@ enum RingIcon {
                                 font: m.lockoutBesideFont,
                                 ink: ink,
                                 unitInk: lockoutUnitInk,
-                                leadingZeroInk: m.lockoutBesideInk,
-                                besideKern: m.besideKern
+                                leadingZeroInk: lockoutZeroInk,
+                                besideKern: m.besideKern,
+                                unitGap: m.lockoutUnitGap
                             )
                         }
                     } else if lines.count == 2 {
@@ -772,7 +785,8 @@ enum RingIcon {
                                 : (only.faded ? dialInk.withAlphaComponent(0.85) : dialInk))
                         let drawX: CGFloat = {
                             guard lockoutStack else { return labelX }
-                            let lineW = textWidth([only.text], font: font, besideKern: m.besideKern)
+                            let lineW = textWidth([only.text], font: font, besideKern: m.besideKern,
+                                                  unitGap: lockoutStack ? m.lockoutUnitGap : 0)
                             return labelX + colWidth - lineW
                         }()
                         drawText(
@@ -782,8 +796,9 @@ enum RingIcon {
                             font: font,
                             ink: lineInk,
                             unitInk: lockoutStack ? lockoutUnitInk : nil,
-                            leadingZeroInk: lockoutStack ? m.lockoutBesideInk : nil,
-                            besideKern: m.besideKern
+                            leadingZeroInk: lockoutStack ? lockoutZeroInk : nil,
+                            besideKern: m.besideKern,
+                            unitGap: lockoutStack ? m.lockoutUnitGap : 0
                         )
                     }
                     x += gap + colWidth
@@ -1078,25 +1093,31 @@ enum RingIcon {
         handle.lineCapStyle = .round
         handle.stroke()
 
-        // Steam waves, recentred as the count falls.
+        // Steam waves, recentred as the count falls. In Monochrome the
+        // outermost waves stay grey and the inner ones turn white
+        // (5: G W W W G … 1: G); by pace every wave is cup red.
         let waveCount = max(0, min(5, Int((remaining * 5).rounded())))
         if waveCount > 0 {
-            let steam = NSBezierPath()
             let mid = CGFloat(waveCount - 1) / 2
             for i in 0..<waveCount {
                 let penalty = waveCount > 1 ? abs(CGFloat(i) - mid) / mid : 0
                 let h: CGFloat = 11 * (1 - penalty * 0.22)
                 let x: CGFloat = 33 + (CGFloat(i) - mid) * 7.5
+                let steam = NSBezierPath()
                 steam.move(to: pt(x, 18))
                 steam.curve(
                     to: pt(x, 18 - h),
                     controlPoint1: pt(x - 3.4, 18 - h * 0.34),
                     controlPoint2: pt(x + 3.4, 18 - h * 0.66)
                 )
+                steam.lineWidth = 2.4 * scale
+                steam.lineCapStyle = .round
+                if colorMode == .monochrome {
+                    (i == 0 || i == waveCount - 1 ? palette.cup : NSColor.white).setStroke()
+                }
+                steam.stroke()
+                palette.cup.setStroke()
             }
-            steam.lineWidth = 2.4 * scale
-            steam.lineCapStyle = .round
-            steam.stroke()
         }
 
         // Glass body: clipped liquid below the surface line, full-height glass
@@ -1115,7 +1136,7 @@ enum RingIcon {
             let surfaceY: CGFloat = 66 - CGFloat(remaining) * (66 - 28)
             NSGraphicsContext.saveGraphicsState()
             body.addClip()
-            palette.cup.setFill()
+            palette.coffee.setFill()
             let liquid = NSBezierPath()
             liquid.move(to: pt(15, surfaceY))
             liquid.line(to: pt(53, surfaceY))
@@ -1340,12 +1361,17 @@ enum RingIcon {
         besideKern * (font.pointSize / 8) + extraKern
     }
 
-    private static func textWidth(_ texts: [String], font: NSFont, besideKern: CGFloat, extraKern: CGFloat = 0) -> CGFloat {
+    private static func textWidth(_ texts: [String], font: NSFont, besideKern: CGFloat, extraKern: CGFloat = 0, unitGap: CGFloat = 0) -> CGFloat {
         ceil(texts.map { text in
-            NSAttributedString(string: text, attributes: [
+            let base = NSAttributedString(string: text, attributes: [
                 .font: font,
                 .kern: tracking(for: text, font: font, besideKern: besideKern, extraKern: extraKern),
             ]).size().width
+            guard unitGap > 0 else { return base }
+            let characters = Array(text)
+            let boundaries = zip(characters, characters.dropFirst())
+                .filter { $0.isNumber && "dhmsDHMS".contains($1) }.count
+            return base + CGFloat(boundaries) * unitGap
         }.max() ?? 0)
     }
 
@@ -3173,7 +3199,9 @@ enum RingIcon {
         besideKern: CGFloat,
         unitWeight: NSFont.Weight = .thin,
         unitSize: CGFloat? = nil,
-        extraKern: CGFloat = 0
+        extraKern: CGFloat = 0,
+        /// Extra space before each unit letter (lockout stack digit→unit gap).
+        unitGap: CGFloat = 0
     ) {
         let unitFont: NSFont = font.fontName.lowercased().contains("mono")
             ? .monospacedSystemFont(ofSize: unitSize ?? font.pointSize, weight: unitWeight)
@@ -3194,10 +3222,11 @@ enum RingIcon {
             let color: NSColor = isUnit
                 ? (unitInk ?? ink)
                 : (leadingZeroIndices.contains(index) ? (leadingZeroInk ?? ink) : ink)
+            let nextIsUnit = index + 1 < characters.count && "dhmsDHMS".contains(characters[index + 1])
             attributed.append(NSAttributedString(string: String(character), attributes: [
                 .font: isUnit ? unitFont : font,
                 .foregroundColor: color,
-                .kern: kern,
+                .kern: kern + (!isUnit && nextIsUnit ? unitGap : 0),
             ]))
         }
         attributed.draw(at: NSPoint(x: x, y: midY - attributed.size().height / 2))
