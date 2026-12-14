@@ -1061,9 +1061,11 @@ enum RingIcon {
         return path
     }
 
-    /// Wait glyph: tall glass mug (coffee-level prototype variant E) centred in
-    /// the dial slot — glass outline, clipped liquid fill, thick handle stroke,
-    /// S-curve steam waves. No disk, crown, punch-out, or pie: the glyph stands
+    /// Wait glyph: tall glass mug (coffee-level prototype variant E) in
+    /// the dial slot, lifted so the steam ink nearly touches the slot top
+    /// (~1.25pt at the canonical metrics) without cropping — glass outline,
+    /// clipped liquid fill, thick handle stroke, S-curve steam waves. No
+    /// disk, crown, punch-out, or pie: the glyph stands
     /// on the menu-bar background and both the coffee level and the steam fall
     /// as the wait runs down (full → empty). Liquid surface sits at prototype
     /// `y = 66 − remaining × 38` (prototype liquid top 28 / bottom 66); steam
@@ -1086,8 +1088,15 @@ enum RingIcon {
         let inkCX: CGFloat = 39
         let inkCY: CGFloat = 37.5
         let scale = min((m.ringD - 3) / inkW, (m.height - 3.5) / inkH)
+        // Lift the whole glyph until the steam ink nearly touches the slot
+        // top: steam top point proto y = 18 − 11 = 7, less half its
+        // 2.4-wide stroke (1.2 proto units). A 0.125pt hairline remains
+        // so the waves are never cropped at the slot edge (~1.25pt lift
+        // at the canonical metrics, where the steam margin was ~1.38pt).
+        let steamInkTop = center.y + (7 - 1.2 - inkCY) * scale
+        let lift = max(0, steamInkTop - 0.125)
         func pt(_ x: CGFloat, _ y: CGFloat) -> NSPoint {
-            NSPoint(x: center.x + (x - inkCX) * scale, y: center.y + (y - inkCY) * scale)
+            NSPoint(x: center.x + (x - inkCX) * scale, y: center.y + (y - inkCY) * scale - lift)
         }
 
         palette.cup.setStroke()
