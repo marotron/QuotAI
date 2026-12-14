@@ -453,8 +453,10 @@ enum RingIcon {
     }
 
     /// Wait-motif inks (absolute menu-bar colors, ignoring window appearance).
-    /// Color: dial-critical red cup and red timeout unit letter. Monochrome:
-    /// beside grey (`#9aa3b5`) for both — the timeout digits already use it.
+    /// Color: dial-critical red cup/coffee. Monochrome: beside grey
+    /// (`#9aa3b5`) glass with white coffee. Timeout unit letters (and
+    /// leading zeros) print in the deal tag's deeper grey (`#7c8598`,
+    /// `deepGreyUnitInk`) in both modes.
     private struct WaitMotifPalette {
         var cup: NSColor
         /// Coffee fill: same red as the glass by pace; white in Monochrome
@@ -463,14 +465,15 @@ enum RingIcon {
         var timeoutUnit: NSColor
 
         static func resolve(colorMode: IconColorMode) -> WaitMotifPalette {
+            // Units (and leading zeros) a bit deeper grey than the outline,
+            // matching the deal indicator's unit letters in both modes.
+            let deepGrey = NSColor(srgbRed: 0x7c / 255, green: 0x85 / 255, blue: 0x98 / 255, alpha: 1)
             switch colorMode {
             case .byLevel:
                 let red = NSColor(srgbRed: 0xfc / 255, green: 0x87 / 255, blue: 0x80 / 255, alpha: 1)
-                return WaitMotifPalette(cup: red, coffee: red, timeoutUnit: red)
+                return WaitMotifPalette(cup: red, coffee: red, timeoutUnit: deepGrey)
             case .monochrome:
                 let grey = NSColor(srgbRed: 0x9a / 255, green: 0xa3 / 255, blue: 0xb5 / 255, alpha: 1)
-                // Units (and leading zeros) a bit deeper grey than the outline.
-                let deepGrey = NSColor(srgbRed: 0x7c / 255, green: 0x85 / 255, blue: 0x98 / 255, alpha: 1)
                 return WaitMotifPalette(cup: grey, coffee: .white, timeoutUnit: deepGrey)
             }
         }
@@ -513,9 +516,6 @@ enum RingIcon {
         /// Canonical beside-ring size and ±`dualLineOffset` centres, in a true
         /// monospaced font so digits and unit letters share one advance.
         let lockoutBesideFont: NSFont = .monospacedSystemFont(ofSize: 10, weight: .light)
-        /// Grey for leading padding zeros in the lockout beside stack
-        /// (significant digits take the foreground ink).
-        let lockoutBesideInk = NSColor(srgbRed: 0x9a / 255, green: 0xa3 / 255, blue: 0xb5 / 255, alpha: 1)
         /// Deal timeout text (`.text` style): the same true monospaced font
         /// as the lockout stack, so the two timeout prints match.
         let dealBesideFont: NSFont = .monospacedSystemFont(ofSize: 10, weight: .light)
@@ -712,10 +712,10 @@ enum RingIcon {
                 x += m.ringD
                 let columns = besideColumns[i]
                 let lockoutStack = dial.lockoutBesideStack != nil
-                // Lockout timeout print, deal-tag style: white digits, grey leading zeros, thin red unit.
+                // Lockout timeout print, deal-tag style: white digits, grey leading zeros and unit letters.
                 let lockoutUnitInk = WaitMotifPalette.resolve(colorMode: colorMode).timeoutUnit
-                // Leading zeros take the deeper grey unit ink in Monochrome.
-                let lockoutZeroInk = colorMode == .monochrome ? lockoutUnitInk : m.lockoutBesideInk
+                // Leading zeros take the same deeper grey as the unit letters (both modes).
+                let lockoutZeroInk = lockoutUnitInk
                 // Deal column ink: deal green by pace, plain dial ink in Monochrome.
                 let dealInk = colorMode == .monochrome ? ink : m.dealBesideInk
                 for (col, column) in columns.enumerated() {
@@ -1418,8 +1418,8 @@ enum RingIcon {
     /// Extra space between the last digit and the unit letter, shared by
     /// the lockout beside stack and the deal values (`28 M`, `01 D`).
     static let digitUnitGap: CGFloat = 1.6
-    /// Grey for deal unit letters in both modes (the wait stack's
-    /// Monochrome unit grey).
+    /// Grey for deal unit letters in both modes (also the wait stack's
+    /// unit-letter and leading-zero grey).
     static let deepGreyUnitInk = NSColor(srgbRed: 0x7c / 255, green: 0x85 / 255, blue: 0x98 / 255, alpha: 1)
 
     /// Gap between adjacent flip digit cards (pt).
