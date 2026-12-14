@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Settings → Display → Codex gains a **5-hour wait motif** picker (Rings): **Mug + countdown** (default, the 0.29.2 look), **Mug only**, or **Ordinary dial** (no motif while the 5-hour window is exhausted).
+
 ## 0.29.2 — 2026-12-14
 
 ### Changed

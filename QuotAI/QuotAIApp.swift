@@ -28,6 +28,7 @@ struct QuotAIApp: App {
     @AppStorage("showOtherModels") private var showOtherModels = true
     @AppStorage(IconLook.nestCursorRingsKey) private var nestCursorRings = true
     @AppStorage(RingIcon.DealBesideStyle.storageKey) private var dealBesideStyle: RingIcon.DealBesideStyle = .verticalTag
+    @AppStorage(RingIcon.WaitMotifStyle.storageKey) private var waitMotifStyle: RingIcon.WaitMotifStyle = .mugCountdown
     @AppStorage("blinkSignificantPace") private var blinkSignificantPace = false
     @AppStorage("blinkUnderPercent") private var blinkUnderPercent = 75
     @AppStorage("blinkOverPercent") private var blinkOverPercent = 130
@@ -107,6 +108,7 @@ struct QuotAIApp: App {
                 showOtherModels: showOtherModels,
                 nestCursorRings: nestCursorRings,
                 dealBesideStyle: dealBesideStyle,
+                waitMotifStyle: waitMotifStyle,
                 blinkSignificantPace: blinkSignificantPace,
                 blinkUnderPercent: blinkUnderPercent,
                 blinkOverPercent: blinkOverPercent,
@@ -412,6 +414,7 @@ private struct MenuBarIconLabel: View {
     let showOtherModels: Bool
     let nestCursorRings: Bool
     let dealBesideStyle: RingIcon.DealBesideStyle
+    let waitMotifStyle: RingIcon.WaitMotifStyle
     let blinkSignificantPace: Bool
     let blinkUnderPercent: Int
     let blinkOverPercent: Int
@@ -471,7 +474,8 @@ private struct MenuBarIconLabel: View {
 
     /// Local-clock 5h lockout pie needs frequent redraws while exhausted.
     private var needsCodexLockoutReveal: Bool {
-        guard iconLook == .rings, store.codex.enabled, store.codex.showInMenuBar else { return false }
+        guard iconLook == .rings, store.codex.enabled, store.codex.showInMenuBar,
+              waitMotifStyle.showsMotif else { return false }
         return store.codex.windows.contains { CodexFiveHourLockoutReveal.isActive($0, now: Date()) }
     }
 
@@ -660,7 +664,9 @@ private struct MenuBarIconLabel: View {
     }
 
     /// Exhausted ≈5h lockout: wait-motif tall glass mug (coffee level full → empty, steam 5 → 0) + beside stacked countdown.
+    /// `.ordinaryDial` (Settings → Display → Codex → 5-hour wait motif) skips the motif entirely.
     private func codexLockoutDial(short: CodexQuotaWindow) -> NSImage? {
+        guard waitMotifStyle.showsMotif else { return nil }
         let now = Date()
         let hint = CodexFiveHourLockoutReveal.firstExhaustionTimestamp(
             in: store.paceHistoryStore.series(for: .codex(short.id)),
@@ -671,7 +677,8 @@ private struct MenuBarIconLabel: View {
         ) else { return nil }
         let reveal = CodexFiveHourLockoutReveal.revealFraction(seed: seed, now: now)
         let timeoutSeconds = max(0, seed.resetsAt.timeIntervalSince(now))
-        let besideStack = RemainingTime.lockoutStack(seconds: timeoutSeconds)
+        let besideStack = waitMotifStyle == .mugCountdown
+            ? RemainingTime.lockoutStack(seconds: timeoutSeconds) : nil
 
         let dial = RingIcon.Dial(
             avatar: .codex,
@@ -693,7 +700,8 @@ private struct MenuBarIconLabel: View {
             showAvatarsBeside: showAvatars,
             showUsedPercent: false,
             showElapsedPercent: false,
-            showRemainingBeside: true,
+            // Mug only: no beside stack, and no ordinary readings either.
+            showRemainingBeside: besideStack != nil,
             ringCenter: .none,
             colorMode: iconColorMode,
             reading: ringReading,

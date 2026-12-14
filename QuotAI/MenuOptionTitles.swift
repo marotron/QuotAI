@@ -39,6 +39,16 @@ extension RingIcon.DealBesideStyle {
     }
 }
 
+extension RingIcon.WaitMotifStyle {
+    var pickerTitle: String {
+        switch self {
+        case .mugCountdown: return "Mug + countdown"
+        case .mugOnly: return "Mug only"
+        case .ordinaryDial: return "Ordinary dial"
+        }
+    }
+}
+
 extension RingCenterContent {
     var pickerTitle: String {
         switch self {

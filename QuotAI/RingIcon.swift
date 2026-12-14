@@ -35,6 +35,22 @@ enum RingIcon {
         var showsTag: Bool { self != .text }
     }
 
+    /// How an exhausted Codex ≈5-hour window renders in Rings.
+    /// Settings → Display → Codex → 5-hour wait motif (persisted via `@AppStorage`).
+    enum WaitMotifStyle: String, CaseIterable, Hashable {
+        /// Tall glass mug (sinking coffee, fading steam) + beside stacked countdown.
+        case mugCountdown
+        /// Mug only; no beside countdown.
+        case mugOnly
+        /// No motif: the ordinary exhausted dial with its normal readings.
+        case ordinaryDial
+
+        static let storageKey = "codexWaitMotifStyle"
+
+        /// Whether the wait-motif mug replaces the dial face.
+        var showsMotif: Bool { self != .ordinaryDial }
+    }
+
     /// How the vertical tag is painted. Solid is the shipped look; contour,
     /// level and single+level are preview experiments (no Settings picker
     /// yet). Single+level paints as level; its single floored value and
