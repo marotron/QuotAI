@@ -2833,12 +2833,8 @@ enum RingIcon {
             // below the shoulder. Clipped to the motif outline.
             let tagPrint = geometry.previewMotifTagText.trimmingCharacters(in: .whitespaces)
             if !tagPrint.isEmpty {
-                let printInk = NSColor(
-                    srgbRed: min(max(geometry.previewMotifTagTextColorRed, 0), 1),
-                    green: min(max(geometry.previewMotifTagTextColorGreen, 0), 1),
-                    blue: min(max(geometry.previewMotifTagTextColorBlue, 0), 1),
-                    alpha: min(max(geometry.previewTextOpacity, 0), 1)
-                )
+                // The glyphs punch through the tag so the real menu bar shows through.
+                let printInk = NSColor.black
                 let bodyTop = motifTop + motifDrop + 0.5
                 let bodyBottom = motifTop + motifH - 0.5
                 let availLen = max(4, bodyBottom - bodyTop)
@@ -2870,6 +2866,7 @@ enum RingIcon {
                 NSGraphicsContext.saveGraphicsState()
                 motifPath.addClip()
                 if let cg = NSGraphicsContext.current?.cgContext {
+                    cg.setBlendMode(.destinationOut)
                     cg.translateBy(x: printCentre.x, y: printCentre.y)
                     cg.rotate(by: CGFloat(Double(totalDegrees) * .pi / 180))
                     printed.draw(at: NSPoint(x: -printedSize.width / 2, y: -printedSize.height / 2))
