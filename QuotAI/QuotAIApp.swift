@@ -29,6 +29,7 @@ struct QuotAIApp: App {
     @AppStorage(IconLook.nestCursorRingsKey) private var nestCursorRings = true
     @AppStorage(RingIcon.DealBesideStyle.storageKey) private var dealBesideStyle: RingIcon.DealBesideStyle = .verticalTag
     @AppStorage(RingIcon.WaitMotifStyle.storageKey) private var waitMotifStyle: RingIcon.WaitMotifStyle = .mugCountdown
+    @AppStorage(MenuBarTextSize.storageKey) private var menuBarTextSize: MenuBarTextSize = .small
     @AppStorage("blinkSignificantPace") private var blinkSignificantPace = false
     @AppStorage("blinkUnderPercent") private var blinkUnderPercent = 75
     @AppStorage("blinkOverPercent") private var blinkOverPercent = 130
@@ -109,6 +110,7 @@ struct QuotAIApp: App {
                 nestCursorRings: nestCursorRings,
                 dealBesideStyle: dealBesideStyle,
                 waitMotifStyle: waitMotifStyle,
+                menuBarTextSize: menuBarTextSize,
                 blinkSignificantPace: blinkSignificantPace,
                 blinkUnderPercent: blinkUnderPercent,
                 blinkOverPercent: blinkOverPercent,
@@ -415,6 +417,7 @@ private struct MenuBarIconLabel: View {
     let nestCursorRings: Bool
     let dealBesideStyle: RingIcon.DealBesideStyle
     let waitMotifStyle: RingIcon.WaitMotifStyle
+    let menuBarTextSize: MenuBarTextSize
     let blinkSignificantPace: Bool
     let blinkUnderPercent: Int
     let blinkOverPercent: Int
@@ -429,6 +432,9 @@ private struct MenuBarIconLabel: View {
 
     private var blinkUnderRatio: Double { Double(blinkUnderPercent) / 100 }
     private var blinkOverRatio: Double { Double(blinkOverPercent) / 100 }
+
+    /// Menu-bar beside-text size (Settings → Display → Menu bar text size).
+    private var besideTextSize: CGFloat { CGFloat(menuBarTextSize.pointSize) }
 
     /// Significant under/over fill pulse — 1.0s half-cycle (2 ticks).
     private var significantBlinkLit: Bool { (iconAnimTick / 2) % 2 == 0 }
@@ -598,7 +604,7 @@ private struct MenuBarIconLabel: View {
                 showRemainingBeside: alternateElapsedActive ? false : showRemaining,
                 alternateShowsRemaining: alternateElapsedActive ? alternateShowsRemainingPhase : nil,
                 ringCenter: ringCenterContent, colorMode: iconColorMode,
-                reading: ringReading, foreground: .white)
+                reading: ringReading, foreground: .white, besideTextSize: besideTextSize)
         }
         // Ring images already carry padding on both sides. Overlap that transparent
         // padding so every pair of dial slots has the same spacing as RingIcon.
@@ -660,7 +666,7 @@ private struct MenuBarIconLabel: View {
             showRemainingBeside: alternateElapsedActive ? false : showRemaining,
             alternateShowsRemaining: alternateElapsedActive ? alternateShowsRemainingPhase : nil,
             ringCenter: ringCenterContent, colorMode: iconColorMode,
-            reading: ringReading, foreground: .white)
+            reading: ringReading, foreground: .white, besideTextSize: besideTextSize)
     }
 
     /// Exhausted ≈5h lockout: wait-motif tall glass mug (coffee level full → empty, steam 5 → 0) + beside stacked countdown.
@@ -705,7 +711,8 @@ private struct MenuBarIconLabel: View {
             ringCenter: .none,
             colorMode: iconColorMode,
             reading: ringReading,
-            foreground: .white
+            foreground: .white,
+            besideTextSize: besideTextSize
         )
     }
 
@@ -950,9 +957,12 @@ private struct MenuBarIconLabel: View {
 
         // Auth error: grey the auth-bound dials (Cursor, Grok) with one
         // travelling segment per time ring; Codex indicators append normally.
+        // Deal-tag geometry also scales with the beside-text size here
+        // (identity at Small), covering both dial layouts above.
         let greyedDials: [RingIcon.Dial] = dials.map { dial in
-            guard store.authError != nil else { return dial }
             var copy = dial
+            copy.dealTagGeometry = dial.dealTagGeometry.scaled(besideTextSize: besideTextSize)
+            guard store.authError != nil else { return copy }
             copy.authGreyed = true
             copy.authTravelPhase = iconAnimTick
             return copy
@@ -967,7 +977,8 @@ private struct MenuBarIconLabel: View {
             ringCenter: ringCenterContent,
             colorMode: iconColorMode,
             reading: ringReading,
-            foreground: .white
+            foreground: .white,
+            besideTextSize: besideTextSize
         )
     }
 

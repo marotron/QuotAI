@@ -28,6 +28,15 @@ extension IconColorMode {
     }
 }
 
+extension MenuBarTextSize {
+    var pickerTitle: String {
+        switch self {
+        case .small: return "Small"
+        case .large: return "Large"
+        }
+    }
+}
+
 extension RingIcon.DealBesideStyle {
     var pickerTitle: String {
         switch self {

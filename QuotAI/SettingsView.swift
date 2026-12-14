@@ -20,6 +20,7 @@ struct SettingsView: View {
     @AppStorage(AppearancePreferences.reduceTransparencyKey) private var reduceTransparency = false
     @AppStorage(IconLook.nestCursorRingsKey) private var nestCursorRings = true
     @AppStorage(RingIcon.DealBesideStyle.storageKey) private var dealBesideStyle: RingIcon.DealBesideStyle = .verticalTag
+    @AppStorage(MenuBarTextSize.storageKey) private var menuBarTextSize: MenuBarTextSize = .small
     @AppStorage(CursorBenchPreferences.maxCostPerTaskKey)
     private var cursorBenchMaxCostPerTask = CursorBenchPreferences.defaultMaxCostPerTask
     @AppStorage(CursorBenchPreferences.modelCountKey)
@@ -189,6 +190,13 @@ struct SettingsView: View {
                 menuPicker("Color mode", selection: $iconColorMode) {
                     ForEach(IconColorMode.allCases, id: \.self) { mode in
                         Text(mode.pickerTitle).tag(mode)
+                    }
+                }
+                settingsRow(help: "Size of the text beside the dials and motifs in the menu bar (Rings only). Small is 10pt and Large is 12pt.") {
+                    menuPicker("Menu bar text size", selection: $menuBarTextSize) {
+                        ForEach(MenuBarTextSize.allCases, id: \.self) { size in
+                            Text(size.pickerTitle).tag(size)
+                        }
                     }
                 }
                 settingsRow(help: "Use solid backgrounds throughout QuotAI.") {

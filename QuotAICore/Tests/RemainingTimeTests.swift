@@ -36,15 +36,19 @@ final class RemainingTimeTests: XCTestCase {
     }
 
     func testLockoutStackDays() {
-        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 2 * 86_400 + 3 * 3_600), ["02D", "03H"])
-        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 25 * 3_600), ["01D", "01H"])
-        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 2 * 86_400), ["02D", "00H"])
+        // Both values single-digit: no zero padding.
+        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 2 * 86_400 + 3 * 3_600), ["2D", "3H"])
+        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 25 * 3_600), ["1D", "1H"])
+        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 2 * 86_400), ["2D", "0H"])
+        // A mixed value ≥ 10 keeps padding for the whole stack.
+        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 86_400 + 13 * 3_600), ["01D", "13H"])
         XCTAssertEqual(RemainingTime.lockoutStack(seconds: 123 * 86_400 + 4 * 3_600), ["123D", "04H"])
     }
 
     func testLockoutStackHours() {
-        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 1 * 3_600 + 2 * 60 + 3), ["01H", "02M"])
-        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 5 * 3_600), ["05H", "00M"])
+        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 1 * 3_600 + 2 * 60 + 3), ["1H", "2M"])
+        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 5 * 3_600), ["5H", "0M"])
+        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 13 * 3_600 + 5 * 60), ["13H", "05M"])
     }
 
     func testDealTimeoutStackDays() {
@@ -113,10 +117,27 @@ final class RemainingTimeTests: XCTestCase {
         XCTAssertEqual(RemainingTime.dealTimeoutRemainderFraction(seconds: 59), 0.9, accuracy: 0.001)
     }
 
+    func testMenuBarLabelCapitalizesUnit() {
+        XCTAssertEqual(RemainingTime.menuBarLabel("5d"), "5D")
+        XCTAssertEqual(RemainingTime.menuBarLabel("13h"), "13H")
+        XCTAssertEqual(RemainingTime.menuBarLabel("45m"), "45M")
+        XCTAssertEqual(RemainingTime.menuBarLabel("d"), "D")
+        XCTAssertEqual(RemainingTime.menuBarLabel("5H"), "5H")
+    }
+
+    func testMenuBarLabelLeavesOtherLabelsUntouched() {
+        XCTAssertEqual(RemainingTime.menuBarLabel("38%"), "38%")
+        XCTAssertEqual(RemainingTime.menuBarLabel("—"), "—")
+        XCTAssertEqual(RemainingTime.menuBarLabel("↻"), "↻")
+        XCTAssertEqual(RemainingTime.menuBarLabel("29d 14h"), "29d 14h")
+        XCTAssertEqual(RemainingTime.menuBarLabel(""), "")
+    }
+
     func testLockoutStackMinutes() {
         XCTAssertEqual(RemainingTime.lockoutStack(seconds: 42 * 60 + 10), ["42M", "10S"])
         XCTAssertEqual(RemainingTime.lockoutStack(seconds: 19 * 60 + 45), ["19M", "45S"])
         XCTAssertEqual(RemainingTime.lockoutStack(seconds: 59), ["00M", "59S"])
+        XCTAssertEqual(RemainingTime.lockoutStack(seconds: 9 * 60 + 5), ["9M", "5S"])
         XCTAssertEqual(RemainingTime.lockoutStack(seconds: 0.4), ["↻"])
     }
 }

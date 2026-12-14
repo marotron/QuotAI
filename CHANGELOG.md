@@ -5,10 +5,15 @@
 ### Added
 
 - Settings → Display → Codex gains a **5-hour wait motif** picker (Rings): **Mug + countdown** (default, the 0.29.2 look), **Mug only**, or **Ordinary dial** (no motif while the 5-hour window is exhausted).
+- Settings → Display gains a **Menu bar text size** picker (Rings): **Small** (10pt, default) or **Large** (12pt) for the text beside the dials and motifs. Deal-tag timeout values scale too, with their unit letters rounded to 10pt at Large.
 
 ### Changed
 
 - The coloured menu-bar option is renamed from “By pace” to **Color** (Settings → Display → Color mode); stored preferences are unchanged.
+- Menu-bar beside readings in Rings now all print in the true monospaced light font (`.AppleSystemUIFontMonospaced-Light`) — percentages, remaining time (`5D`), Codex window prefixes (`5H`), lockout countdown and deal values alike, with capital time units after a small digit–unit gap. Only the deal tag's `FREE` lettering keeps its semibold system font. Panel time strings keep their lowercase units.
+- The Rings digit–unit gap tightens from 1.6pt to 1.2pt and `%` takes the same space as a unit letter (`38 %`); the Bars style is unchanged.
+- Ordinary Rings units — `%` and time letters alike — now dim to white@0.62 in both Color and Monochrome, the same unit shade as the deal and lockout units in Monochrome, while their digits keep the full or faded line ink. Unit ink now uniformly follows the associated reading: deal/lockout units take their thing's colour (green/red in Color, dimmed white in Monochrome); ordinary units take dimmed white.
+- The menu-bar deal tag and Codex lockout countdown drop their zero padding when both stacked values are single-digit (`01D` / `04H` → `1D` / `4H`); a mixed stack keeps the alignment zeros.
 
 ### Fixed
 
