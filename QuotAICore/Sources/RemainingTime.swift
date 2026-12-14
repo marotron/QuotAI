@@ -32,7 +32,9 @@ public enum RemainingTime {
     }
 
     /// Stacked menu-bar lockout countdown beside the wait-motif dial.
-    /// ≥1 day → `["2d", "3h"]`; ≥1 hour → `["4h", "37m"]`; otherwise → `["42m", "10s"]`; done → `["↻"]`.
+    /// Printed like the deal tag: zero-padded values, uppercase units —
+    /// ≥1 day → `["02D", "03H"]`; ≥1 hour → `["01H", "49M"]`; otherwise →
+    /// `["42M", "10S"]`; done → `["↻"]`. Values ≥ 100 keep all digits.
     public static func lockoutStack(seconds: TimeInterval) -> [String] {
         let remaining = max(0, seconds)
         if remaining < 1 { return ["↻"] }
@@ -41,13 +43,14 @@ public enum RemainingTime {
         let hours = (total % Int(day)) / Int(hour)
         let mins = (total % Int(hour)) / Int(minute)
         let secs = total % Int(minute)
+        func padded(_ value: Int) -> String { value < 10 ? "0\(value)" : "\(value)" }
         if days > 0 {
-            return ["\(days)d", "\(hours)h"]
+            return ["\(padded(days))D", "\(padded(hours))H"]
         }
         if hours > 0 {
-            return ["\(hours)h", "\(mins)m"]
+            return ["\(padded(hours))H", "\(padded(mins))M"]
         }
-        return ["\(mins)m", "\(secs)s"]
+        return ["\(padded(mins))M", "\(padded(secs))S"]
     }
 
     /// Remainder fraction within the floored unit of `dealTimeoutStack`:

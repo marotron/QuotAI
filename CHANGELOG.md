@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.29.2 — 2026-12-14
+
+### Changed
+
+- The Codex 5-hour lockout wait face drops the stopwatch disk, crown and pie reveal: the dial now shows a tall glass mug in dial-critical red (grey in Monochrome) whose coffee level sinks from full to empty and whose steam waves fall from five to none as the wait runs down. The countdown beside it now prints like the deal tag — zero-padded values with uppercase units (`01H` over `49M`) — all in a monospaced font set close to the mug — significant digits print white, leading zeros stay grey, and the unit letter is thin and red. The deal timeout print now uses the same monospaced font.
+
 ## 0.29.1 — 2026-12-14
 
 ### Added

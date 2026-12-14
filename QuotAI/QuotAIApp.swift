@@ -659,7 +659,7 @@ private struct MenuBarIconLabel: View {
             reading: ringReading, foreground: .white)
     }
 
-    /// Exhausted ≈5h lockout: wait-motif stopwatch face + coffee cutout + beside stacked countdown.
+    /// Exhausted ≈5h lockout: wait-motif tall glass mug (coffee level full → empty, steam 5 → 0) + beside stacked countdown.
     private func codexLockoutDial(short: CodexQuotaWindow) -> NSImage? {
         let now = Date()
         let hint = CodexFiveHourLockoutReveal.firstExhaustionTimestamp(

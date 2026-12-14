@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coffee-level icon · QuotAI experiment</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 36px 20px 72px;
+    background: #ececf0; color: #1d1d1f;
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  .badge {
+    display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .08em;
+    color: #7656a5; text-transform: uppercase;
+  }
+  h1 { font-size: 27px; margin: 6px 0 8px; }
+  h2 { font-size: 17px; margin: 0 0 6px; }
+  .lede { color: #55565e; max-width: 780px; margin: 0 0 4px; }
+  .card {
+    background: #fff; border: 1px solid #d9d9de; border-radius: 14px;
+    padding: 20px 22px; margin: 18px 0; box-shadow: 0 2px 10px rgb(0 0 0 / .05);
+  }
+  .muted { color: #86868f; }
+  code { background: #f0f0f3; border-radius: 5px; padding: 1px 5px; font-size: 12.5px; }
+
+  /* Hero / playground */
+  .hero-layout { display: grid; grid-template-columns: 330px 1fr; gap: 26px; align-items: start; }
+  @media (max-width: 820px) { .hero-layout { grid-template-columns: 1fr; } }
+  .control-label { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: #86868f; margin: 16px 0 7px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill {
+    font: inherit; font-size: 13px; cursor: pointer; padding: 6px 11px;
+    border: 1px solid #c9c9cf; border-radius: 999px; background: #f5f5f7; color: #1d1d1f;
+  }
+  .pill.active { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
+  input[type="range"] { width: 100%; accent-color: #1d1d1f; }
+  .readout { display: flex; align-items: baseline; gap: 12px; margin-top: 2px; }
+  .pct { font-size: 36px; font-weight: 700; letter-spacing: -.02em; }
+  .waves-badge { font-size: 13px; font-weight: 600; background: #f0eef6; color: #5b4390; border-radius: 999px; padding: 4px 10px; }
+  .seg { display: inline-flex; border: 1px solid #c9c9cf; border-radius: 9px; overflow: hidden; }
+  .seg button { font: inherit; font-size: 13px; padding: 6px 12px; border: 0; background: #f5f5f7; cursor: pointer; }
+  .seg button.active { background: #1d1d1f; color: #fff; }
+  .row-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .btn {
+    font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+    border: 1px solid #1d1d1f; border-radius: 9px; padding: 7px 13px; background: #1d1d1f; color: #fff;
+  }
+  .btn.secondary { background: #fff; color: #1d1d1f; }
+  .check { display: flex; align-items: center; gap: 7px; font-size: 13px; margin-top: 10px; cursor: pointer; }
+  .preview {
+    background: #fff; border: 1px solid #dedee3; border-radius: 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 300px; padding: 24px; color: #1d1d1f; transition: background .2s, color .2s;
+  }
+  .preview.dark { background: #1e1e22; color: #f5f5f7; }
+  .preview svg { width: 185px; height: auto; }
+  .preview .caption { margin-top: 14px; font-size: 13px; color: #86868f; }
+  .steam-anim path { animation: steamPulse 2.3s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+  .steam-anim path:nth-child(2) { animation-delay: .35s; }
+  .steam-anim path:nth-child(3) { animation-delay: .7s; }
+  .steam-anim path:nth-child(4) { animation-delay: 1.05s; }
+  .steam-anim path:nth-child(5) { animation-delay: 1.4s; }
+  @keyframes steamPulse {
+    0%, 100% { transform: translateY(0) scaleY(.94); opacity: .75; }
+    50% { transform: translateY(-1.2px) scaleY(1.04); opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) { .steam-anim path { animation: none; } }
+
+  /* Variant grid */
+  .variant-card { margin: 14px 0; }
+  .variant-head { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin-bottom: 10px; }
+  .variant-head .ref { color: #86868f; font-size: 12.5px; }
+  .cells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  @media (max-width: 700px) { .cells { grid-template-columns: repeat(2, 1fr); } }
+  .cell {
+    background: #f7f7f9; border: 1px solid #e3e3e8; border-radius: 10px;
+    padding: 16px 8px 11px; text-align: center; color: #1d1d1f;
+  }
+  .cell svg { width: 86px; height: auto; }
+  .cell figcaption, .cell .cap { font-size: 12.5px; font-weight: 600; margin-top: 8px; }
+  .cell .sub { display: block; font-size: 12px; font-weight: 400; color: #86868f; margin-top: 1px; }
+
+  /* Small-size strip */
+  .chip { border-radius: 10px; padding: 12px 14px 8px; margin: 8px 0; overflow-x: auto; white-space: nowrap; }
+  .chip-light { background: #fff; color: #111; border: 1px solid #dedee3; }
+  .chip-dark { background: #202026; color: #fff; border: 1px solid #202026; }
+  .chip .chip-name { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .55; margin-bottom: 4px; }
+  .size-cell { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; margin: 4px 12px 6px 0; vertical-align: top; }
+  .size-cell .lab { font-size: 10.5px; opacity: .6; }
+  .size-group { margin: 16px 0 4px; }
+  .size-group h3 { font-size: 13.5px; margin: 0 0 2px; }
+  ul.tight { margin: 6px 0; padding-left: 19px; }
+  ul.tight li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="badge">Experiment · not a baseline</span>
+  <h1>Coffee-level icon — fill &amp; steam fall together</h1>
+  <p class="lede">
+    A long cup used as a progress bar: as the coffee level goes down, the steam waves at the top
+    reduce with it. Wave shape follows Image 1 (vertical S-squiggle, round caps), drawn wider —
+    <strong>5 waves when full</strong> — so the drop to 0 is unmistakable.
+    Mapping: <code>waves = round(level ÷ 20)</code> → 100% → 5 · 66% → 3 · 33% → 2 · 0% → 0.
+  </p>
+
+  <section class="card" aria-labelledby="playground-heading">
+    <h2 id="playground-heading">Playground — drag the level, watch the steam</h2>
+    <div class="hero-layout">
+      <div>
+        <div class="control-label">Cup shape</div>
+        <div class="pills" id="variantPills"></div>
+
+        <div class="control-label">Coffee level</div>
+        <input type="range" id="levelSlider" min="0" max="100" step="1" value="100" aria-label="Coffee level percent">
+        <div class="readout">
+          <span class="pct" id="pctOut">100%</span>
+          <span class="waves-badge" id="wavesOut">5 steam waves</span>
+        </div>
+        <p class="muted" id="stateOut" style="margin:6px 0 0">Full · piping hot</p>
+
+        <div class="control-label">Rendering style</div>
+        <div class="seg" id="styleSeg" role="group" aria-label="Rendering style">
+          <button type="button" data-style="outline" class="active">Outline + fill</button>
+          <button type="button" data-style="solid">Solid + tint</button>
+        </div>
+
+        <label class="check"><input type="checkbox" id="darkCheck"> Dark menu-bar preview</label>
+        <label class="check"><input type="checkbox" id="animCheck" checked> Animate steam (hero only)</label>
+
+        <div class="row-btns">
+          <button class="btn" id="playBtn" type="button">▶ Play fill ↓</button>
+          <button class="btn secondary" id="copyBtn" type="button">Copy SVG</button>
+          <button class="btn secondary" id="downloadBtn" type="button">Download SVG</button>
+        </div>
+        <p class="muted" style="font-size:12.5px">Copy / download exports the hero icon at the current shape, level, and style.</p>
+      </div>
+      <div class="preview" id="heroPreview"></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="grid-heading">
+    <h2 id="grid-heading">Eight cup shapes × four levels</h2>
+    <p class="lede">Shapes are drawn from the reference images (Image 1 = wave shape; Images 2–6 = cup silhouettes). No stock artwork is copied — these are fresh vector paths.</p>
+    <div id="grid"></div>
+  </section>
+
+  <section class="card" aria-labelledby="sizes-heading">
+    <h2 id="sizes-heading">Menu-bar legibility — 16 / 20 / 28 px</h2>
+    <p class="muted" style="margin-top:0">The honest test. Five waves across a narrow takeaway cup will start to merge at 16 px; handles and saucers all but disappear. Compare A (long takeaway) against C (classic mug) at true size before choosing.</p>
+    <div id="sizes"></div>
+  </section>
+
+  <section class="card" aria-labelledby="notes-heading">
+    <h2 id="notes-heading">Notes &amp; recommendation</h2>
+    <ul class="tight">
+      <li><strong>Primary pick: A — long takeaway, domed lid.</strong> Tallest fill travel (level reads from the most vertical distance), closest to Images 1 + 6, and the lid stays legible when the cup is empty. B is the same idea flatter.</li>
+      <li><strong>Steam is counted, not faded.</strong> Waves are removed symmetrically from the outside in and re-centred, per the brief (“number of waves would reduce”). Outer waves are also drawn ~20% shorter, so “cooler” reads even before a wave drops.</li>
+      <li><strong>At 16 px, cap the metaphors.</strong> Bean logos, saucers, and glass highlights vanish or turn to noise (see strip above). If the shipping icon is menu-bar-only, consider shipping A with a 3-wave maximum and letting the simulation above stay the large-size version.</li>
+      <li><strong>Style toggle:</strong> “Outline + fill” keeps an empty cup visible as an outline; “Solid + tint” keeps the silhouette (closer to Images 2/5/6) with the empty part at ~16% tint.</li>
+      <li><strong>G (open top, no lid)</strong> drops the cap from the long takeaway: the open rim ellipse sells “just poured,” and steam rises straight from the opening. It keeps the same long fill travel as A/B.</li>
+      <li><strong>H (tilted mug)</strong> follows the attached reference — elliptical opening seen from slightly above, big D-handle. One adaptation was needed for progress use: the ellipse interior darkens with level (hollow when empty → coffee surface at full), since a plain white opening cannot show 33% vs 100%.</li>
+      <li>Static black-on-transparent SVGs of shapes A, G, and H at 100 / 66 / 33 / 0% are in <code>svg/</code> next to this file (regenerate with <code>generate-primary-svg.py</code>).</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+"use strict";
+const f = n => Math.round(n * 10) / 10;
+let clipUID = 0;
+
+const STAGES = [
+  { level: 100, label: "Full" },
+  { level: 66,  label: "Two-thirds" },
+  { level: 33,  label: "One-third" },
+  { level: 0,   label: "Empty" },
+];
+const wavesFor = level => Math.max(0, Math.min(5, Math.round(level / 20)));
+const stateWord = level =>
+  level >= 90 ? "Full · piping hot" :
+  level >= 60 ? "Two-thirds · hot" :
+  level >= 30 ? "One-third · warm" :
+  level > 0   ? "Nearly gone · lukewarm" : "Empty · cold, no steam";
+
+/* Vertical S-squiggle like the steam in Image 1. */
+function wavePath(x, yBottom, h) {
+  return `M${f(x)} ${f(yBottom)} C${f(x - 3.4)} ${f(yBottom - h * .34)} ${f(x + 3.4)} ${f(yBottom - h * .66)} ${f(x)} ${f(yBottom - h)}`;
+}
+function steamSVG(shape, level) {
+  const n = wavesFor(level);
+  if (!n) return "";
+  let paths = "";
+  for (let i = 0; i < n; i++) {
+    const mid = (n - 1) / 2;
+    const penalty = n > 1 ? Math.abs(i - mid) / mid : 0;
+    const h = shape.steam.h * (1 - penalty * .22);
+    paths += `<path d="${wavePath(shape.steam.cx + (i - mid) * shape.steam.spacing, shape.steam.yb, h)}"/>`;
+  }
+  return `<g class="steam" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">${paths}</g>`;
+}
+
+const lidFill = style => style === "solid" ? `fill="currentColor"` : `fill="none"`;
+const handle = (d, style) =>
+  `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${style === "solid" ? 5 : 3.4}" stroke-linecap="round"/>`;
+
+const SHAPES = [
+  {
+    id: "A", name: "Long takeaway · domed lid", short: "Domed lid", ref: "Images 1 + 6 · primary recommendation",
+    steam: { cx: 36, spacing: 8.5, yb: 15, h: 11 },
+    body: "M19 31 L24 66 Q24.5 70 28.5 70 L43.5 70 Q47.5 70 48 66 L53 31 Z",
+    clip: "M19 31 L24 66 Q24.5 70 28.5 70 L43.5 70 Q47.5 70 48 66 L53 31 Z",
+    liquid: { top: 33, bottom: 68 },
+    extras: style => `
+      <rect x="24" y="17" width="24" height="6" rx="3" ${lidFill(style)} stroke="currentColor" stroke-width="2.2"/>
+      <rect x="18" y="23" width="36" height="7" rx="2" ${lidFill(style)} stroke="currentColor" stroke-width="2.2"/>`,
+  },
+  {
+    id: "B", name: "Long takeaway · flat lid", short: "Flat lid", ref: "Image 2 · bottom row, flat-lid cups",
+    steam: { cx: 36, spacing: 8, yb: 14, h: 10.5 },
+    body: "M18 31 L22 67 Q22.5 71 26 71 L46 71 Q49.5 71 50 67 L54 31 Z",
+    clip: "M18 31 L22 67 Q22.5 71 26 71 L46 71 Q49.5 71 50 67 L54 31 Z",
+    liquid: { top: 33, bottom: 69 },
+    extras: style => `
+      <rect x="21" y="18" width="30" height="6" rx="2" ${lidFill(style)} stroke="currentColor" stroke-width="2.2"/>
+      <rect x="17" y="24" width="38" height="6" rx="2" ${lidFill(style)} stroke="currentColor" stroke-width="2.2"/>`,
+  },
+  {
+    id: "G", name: "Long takeaway · open top, no lid", short: "Open · no lid", ref: "Long open cup — cap removed, steam from the opening",
+    steam: { cx: 36, spacing: 8.5, yb: 19, h: 11.5 },
+    body: "M18 28 Q36 33 54 28 L49 67 Q48.5 70.5 45 70.5 L27 70.5 Q23.5 70.5 23 67 Z",
+    clip: "M18 28 Q36 33 54 28 L49 67 Q48.5 70.5 45 70.5 L27 70.5 Q23.5 70.5 23 67 Z",
+    liquid: { top: 31, bottom: 68.5 },
+    extras: () => `
+      <path d="M18 28 Q36 22.5 54 28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>`,
+  },
+  {
+    id: "C", name: "Classic mug", ref: "Image 5 · five-wave mug",
+    steam: { cx: 34, spacing: 8.5, yb: 20, h: 12 },
+    body: "M15 28 L53 28 L53 60 Q53 68 45 68 L23 68 Q15 68 15 60 Z",
+    clip: "M15 28 L53 28 L53 60 Q53 68 45 68 L23 68 Q15 68 15 60 Z",
+    liquid: { top: 30, bottom: 66 },
+    extras: style => handle("M53 36 C62 36 62 53 53 54", style),
+  },
+  {
+    id: "D", name: "Mug + saucer", ref: "Image 3 · outline mugs with saucers",
+    steam: { cx: 36, spacing: 8, yb: 19, h: 11.5 },
+    body: "M17 27 L55 27 L52 56 Q51 63 44 63 L28 63 Q21 63 20 56 Z",
+    clip: "M17 27 L55 27 L52 56 Q51 63 44 63 L28 63 Q21 63 20 56 Z",
+    liquid: { top: 29, bottom: 61 },
+    extras: style => `
+      ${handle("M54 34 C62 34 62 47 53 48", style)}
+      <path d="M28 63 H44 L43 67 H29 Z" ${lidFill(style)} stroke="currentColor" stroke-width="2"/>
+      <path d="M11 68 Q36 75 61 68" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>`,
+  },
+  {
+    id: "E", name: "Tall glass mug", ref: "Images 3 + 4 · tall straight mugs",
+    steam: { cx: 33, spacing: 7.5, yb: 18, h: 11 },
+    body: "M19 26 L49 26 L47 64 Q46.5 68 42 68 L26 68 Q21.5 68 21 64 Z",
+    clip: "M19 26 L49 26 L47 64 Q46.5 68 42 68 L26 68 Q21.5 68 21 64 Z",
+    liquid: { top: 28, bottom: 66 },
+    extras: style => handle("M48 34 C57 34 57 51 47 52", style),
+  },
+  {
+    id: "F", name: "Teacup + saucer", ref: "Image 4 · bowl cups on saucers",
+    steam: { cx: 32, spacing: 9, yb: 19, h: 11.5 },
+    body: "M11 28 L53 28 C51 47 43 59 32 59 C21 59 13 47 11 28 Z",
+    clip: "M11 28 L53 28 C51 47 43 59 32 59 C21 59 13 47 11 28 Z",
+    liquid: { top: 30, bottom: 57 },
+    extras: style => `
+      ${handle("M52 33 C60 33 60 44 51 45", style)}
+      <path d="M27 59 H37 L36 63 H28 Z" ${lidFill(style)} stroke="currentColor" stroke-width="2"/>
+      <path d="M8 67 Q32 74 56 67" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>`,
+  },
+  {
+    id: "H", name: "Tilted mug · top toward viewer", ref: "Attached image · elliptical opening, seen from above",
+    steam: { cx: 33, spacing: 8.5, yb: 15, h: 11 },
+    body: "M15 24 L15 60 Q15 68 23 68 L44 68 Q52 68 52 60 L52 24 Q33.5 31.5 15 24 Z",
+    clip: "M15 24 L15 60 Q15 68 23 68 L44 68 Q52 68 52 60 L52 24 Q33.5 31.5 15 24 Z",
+    liquid: { top: 30, bottom: 66 },
+    extras: (style, level) => `
+      ${handle("M52 34 C63 34 63 54 52 56", style)}
+      <ellipse cx="33.5" cy="24" rx="18.5" ry="6.5" fill="currentColor" fill-opacity="${f(0.10 + (level / 100) * 0.55)}" stroke="currentColor" stroke-width="2.3"/>`,
+  },
+];
+
+function shapeSVG(shape, level, style, animate) {
+  const clipId = `clip-${++clipUID}`;
+  const { top, bottom } = shape.liquid;
+  const y = bottom - (level / 100) * (bottom - top);
+  const liquid = level > 0
+    ? `<rect x="4" y="${f(y)}" width="64" height="${f(bottom - y + 2)}" fill="currentColor"/>` : "";
+  const bodyFill = style === "solid" ? `fill="currentColor" fill-opacity="0.16"` : `fill="none"`;
+  const n = wavesFor(level);
+  const label = `${shape.name}, ${level} percent full, ${n} steam waves`;
+  return `<svg viewBox="0 0 72 78" role="img" aria-label="${label}"${animate ? ` class="steam-anim"` : ""}>
+    <clipPath id="${clipId}"><path d="${shape.clip}"/></clipPath>
+    ${steamSVG(shape, level)}
+    <g clip-path="url(#${clipId})">${liquid}</g>
+    <path d="${shape.body}" ${bodyFill} stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/>
+    ${shape.extras(style, level)}
+  </svg>`;
+}
+
+/* ---- State + controls ---- */
+let currentShape = SHAPES[0];
+let currentStyle = "outline";
+let level = 100;
+
+const pillsEl = document.getElementById("variantPills");
+SHAPES.forEach(shape => {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "pill" + (shape === currentShape ? " active" : "");
+  b.textContent = `${shape.id} · ${shape.short || shape.name.split("·")[0].trim()}`;
+  b.title = shape.name;
+  b.addEventListener("click", () => {
+    currentShape = shape;
+    pillsEl.querySelectorAll(".pill").forEach(p => p.classList.remove("active"));
+    b.classList.add("active");
+    renderHero(); renderGrid(); renderSizes();
+  });
+  pillsEl.appendChild(b);
+});
+
+const slider = document.getElementById("levelSlider");
+const heroPreview = document.getElementById("heroPreview");
+
+function renderHero() {
+  const animate = document.getElementById("animCheck").checked;
+  heroPreview.innerHTML = shapeSVG(currentShape, level, currentStyle, animate)
+    + `<div class="caption">${currentShape.id} · ${currentShape.name} — ${level}% · ${wavesFor(level)} steam wave${wavesFor(level) === 1 ? "" : "s"}</div>`;
+  document.getElementById("pctOut").textContent = `${level}%`;
+  const n = wavesFor(level);
+  document.getElementById("wavesOut").textContent = n ? `${n} steam wave${n === 1 ? "" : "s"}` : "no steam";
+  document.getElementById("stateOut").textContent = stateWord(level);
+  if (document.activeElement !== slider) slider.value = level;
+}
+slider.addEventListener("input", () => { stopPlay(); level = +slider.value; renderHero(); });
+document.getElementById("animCheck").addEventListener("change", renderHero);
+document.getElementById("darkCheck").addEventListener("change", e =>
+  heroPreview.classList.toggle("dark", e.target.checked));
+
+document.getElementById("styleSeg").addEventListener("click", e => {
+  const btn = e.target.closest("button[data-style]");
+  if (!btn) return;
+  currentStyle = btn.dataset.style;
+  document.querySelectorAll("#styleSeg button").forEach(b => b.classList.toggle("active", b === btn));
+  renderHero(); renderGrid(); renderSizes();
+});
+
+/* Play: ping-pong 100 → 0 → 100 over ~9 s. */
+let rafId = null, playStart = null;
+const playBtn = document.getElementById("playBtn");
+function stopPlay() {
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = null; playBtn.textContent = "▶ Play fill ↓";
+}
+playBtn.addEventListener("click", () => {
+  if (rafId) { stopPlay(); return; }
+  playBtn.textContent = "⏸ Stop";
+  playStart = performance.now();
+  const tick = now => {
+    const t = ((now - playStart) % 9000) / 9000;           // 0→.5 draining, .5→1 refilling
+    const v = t < .5 ? 1 - t * 2 : (t - .5) * 2;
+    level = Math.round(v * 100);
+    renderHero();
+    rafId = requestAnimationFrame(tick);
+  };
+  rafId = requestAnimationFrame(tick);
+});
+
+/* Export hero SVG (standalone-friendly black). */
+function heroStandalone() {
+  const wrap = document.createElement("div");
+  wrap.innerHTML = shapeSVG(currentShape, level, currentStyle, false);
+  const svg = wrap.querySelector("svg");
+  svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  svg.setAttribute("width", "72"); svg.setAttribute("height", "78");
+  svg.setAttribute("style", "color:#111111");
+  svg.removeAttribute("aria-hidden");
+  return new XMLSerializer().serializeToString(svg);
+}
+document.getElementById("copyBtn").addEventListener("click", async e => {
+  const btn = e.currentTarget;
+  try {
+    await navigator.clipboard.writeText(heroStandalone());
+    btn.textContent = "Copied ✓";
+  } catch {
+    btn.textContent = "Copy failed — use Download";
+  }
+  setTimeout(() => btn.textContent = "Copy SVG", 1600);
+});
+document.getElementById("downloadBtn").addEventListener("click", () => {
+  const blob = new Blob([heroStandalone()], { type: "image/svg+xml" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `coffee-${currentShape.id.toLowerCase()}-${level}pct-${currentStyle}.svg`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+/* ---- Static grid: 6 shapes × 4 levels ---- */
+function renderGrid() {
+  document.getElementById("grid").innerHTML = SHAPES.map(shape => `
+    <div class="card variant-card">
+      <div class="variant-head"><h2>${shape.id} · ${shape.name}</h2><span class="ref">${shape.ref}</span></div>
+      <div class="cells">
+        ${STAGES.map(s => {
+          const n = wavesFor(s.level);
+          return `<figure class="cell" style="margin:0">
+            ${shapeSVG(shape, s.level, currentStyle, false)}
+            <figcaption>${s.level}% · ${s.label}<span class="sub">${n ? `${n} steam wave${n === 1 ? "" : "s"}` : "No steam · cold"}</span></figcaption>
+          </figure>`;
+        }).join("")}
+      </div>
+    </div>`).join("");
+}
+
+/* ---- Small-size legibility strip ---- */
+function chipRow(dark) {
+  const sizes = [16, 20, 28];
+  const levels = [100, 33, 0];
+  return `<div class="chip ${dark ? "chip-dark" : "chip-light"}">
+    <div class="chip-name">${dark ? "On dark" : "On light"}</div>
+    ${SHAPES.map(shape => `
+      <div class="size-group"><h3>${shape.id} · ${shape.name}</h3>
+      ${levels.map(lv => sizes.map(px => `
+        <span class="size-cell"><span style="display:inline-block;width:${px}px">${shapeSVG(shape, lv, currentStyle, false).replace("<svg ", `<svg width="${px}" `)}</span><span class="lab">${px}px · ${lv}%</span></span>`).join("")).join("")}
+      </div>`).join("")}
+  </div>`;
+}
+function renderSizes() {
+  document.getElementById("sizes").innerHTML = chipRow(false) + chipRow(true);
+}
+
+renderHero(); renderGrid(); renderSizes();
+</script>
+</body>
+</html>

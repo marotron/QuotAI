@@ -389,7 +389,7 @@ enum RingIcon {
         /// Nil keeps the elapsed ring continuous.
         var segmentCount: Int? = nil
         var remaining: String?
-        /// Stacked lockout countdown beside the dial (`<days>d`/`<hours>h`, `<hours>h`/`<minutes>m`, or `<minutes>m`/`<seconds>s`).
+        /// Stacked lockout countdown beside the dial, deal-tag print (`<days>D`/`<hours>H`, `<hours>H`/`<minutes>M`, or `<minutes>M`/`<seconds>S`, zero-padded).
         /// When set, replaces ordinary beside readings for this dial; never drawn in the dial center.
         var lockoutBesideStack: [String]? = nil
         /// Deal timeout stack (`<days>d`/`<hours>h` ≥ 24h, `<hours>h`/`<minutes>m` below)
@@ -410,7 +410,7 @@ enum RingIcon {
         var lockoutRevealPct: Double? = nil
         /// Bright layer under the pie clip. Dim base always uses this dial’s body (exhausted combo).
         /// Nil → reuse the same body (legacy same-dial reveal). `.waitMotif` replaces the body with the
-        /// wait face + coffee-cup cutout on the unrevealed cover (no weekly used payload).
+        /// tall glass-mug glyph + sinking coffee level (no weekly used payload).
         var lockoutRevealBright: LockoutRevealBright? = nil
         /// Static pale last-read paint (same alphas as lockout dim). Used for Blocked preview.
         var paleReading: Bool = false
@@ -430,47 +430,27 @@ enum RingIcon {
         case fullWeekly(SplitPeriod)
         /// Combo split with recovered 5h (green + full) and the current weekly lobe.
         case recoveredCombo(short: SplitPeriod, weekly: SplitPeriod)
-        /// Stopwatch wait face + dual-lotus motif. Palette from `IconColorMode`
-        /// (`byLevel` → washed green; `monochrome` → gray → clear).
+        /// Tall glass mug glyph in dial-critical red (grey in monochrome); coffee
+        /// level and steam waves fall (full → empty, 5 → 0) as the reveal fraction
+        /// grows. No disk, crown, or pie.
         case waitMotif
     }
 
-    /// Wait-motif lockout colors (proto greenWashed / grayClear).
+    /// Wait-motif inks (absolute menu-bar colors, ignoring window appearance).
+    /// By pace: dial-critical red cup and red timeout unit letter. Monochrome:
+    /// beside grey (`#9aa3b5`) for both — the timeout digits already use it.
     private struct WaitMotifPalette {
-        var faceDim: NSColor
-        var face: NSColor?
-        var motifDim: NSColor
-        var motifFace: NSColor
-        var timeoutDim: NSColor
-        var timeoutFace: NSColor
-        /// Punch face out on reveal (gray → clear); dim layer clips to unrevealed.
-        var revealClear: Bool
+        var cup: NSColor
+        var timeoutUnit: NSColor
 
         static func resolve(colorMode: IconColorMode) -> WaitMotifPalette {
-            // Absolute menu-bar inks (ignore window appearance — Panel Preview is often light).
-            // By pace: dial critical red cover. Monochrome: light gray cover (distinct from
-            // beside/Codex `#9aa3b5`). Revealed pie paints Codex in Metrics.lockoutBesideInk.
             switch colorMode {
             case .byLevel:
-                return WaitMotifPalette(
-                    faceDim: NSColor(srgbRed: 0xfc / 255, green: 0x87 / 255, blue: 0x80 / 255, alpha: 1),
-                    face: nil,
-                    motifDim: .white,
-                    motifFace: .white,
-                    timeoutDim: NSColor(srgbRed: 0x0e / 255, green: 0x10 / 255, blue: 0x14 / 255, alpha: 1),
-                    timeoutFace: NSColor(srgbRed: 0x0e / 255, green: 0x10 / 255, blue: 0x14 / 255, alpha: 1),
-                    revealClear: false
-                )
+                let red = NSColor(srgbRed: 0xfc / 255, green: 0x87 / 255, blue: 0x80 / 255, alpha: 1)
+                return WaitMotifPalette(cup: red, timeoutUnit: red)
             case .monochrome:
-                return WaitMotifPalette(
-                    faceDim: NSColor(srgbRed: 0xc5 / 255, green: 0xca / 255, blue: 0xd3 / 255, alpha: 1),
-                    face: nil,
-                    motifDim: NSColor(srgbRed: 0x6b / 255, green: 0x72 / 255, blue: 0x80 / 255, alpha: 1),
-                    motifFace: NSColor(srgbRed: 0x9a / 255, green: 0xa3 / 255, blue: 0xb5 / 255, alpha: 1),
-                    timeoutDim: .white,
-                    timeoutFace: .white,
-                    revealClear: true
-                )
+                let grey = NSColor(srgbRed: 0x9a / 255, green: 0xa3 / 255, blue: 0xb5 / 255, alpha: 1)
+                return WaitMotifPalette(cup: grey, timeoutUnit: grey)
             }
         }
     }
@@ -485,6 +465,10 @@ enum RingIcon {
         let ringGap: CGFloat = RingIcon.dialSpacing
         let avatarGap: CGFloat = 2
         let metricGap: CGFloat = 2
+        /// Beside gap after the wait-motif dial slot (lockout column only).
+        /// The mug's handle ink ends ~4.4pt inside the slot edge, so this pulls
+        /// the timeout print to the deal look's ~2pt ink-to-text gap.
+        let lockoutMetricGap: CGFloat = -2.4
         let outerR: CGFloat = 9.8
         let timelineStroke: CGFloat = 1.6
         let quotaStroke: CGFloat = 1.6
@@ -504,11 +488,16 @@ enum RingIcon {
         let centerFont: NSFont = .systemFont(ofSize: 8.5, weight: .regular)
         /// Legacy lockout center countdown (non–wait-motif paths).
         let lockoutCenterFont: NSFont = .systemFont(ofSize: 9.4, weight: .medium)
-        /// Stacked wait-motif beside countdown (`2d` / `3h`, `4h` / `37m`, or `42m` / `10s`).
-        /// Canonical beside-ring size, weight, and ±`dualLineOffset` centres.
-        let lockoutBesideFont: NSFont = .monospacedDigitSystemFont(ofSize: 10, weight: .light)
-        /// Soft grey for the beside stack (not full white).
+        /// Stacked wait-motif beside countdown, deal-tag print (`02D` / `03H`, `01H` / `49M`, or `42M` / `10S`).
+        /// Canonical beside-ring size and ±`dualLineOffset` centres, in a true
+        /// monospaced font so digits and unit letters share one advance.
+        let lockoutBesideFont: NSFont = .monospacedSystemFont(ofSize: 10, weight: .light)
+        /// Grey for leading padding zeros in the lockout beside stack
+        /// (significant digits take the foreground ink).
         let lockoutBesideInk = NSColor(srgbRed: 0x9a / 255, green: 0xa3 / 255, blue: 0xb5 / 255, alpha: 1)
+        /// Deal timeout text (`.text` style): the same true monospaced font
+        /// as the lockout stack, so the two timeout prints match.
+        let dealBesideFont: NSFont = .monospacedSystemFont(ofSize: 10, weight: .light)
         /// Deal-green tint for the deal timeout column beside the Cursor dials
         /// (matches the panel deal pill, `CursorBenchDealsReferenceRow.dealGreen`).
         let dealBesideInk = NSColor(srgbRed: 0x2d / 255, green: 0xb8 / 255, blue: 0x4e / 255, alpha: 1)
@@ -542,24 +531,11 @@ enum RingIcon {
         let dealVerticalTagApexDegrees: CGFloat = 109.5
         let dealVerticalTagCornerRadius: CGFloat = 2
         let dealVerticalTagHoleScale: CGFloat = 0.8
-        let dealTagFont: NSFont = .monospacedDigitSystemFont(ofSize: 10, weight: .light)
+        let dealTagFont: NSFont = .monospacedSystemFont(ofSize: 10, weight: .light)
         /// Tighten remaining-time glyphs inside the ring.
         let centerKern: CGFloat = -0.9
         /// Beside text at 8pt. Scaled with font size in `tracking(for:font:)`.
         let besideKern: CGFloat = -0.8
-
-        // Wait-motif lockout geometry (proto APP / waitR).
-        var waitStroke: CGFloat { ringGapStroke } // 0.8
-        /// usedR + usedStroke/2 + ringGapStroke (= 9.0) with single used stroke under timeline.
-        var waitR: CGFloat {
-            let usedR = outerR - timelineStroke / 2 - ringGapStroke - singleStroke / 2
-            return usedR + singleStroke / 2 + ringGapStroke
-        }
-        var waitExtent: CGFloat { waitR + waitStroke / 2 } // 9.4
-        var clearanceAbove: CGFloat { midY - waitExtent } // 1.6
-        var crownH: CGFloat { clearanceAbove }
-        /// Clip that covers the face plus crown/pushers (unrevealed layer only).
-        var waitPieClipR: CGFloat { waitExtent + crownH }
     }
 
     static func image(
@@ -660,6 +636,7 @@ enum RingIcon {
                 }
                 let font: NSFont = {
                     if dials[dialIdx].lockoutBesideStack != nil { return m.lockoutBesideFont }
+                    if isDealColumn(dials[dialIdx], columns: columns, col: col) { return m.dealBesideFont }
                     if column.lines.count > 1 { return m.dualFont }
                     return columns.count == 1 ? m.singleFont : m.besideRemainingFont
                 }()
@@ -672,8 +649,9 @@ enum RingIcon {
             if i > 0 { width += m.ringGap }
             if showAvatarsBeside, dial.showAvatar { width += m.avatar + m.avatarGap }
             width += m.ringD
-            for colWidth in columnWidths.prefix(besideColumns[i].count) {
-                width += m.metricGap + colWidth
+            for (col, colWidth) in columnWidths.prefix(besideColumns[i].count).enumerated() {
+                let gap = (col == 0 && dials[i].lockoutBesideStack != nil) ? m.lockoutMetricGap : m.metricGap
+                width += gap + colWidth
             }
         }
         width += imageEdgePadding
@@ -712,9 +690,12 @@ enum RingIcon {
                 x += m.ringD
                 let columns = besideColumns[i]
                 let lockoutStack = dial.lockoutBesideStack != nil
+                // Lockout timeout print, deal-tag style: white digits, grey leading zeros, thin red unit.
+                let lockoutUnitInk = WaitMotifPalette.resolve(colorMode: colorMode).timeoutUnit
                 for (col, column) in columns.enumerated() {
                     let lines = column.lines
-                    let labelX = x + m.metricGap
+                    let gap = (col == 0 && lockoutStack) ? m.lockoutMetricGap : m.metricGap
+                    let labelX = x + gap
                     let colWidth = columnWidths[col]
                     let isDealColumn = isDealColumn(dial, columns: columns, col: col)
                     // Auth-greyed dials dim their ordinary beside readings too
@@ -739,7 +720,9 @@ enum RingIcon {
                                 x: labelX + colWidth - lineW,
                                 midY: origin + step * CGFloat(idx),
                                 font: m.lockoutBesideFont,
-                                ink: m.lockoutBesideInk,
+                                ink: ink,
+                                unitInk: lockoutUnitInk,
+                                leadingZeroInk: m.lockoutBesideInk,
                                 besideKern: m.besideKern
                             )
                         }
@@ -748,12 +731,13 @@ enum RingIcon {
                         let bottomInk = isDealColumn
                             ? m.dealBesideInk.withAlphaComponent(0.72)
                             : (lines[1].faded ? dialInk.withAlphaComponent(0.72) : dialInk)
-                        drawText(lines[0].text, x: labelX, midY: m.midY - m.dualLineOffset, font: m.dualFont, ink: topInk, besideKern: m.besideKern)
+                        let stackFont = isDealColumn ? m.dealBesideFont : m.dualFont
+                        drawText(lines[0].text, x: labelX, midY: m.midY - m.dualLineOffset, font: stackFont, ink: topInk, besideKern: m.besideKern)
                         drawText(
                             lines[1].text,
                             x: labelX,
                             midY: m.midY + m.dualLineOffset,
-                            font: m.dualFont,
+                            font: stackFont,
                             ink: bottomInk,
                             besideKern: m.besideKern
                         )
@@ -761,9 +745,10 @@ enum RingIcon {
                         let loneColumn = columns.count == 1
                         let font = lockoutStack
                             ? m.lockoutBesideFont
-                            : (loneColumn ? m.singleFont : m.besideRemainingFont)
+                            : (isDealColumn ? m.dealBesideFont
+                                : (loneColumn ? m.singleFont : m.besideRemainingFont))
                         let lineInk = lockoutStack
-                            ? m.lockoutBesideInk
+                            ? ink
                             : (isDealColumn
                                 ? m.dealBesideInk
                                 : (only.faded ? dialInk.withAlphaComponent(0.85) : dialInk))
@@ -778,10 +763,12 @@ enum RingIcon {
                             midY: m.midY,
                             font: font,
                             ink: lineInk,
+                            unitInk: lockoutStack ? lockoutUnitInk : nil,
+                            leadingZeroInk: lockoutStack ? m.lockoutBesideInk : nil,
                             besideKern: m.besideKern
                         )
                     }
-                    x += m.metricGap + colWidth
+                    x += gap + colWidth
                 }
             }
             return true
@@ -1020,22 +1007,6 @@ enum RingIcon {
         pieWedgePath(at: c, fraction: pct, radius: radius).addClip()
     }
 
-    /// Disc minus pie (evenodd) — gray-clear dim layer shows only the unrevealed remainder.
-    private static func addUnrevealedEvenOddClip(at c: CGPoint, fraction: Double, radius: CGFloat) {
-        let pct = min(max(fraction, 0), 1)
-        if pct <= 0.001 { return }
-        if pct >= 0.999 {
-            NSBezierPath(rect: .zero).addClip()
-            return
-        }
-        let path = NSBezierPath(ovalIn: NSRect(
-            x: c.x - radius, y: c.y - radius, width: radius * 2, height: radius * 2
-        ))
-        path.append(pieWedgePath(at: c, fraction: pct, radius: radius))
-        path.windingRule = .evenOdd
-        path.addClip()
-    }
-
     private static func pieWedgePath(at c: CGPoint, fraction: Double, radius: CGFloat) -> NSBezierPath {
         let startAngle = -90.0
         let endAngle = -90.0 + fraction * 360
@@ -1050,8 +1021,17 @@ enum RingIcon {
         return path
     }
 
-    /// Wait face. Painter order (back→front): side-ink Codex in pie →
-    /// red/gray unrevealed cover (coffee punch + crown/pushers; all vanish with the cover).
+    /// Wait glyph: tall glass mug (coffee-level prototype variant E) centred in
+    /// the dial slot — glass outline, clipped liquid fill, thick handle stroke,
+    /// S-curve steam waves. No disk, crown, punch-out, or pie: the glyph stands
+    /// on the menu-bar background and both the coffee level and the steam fall
+    /// as the wait runs down (full → empty). Liquid surface sits at prototype
+    /// `y = 66 − remaining × 38` (prototype liquid top 28 / bottom 66); steam
+    /// falls 5 → 0 waves (`waves = round(remaining × 5)`, mirroring the
+    /// prototype's `round(level / 20)` mapping; outer waves taper 22%).
+    /// Prototype geometry (72 × 78 viewBox): body `M19 26 L49 26 L47 64 Q46.5 68
+    /// 42 68 L26 68 Q21.5 68 21 64 Z`, handle `M48 34 C57 34 57 51 47 52`, steam
+    /// centre x 33, spacing 7.5, base y 18, height 11.
     private static func drawWaitMotifLockout(
         at center: CGPoint,
         fraction: Double,
@@ -1059,115 +1039,79 @@ enum RingIcon {
         metrics m: Metrics
     ) {
         let palette = WaitMotifPalette.resolve(colorMode: colorMode)
-        let pct = min(max(fraction, 0), 1)
-        let faceClipR = m.waitExtent
-        let coverClipR = m.waitPieClipR
-        let r = m.waitR
-        let sw = m.waitStroke
-        let disk = NSBezierPath(ovalIn: NSRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2))
-        let codexInk = m.lockoutBesideInk
+        let remaining = 1 - min(max(fraction, 0), 1)
+        // Ink bbox in prototype units: x 19…59 (handle), y 7 (steam top) … 68.
+        let inkW: CGFloat = 40
+        let inkH: CGFloat = 61
+        let inkCX: CGFloat = 39
+        let inkCY: CGFloat = 37.5
+        let scale = min((m.ringD - 3) / inkW, (m.height - 3.5) / inkH)
+        func pt(_ x: CGFloat, _ y: CGFloat) -> NSPoint {
+            NSPoint(x: center.x + (x - inkCX) * scale, y: center.y + (y - inkCY) * scale)
+        }
 
-        // 1. Revealed pie: Codex only (same ink as the beside countdown) — no face fill.
-        if pct > 0.001 {
+        palette.cup.setStroke()
+
+        // Handle first, so the glass outline covers its inner joint.
+        let handle = NSBezierPath()
+        handle.move(to: pt(48, 34))
+        handle.curve(to: pt(47, 52), controlPoint1: pt(57, 34), controlPoint2: pt(57, 51))
+        handle.lineWidth = 4.2 * scale
+        handle.lineCapStyle = .round
+        handle.stroke()
+
+        // Steam waves, recentred as the count falls.
+        let waveCount = max(0, min(5, Int((remaining * 5).rounded())))
+        if waveCount > 0 {
+            let steam = NSBezierPath()
+            let mid = CGFloat(waveCount - 1) / 2
+            for i in 0..<waveCount {
+                let penalty = waveCount > 1 ? abs(CGFloat(i) - mid) / mid : 0
+                let h: CGFloat = 11 * (1 - penalty * 0.22)
+                let x: CGFloat = 33 + (CGFloat(i) - mid) * 7.5
+                steam.move(to: pt(x, 18))
+                steam.curve(
+                    to: pt(x, 18 - h),
+                    controlPoint1: pt(x - 3.4, 18 - h * 0.34),
+                    controlPoint2: pt(x + 3.4, 18 - h * 0.66)
+                )
+            }
+            steam.lineWidth = 2.4 * scale
+            steam.lineCapStyle = .round
+            steam.stroke()
+        }
+
+        // Glass body: clipped liquid below the surface line, full-height glass
+        // outline stroked on top so the empty part of the mug (and the handle
+        // joint) stays visible at every remaining fraction.
+        let body = NSBezierPath()
+        body.move(to: pt(19, 26))
+        body.line(to: pt(49, 26))
+        body.line(to: pt(47, 64))
+        body.curve(to: pt(42, 68), controlPoint1: pt(46.67, 66.67), controlPoint2: pt(45, 68))
+        body.line(to: pt(26, 68))
+        body.curve(to: pt(21, 64), controlPoint1: pt(23, 68), controlPoint2: pt(21.33, 66.67))
+        body.close()
+
+        if remaining > 0 {
+            let surfaceY: CGFloat = 66 - CGFloat(remaining) * (66 - 28)
             NSGraphicsContext.saveGraphicsState()
-            addPieRevealClip(at: center, fraction: pct, radius: faceClipR)
-            drawWaitMotifCodexBackdrop(at: center, ink: codexInk, metrics: m, opacity: 0.9)
+            body.addClip()
+            palette.cup.setFill()
+            let liquid = NSBezierPath()
+            liquid.move(to: pt(15, surfaceY))
+            liquid.line(to: pt(53, surfaceY))
+            liquid.line(to: pt(53, 70))
+            liquid.line(to: pt(15, 70))
+            liquid.close()
+            liquid.fill()
             NSGraphicsContext.restoreGraphicsState()
         }
 
-        // 2. Unrevealed cover: disk + crown/pushers + coffee punch (clipped away as pie grows).
-        if pct < 0.999 {
-            NSGraphicsContext.saveGraphicsState()
-            addUnrevealedEvenOddClip(at: center, fraction: pct, radius: coverClipR)
-            palette.faceDim.setFill()
-            disk.fill()
-            palette.faceDim.setStroke()
-            disk.lineWidth = sw
-            disk.stroke()
-            drawStopwatchCrown(at: center, color: palette.faceDim, metrics: m)
-            punchWaitMotifSilhouette(at: center, metrics: m)
-            NSGraphicsContext.restoreGraphicsState()
-        }
-    }
-
-    /// Oversized Codex mark centered in the wait face (clipped by caller when needed).
-    private static func drawWaitMotifCodexBackdrop(
-        at center: CGPoint,
-        ink: NSColor,
-        metrics m: Metrics,
-        opacity: CGFloat = 0.55
-    ) {
-        let size = m.waitR * 2 * 0.92
-        guard size > 1 else { return }
-        let box = NSRect(x: center.x - size / 2, y: center.y - size / 2, width: size, height: size)
-        BarIcon.drawAvatar(.codex, in: box, ink: ink, opacity: opacity)
-    }
-
-    private static func drawStopwatchCrown(at center: CGPoint, color: NSColor, metrics m: Metrics) {
-        let clear = m.clearanceAbove
-        guard clear > 0.05 else { return }
-        let rim = m.waitR + m.waitStroke / 2
-        let tipY = center.y - rim
-        let stemH = clear * 0.42
-        let stemW = clear * 0.48
-        let knobH = clear * 0.58
-        let knobW = clear * 1.85
-        color.setFill()
-        NSBezierPath(roundedRect: NSRect(
-            x: center.x - stemW / 2,
-            y: tipY - stemH,
-            width: stemW,
-            height: stemH + clear * 0.12
-        ), xRadius: clear * 0.1, yRadius: clear * 0.1).fill()
-        NSBezierPath(roundedRect: NSRect(
-            x: center.x - knobW / 2,
-            y: tipY - stemH - knobH,
-            width: knobW,
-            height: knobH
-        ), xRadius: clear * 0.12, yRadius: clear * 0.12).fill()
-        let ang: CGFloat = 28
-        let protrude = clear * 0.22
-        let btnW = clear * 0.55
-        let btnH = clear * 0.72
-        let rxr = clear * 0.14
-        for signed in [CGFloat(-1), 1] {
-            let deg = signed * ang
-            let rad = (deg - 90) * .pi / 180
-            let lx = center.x + (rim + protrude) * Foundation.cos(rad)
-            let ly = center.y + (rim + protrude) * Foundation.sin(rad)
-            NSGraphicsContext.saveGraphicsState()
-            let xform = NSAffineTransform()
-            xform.translateX(by: lx, yBy: ly)
-            xform.rotate(byDegrees: Double(deg))
-            xform.concat()
-            NSBezierPath(roundedRect: NSRect(x: -btnW / 2, y: -btnH / 2, width: btnW, height: btnH),
-                         xRadius: rxr, yRadius: rxr).fill()
-            NSGraphicsContext.restoreGraphicsState()
-        }
-    }
-
-    /// Coffee-cup alpha punches through the face (clear cutout). Proto: Coffee · v3, X 1.00 / Y −0.55 pt.
-    private static func punchWaitMotifSilhouette(at center: CGPoint, metrics m: Metrics) {
-        let motifScale: CGFloat = 1.0
-        let diameter = max(0, (m.waitR - m.waitStroke) * 2 * 1.18 * motifScale)
-        let nudgeX: CGFloat = 1.0
-        let nudgeY: CGFloat = -0.55
-        guard diameter > 0.5, let mask = NSImage(named: "WaitMotifCoffeeV3") else { return }
-        let box = NSRect(
-            x: center.x - diameter / 2 + nudgeX,
-            y: center.y - diameter / 2 + nudgeY,
-            width: diameter,
-            height: diameter
-        )
-        guard let cg = NSGraphicsContext.current?.cgContext else { return }
-        cg.saveGState()
-        cg.setBlendMode(.destinationOut)
-        // Menu-bar canvas is flipped; flip the mask so the cup sits upright.
-        cg.translateBy(x: box.midX, y: box.midY)
-        cg.scaleBy(x: 1, y: -1)
-        cg.translateBy(x: -box.midX, y: -box.midY)
-        mask.draw(in: box, from: .zero, operation: .sourceOver, fraction: 1)
-        cg.restoreGState()
+        palette.cup.setStroke()
+        body.lineWidth = 3.2 * scale
+        body.lineJoinStyle = .round
+        body.stroke()
     }
 
     private static func drawCodexSplit(
@@ -1393,10 +1337,10 @@ enum RingIcon {
     private static func tagLineDigitFont(lineIndex: Int, geometry: DealTagGeometry) -> NSFont {
         #if DEBUG
         if !geometry.previewSingleUnit, lineIndex > 0, geometry.previewEmphasizeFirstNumber {
-            return NSFont.monospacedDigitSystemFont(ofSize: geometry.previewSecondLineFontSize, weight: .light)
+            return NSFont.monospacedSystemFont(ofSize: geometry.previewSecondLineFontSize, weight: .light)
         }
         #endif
-        return NSFont.monospacedDigitSystemFont(ofSize: geometry.fontSize, weight: .light)
+        return NSFont.monospacedSystemFont(ofSize: geometry.fontSize, weight: .light)
     }
 
     /// Unit-letter font for a vertical-tag line, mirroring `drawText`
@@ -1405,10 +1349,10 @@ enum RingIcon {
     private static func tagUnitLetterFont(lineIndex: Int, geometry: DealTagGeometry) -> NSFont {
         #if DEBUG
         if !geometry.previewSingleUnit, geometry.previewEmphasizeFirstNumber {
-            return NSFont.monospacedDigitSystemFont(ofSize: geometry.previewUnitFontSize, weight: .thin)
+            return NSFont.monospacedSystemFont(ofSize: geometry.previewUnitFontSize, weight: .thin)
         }
         #endif
-        return NSFont.monospacedDigitSystemFont(ofSize: tagLineDigitFont(lineIndex: lineIndex, geometry: geometry).pointSize, weight: .thin)
+        return NSFont.monospacedSystemFont(ofSize: tagLineDigitFont(lineIndex: lineIndex, geometry: geometry).pointSize, weight: .thin)
     }
 
     /// Measured width of one vertical-tag line as drawn: digits in
@@ -1969,10 +1913,11 @@ enum RingIcon {
 
     /// Digit font for the motif plain values: the beside quota readings'
     /// font when matching them (`previewMatchReadingRows`), otherwise the
-    /// preview digit size + weight.
+    /// preview digit size + weight in the true monospaced font (the shipped
+    /// motif look, matching the lockout/deal timeout prints).
     private static func motifPlainDigitFont(geometry: DealTagGeometry, metrics m: Metrics) -> NSFont {
         if geometry.previewMatchReadingRows { return m.dualFont }
-        return NSFont.monospacedDigitSystemFont(
+        return NSFont.monospacedSystemFont(
             ofSize: min(max(geometry.previewMotifDigitSize, 3), 20),
             weight: geometry.previewMotifDigitWeight.nsFontWeight
         )
@@ -1984,9 +1929,10 @@ enum RingIcon {
         geometry.previewMatchReadingRows ? 0 : geometry.previewValueExtraKern
     }
 
-    /// Unit-cap font for the motif plain values: preview size + weight.
+    /// Unit-cap font for the motif plain values: preview size + weight,
+    /// true monospaced like the digits.
     private static func motifUnitFont(geometry: DealTagGeometry) -> NSFont {
-        NSFont.monospacedDigitSystemFont(
+        NSFont.monospacedSystemFont(
             ofSize: geometry.previewUnitFontSize,
             weight: geometry.previewMotifUnitWeight.nsFontWeight
         )
@@ -2371,7 +2317,7 @@ enum RingIcon {
         // Zero padding changes the drawn text, so every measurement below
         // (and the width reserved by the caller) sees the padded lines.
         let lines = rawLines.map { flipPaddedLine($0, geometry: geometry) }
-        let font = NSFont.monospacedDigitSystemFont(ofSize: geometry.fontSize, weight: .light)
+        let font = NSFont.monospacedSystemFont(ofSize: geometry.fontSize, weight: .light)
         let singleUnit = lines.count == 2 && Int(lines[0]) != nil && ["d", "h", "m"].contains(lines[1])
         if geometry.previewFlipLayout == .apexLeft || geometry.previewFlipLayout == .apexRight {
             let content = flipSidewaysContentWidth(lines: lines, geometry: geometry, metrics: m)
@@ -2477,7 +2423,7 @@ enum RingIcon {
         }
         #endif
         if singleUnit {
-            let unitFont = NSFont.monospacedDigitSystemFont(ofSize: 8, weight: .light)
+            let unitFont = NSFont.monospacedSystemFont(ofSize: 8, weight: .light)
             let width = max(textWidth([lines[0]], font: font, besideKern: m.besideKern, extraKern: valueKern) * valueScale,
                             textWidth([lines[1]], font: unitFont, besideKern: m.besideKern, extraKern: unitKern) * unitScale)
             return max(4, max(geometry.minWidth, width + 2 * geometry.sidePadding) + widthAdjustment)
@@ -2958,7 +2904,7 @@ enum RingIcon {
         // `extraTextRaise` (0 in the shipped look). Light on both lines,
         // matching the beside-ring text (digits light, unit letters thin);
         // white in the shipped look (preview may recolour / fade / squeeze).
-        let tagFont = NSFont.monospacedDigitSystemFont(ofSize: geometry.fontSize, weight: .light)
+        let tagFont = NSFont.monospacedSystemFont(ofSize: geometry.fontSize, weight: .light)
         let singleUnit = lines.count == 2 && Int(lines[0].text) != nil
             && ["d", "h", "m"].contains(lines[1].text)
         #if DEBUG
@@ -3070,7 +3016,7 @@ enum RingIcon {
         if !flipColumnsDrawn {
         for (idx, line) in lines.prefix(centers.count).enumerated() {
             if singleUnit && idx == 1 {
-                let font = NSFont.monospacedDigitSystemFont(ofSize: 8, weight: .light)
+                let font = NSFont.monospacedSystemFont(ofSize: 8, weight: .light)
                 let unit = NSAttributedString(string: line.text, attributes: [
                     .font: font, .foregroundColor: unitTextInk,
                     .kern: tracking(for: line.text, font: font, besideKern: m.besideKern, extraKern: unitExtraKern),
@@ -3110,7 +3056,7 @@ enum RingIcon {
             // second-line size, and unit letters to the unit size.
             let lineFont = geometry.previewSingleUnit ? tagFont
                 : (idx > 0 && geometry.previewEmphasizeFirstNumber
-                    ? NSFont.monospacedDigitSystemFont(ofSize: geometry.previewSecondLineFontSize, weight: .light) : tagFont)
+                    ? NSFont.monospacedSystemFont(ofSize: geometry.previewSecondLineFontSize, weight: .light) : tagFont)
             let unitSize: CGFloat? = geometry.previewEmphasizeFirstNumber && !geometry.previewSingleUnit
                 ? geometry.previewUnitFontSize : nil
             #else
@@ -3167,13 +3113,20 @@ enum RingIcon {
         }
     }
 
-    /// Beside-ring text. Unit letters (`d`/`h`/`m`/`s`) render in thin weight at the
+    /// Beside-ring text. Unit letters (`d`/`h`/`m`/`s`, and uppercase on the
+    /// lockout stack) render in thin weight at the
     /// caller's size while digits keep the caller's (light) font — everywhere beside
     /// text is drawn (deal column/tags, lockout stack, Codex split, remaining-time
     /// columns). Centre-of-dial text does not go through here and is unaffected.
     /// Unit segments may take a separate ink via `unitInk` (vertical-tag preview).
-    /// Monospaced-digit advances are weight-invariant, so `textWidth` (measured in
-    /// the caller's font alone) stays correct for layout/centering.
+    /// Leading padding zeros may take `leadingZeroInk` (lockout stack: grey
+    /// zeros before the first significant digit, keeping the last digit plain
+    /// so `00S` greys only its first zero).
+    /// Monospaced advances are weight-invariant, so `textWidth` (measured in
+    /// the caller's font alone) stays correct for layout/centering. A true
+    /// monospaced caller font (name contains “mono”, e.g. the lockout stack)
+    /// keeps its single advance for unit letters via `monospacedSystemFont`;
+    /// tabular-digit fonts keep the proportional thin system unit.
     private static func drawText(
         _ text: String,
         x: CGFloat,
@@ -3181,21 +3134,34 @@ enum RingIcon {
         font: NSFont,
         ink: NSColor,
         unitInk: NSColor? = nil,
+        leadingZeroInk: NSColor? = nil,
         besideKern: CGFloat,
         unitWeight: NSFont.Weight = .thin,
         unitSize: CGFloat? = nil,
         extraKern: CGFloat = 0
     ) {
         let unitFont: NSFont = font.fontName.lowercased().contains("mono")
-            ? .monospacedDigitSystemFont(ofSize: unitSize ?? font.pointSize, weight: unitWeight)
+            ? .monospacedSystemFont(ofSize: unitSize ?? font.pointSize, weight: unitWeight)
             : .systemFont(ofSize: unitSize ?? font.pointSize, weight: unitWeight)
         let kern = tracking(for: text, font: font, besideKern: besideKern, extraKern: extraKern)
+        let characters = Array(text)
+        var leadingZeroIndices: Set<Int> = []
+        if leadingZeroInk != nil {
+            let digitIndices = characters.indices.filter { characters[$0].isNumber }
+            for index in digitIndices.dropLast() {
+                guard characters[index] == "0" else { break }
+                leadingZeroIndices.insert(index)
+            }
+        }
         let attributed = NSMutableAttributedString()
-        for character in text {
-            let isUnit = "dhms".contains(character)
+        for (index, character) in characters.enumerated() {
+            let isUnit = "dhmsDHMS".contains(character)
+            let color: NSColor = isUnit
+                ? (unitInk ?? ink)
+                : (leadingZeroIndices.contains(index) ? (leadingZeroInk ?? ink) : ink)
             attributed.append(NSAttributedString(string: String(character), attributes: [
                 .font: isUnit ? unitFont : font,
-                .foregroundColor: isUnit ? (unitInk ?? ink) : ink,
+                .foregroundColor: color,
                 .kern: kern,
             ]))
         }
