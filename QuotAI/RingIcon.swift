@@ -1450,6 +1450,13 @@ enum RingIcon {
         colorMode == .monochrome ? monochromeZeroInk : zeroColorInk
     }
 
+    /// `color` with its alpha multiplied by `factor` (clamped). Unlike
+    /// `withAlphaComponent` alone — which replaces alpha and would wipe
+    /// the Monochrome alpha shades at a preview opacity of 1.
+    static func alphaScaled(_ color: NSColor, _ factor: CGFloat) -> NSColor {
+        color.withAlphaComponent(color.alphaComponent * min(max(factor, 0), 1))
+    }
+
     /// Gap between adjacent flip digit cards (pt).
     private static let flipCardGap: CGFloat = 1
     /// Gap between side-by-side flip values (pt), preview-adjustable.
@@ -2059,8 +2066,7 @@ enum RingIcon {
         let digitFont = motifPlainDigitFont(geometry: geometry, metrics: m)
         let digitExtraKern = motifPlainDigitExtraKern(geometry: geometry)
         let digitInk = geometry.previewMatchReadingRows ? mainInk : inks.text
-        let unitLetterInk = dealUnitInk(colorMode: colorMode)
-            .withAlphaComponent(min(max(geometry.previewMotifUnitFirstLetterOpacity, 0), 1))
+        let unitLetterInk = alphaScaled(dealUnitInk(colorMode: colorMode), geometry.previewMotifUnitFirstLetterOpacity)
         let kern = tracking(for: "00", font: digitFont, besideKern: m.besideKern, extraKern: digitExtraKern)
         var cursorX = x + flipMotifReservedWidth(geometry: geometry) + flipMotifGap(geometry: geometry)
             + geometry.previewContentHorizontalOffset
@@ -2128,10 +2134,8 @@ enum RingIcon {
         // faded by its own controls).
         let digitInk = geometry.previewMatchReadingRows ? mainInk : inks.text
         let unitFont = motifUnitFont(geometry: geometry)
-        let unitInk = dealUnitInk(colorMode: colorMode)
-            .withAlphaComponent(min(max(geometry.previewUnitTextOpacity, 0), 1))
-        let unitFirstLetterInk = dealUnitInk(colorMode: colorMode)
-            .withAlphaComponent(min(max(geometry.previewMotifUnitFirstLetterOpacity, 0), 1))
+        let unitInk = alphaScaled(dealUnitInk(colorMode: colorMode), geometry.previewUnitTextOpacity)
+        let unitFirstLetterInk = alphaScaled(dealUnitInk(colorMode: colorMode), geometry.previewMotifUnitFirstLetterOpacity)
         var cursorX = x + flipMotifReservedWidth(geometry: geometry) + flipMotifGap(geometry: geometry)
             + geometry.previewContentHorizontalOffset
         let digitMidY = midY - m.dualLineOffset + geometry.previewTextVerticalOffset
@@ -3018,8 +3022,7 @@ enum RingIcon {
                 ? mainInk.withAlphaComponent(textOpacity) : customTextInk)
         // Unit ink is picked independently (unit letters / unit line); the
         // contour tag-colour override wins over it too, at the text opacity.
-        let unitTextInk = dealUnitInk(colorMode: colorMode)
-            .withAlphaComponent(min(max(geometry.previewUnitTextOpacity, 0), 1))
+        let unitTextInk = alphaScaled(dealUnitInk(colorMode: colorMode), geometry.previewUnitTextOpacity)
         let flipInks = flipPreviewInks(geometry: geometry, mainInk: mainInk)
         let zeroTextInk = dealZeroInk(colorMode: colorMode)
         let flipperBoxInk = flipInks.box
