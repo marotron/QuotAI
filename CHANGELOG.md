@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## 0.29.4 — 2026-12-15
+
 ### Added
 
 - Forcing a Rankings refresh now summarises what changed against the previous top-80 list in a dismissible strip under the meta line: new models, models that dropped out, and models whose score or cost/task moved (names capped at three per category, with a `+N more` tail). A refresh that changes nothing says so; the first-ever download and automatic due refreshes stay silent.
