@@ -3,6 +3,7 @@ import Foundation
 /// Non-default legend state for a Rankings vendor. A vendor with no entry is Show (dots only).
 public enum CursorBenchLegendMode: String, Codable, Sendable, Equatable {
     case connect
+    case hide
     case off
 }
 

@@ -331,13 +331,13 @@ private struct LockoutRevealControls: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
 
-            Text("Unrevealed cover + crown/pushers + coffee cutout vanish as the pie grows. Revealed = Codex in beside-grey. By pace → red cover; Monochrome → gray cover.")
+            Text("Tall glass mug in dial-critical red (grey in Monochrome); coffee level sinks full → empty and steam waves fall 5 → 0 as the wait runs down. Beside countdown sits close to the mug and prints deal-tag style in a monospaced font: padded uppercase, digits white with grey leading zeros, thin red unit.")
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             Picker("Color mode", selection: $session.iconColorMode) {
-                Text("By pace · red").tag(IconColorMode.byLevel)
+                Text("Color · red").tag(IconColorMode.byLevel)
                 Text("Monochrome · gray").tag(IconColorMode.monochrome)
             }
             .pickerStyle(.segmented)
@@ -355,7 +355,7 @@ private struct LockoutRevealControls: View {
                         stack: session.lockoutBesideStack
                     ))
                     .interpolation(.high)
-                    Text("By pace")
+                    Text("Color")
                         .font(.system(size: 9))
                         .foregroundStyle(.secondary)
                 }

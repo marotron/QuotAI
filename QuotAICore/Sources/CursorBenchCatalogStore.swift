@@ -103,13 +103,14 @@ public struct CursorBenchCatalogStore {
         forceRefresh: Bool = false,
         bundled: CursorBenchFixture?,
         fetchFull: () async throws -> CursorBenchFixture
-    ) async -> (filtered: CursorBenchFixture, full: CursorBenchFixture, refreshed: Bool, lastFullRefreshAt: Date?) {
+    ) async -> (filtered: CursorBenchFixture, full: CursorBenchFixture, refreshed: Bool, lastFullRefreshAt: Date?, changes: CursorBenchCatalogChanges?) {
         let cost = CursorBenchPreferences.clampMaxCost(maxCostPerTask)
         let limit = CursorBenchPreferences.clampModelCount(modelCount)
         let interval = CursorBenchPreferences.clampRefreshIntervalDays(refreshIntervalDays)
 
         var document = loadDocument()
         var refreshed = false
+        var changes: CursorBenchCatalogChanges?
 
         let shouldRefresh = forceRefresh || Self.needsFullRefresh(
             lastFullRefreshAt: document?.lastFullRefreshAt,
@@ -132,6 +133,9 @@ public struct CursorBenchCatalogStore {
                     maxCostPerTask: cost,
                     limit: limit
                 )
+                if let previous = document?.full.models {
+                    changes = CursorBenchCatalogChanges.diff(previous: previous, current: full.models)
+                }
                 document = CursorBenchCacheDocument(
                     full: full,
                     lastFullRefreshAt: now,
@@ -169,7 +173,7 @@ public struct CursorBenchCatalogStore {
                 maxCostPerTask: cost,
                 models: []
             )
-            return (empty, empty, false, nil)
+            return (empty, empty, false, nil, nil)
         }
 
         if abs(doc.filterMaxCost - cost) > 1e-9 || doc.filterLimit != limit {
@@ -187,7 +191,8 @@ public struct CursorBenchCatalogStore {
             doc.filtered,
             doc.full,
             refreshed,
-            doc.lastFullRefreshAt == .distantPast ? nil : doc.lastFullRefreshAt
+            doc.lastFullRefreshAt == .distantPast ? nil : doc.lastFullRefreshAt,
+            changes
         )
     }
 }

@@ -23,7 +23,16 @@ extension IconColorMode {
     var pickerTitle: String {
         switch self {
         case .monochrome: return "Monochrome"
-        case .byLevel: return "By pace"
+        case .byLevel: return "Color"
+        }
+    }
+}
+
+extension MenuBarTextSize {
+    var pickerTitle: String {
+        switch self {
+        case .small: return "Small"
+        case .large: return "Large"
         }
     }
 }
@@ -35,6 +44,16 @@ extension RingIcon.DealBesideStyle {
         case .tagOnly: return "Show only tag"
         case .tagOneValue: return "Show tag + one value"
         case .verticalTag: return "Show tag + two values"
+        }
+    }
+}
+
+extension RingIcon.WaitMotifStyle {
+    var pickerTitle: String {
+        switch self {
+        case .mugCountdown: return "Mug + countdown"
+        case .mugOnly: return "Mug only"
+        case .ordinaryDial: return "Ordinary dial"
         }
     }
 }

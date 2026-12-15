@@ -8,7 +8,7 @@ enum CursorBenchCatalogLoader {
         modelCount: Int,
         refreshIntervalDays: Int,
         forceRefresh: Bool = false
-    ) async -> (filtered: CursorBenchFixture, full: CursorBenchFixture, lastFullRefreshAt: Date?)? {
+    ) async -> (filtered: CursorBenchFixture, full: CursorBenchFixture, lastFullRefreshAt: Date?, changes: CursorBenchCatalogChanges?)? {
         let bundled = CursorBenchFixture.load(from: .main)
         #if PANEL_PREVIEW
         let preview = true
@@ -19,7 +19,7 @@ enum CursorBenchCatalogLoader {
             let filtered = CursorBenchSelection.makeFilteredFixture(
                 from: bundled, maxCostPerTask: maxCostPerTask, limit: modelCount
             )
-            return (filtered, bundled, nil)
+            return (filtered, bundled, nil, nil)
         }
         guard !preview else { return nil }
         let store = CursorBenchCatalogStore.applicationSupportStore()
@@ -36,6 +36,13 @@ enum CursorBenchCatalogLoader {
         if result.filtered.models.isEmpty, result.full.models.isEmpty {
             return nil
         }
-        return (result.filtered, result.full, result.lastFullRefreshAt)
+        return (
+            result.filtered,
+            result.full,
+            result.lastFullRefreshAt,
+            // Change summaries are a forced-refresh courtesy only; automatic
+            // due refreshes stay silent.
+            forceRefresh ? result.changes : nil
+        )
     }
 }

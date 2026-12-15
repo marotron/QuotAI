@@ -32,7 +32,13 @@ public enum RemainingTime {
     }
 
     /// Stacked menu-bar lockout countdown beside the wait-motif dial.
-    /// ≥1 day → `["2d", "3h"]`; ≥1 hour → `["4h", "37m"]`; otherwise → `["42m", "10s"]`; done → `["↻"]`.
+    /// Printed like the deal tag: uppercase units, values zero-padded to
+    /// two digits — unless both values are single-digit, when the zeros
+    /// align nothing and each line prints one digit (`1D` / `4H` instead
+    /// of `01D` / `04H`; one mixed value ≥ 10 keeps padding for both).
+    /// ≥1 day → `["02D", "13H"]` or `["2D", "3H"]`; ≥1 hour →
+    /// `["01H", "49M"]`; otherwise → `["42M", "10S"]`; done → `["↻"]`.
+    /// Values ≥ 100 keep all digits.
     public static func lockoutStack(seconds: TimeInterval) -> [String] {
         let remaining = max(0, seconds)
         if remaining < 1 { return ["↻"] }
@@ -41,13 +47,18 @@ public enum RemainingTime {
         let hours = (total % Int(day)) / Int(hour)
         let mins = (total % Int(hour)) / Int(minute)
         let secs = total % Int(minute)
+        func pair(_ a: Int, _ b: Int, _ unitA: String, _ unitB: String) -> [String] {
+            let pad = a >= 10 || b >= 10
+            func fmt(_ value: Int) -> String { pad && value < 10 ? "0\(value)" : "\(value)" }
+            return ["\(fmt(a))\(unitA)", "\(fmt(b))\(unitB)"]
+        }
         if days > 0 {
-            return ["\(days)d", "\(hours)h"]
+            return pair(days, hours, "D", "H")
         }
         if hours > 0 {
-            return ["\(hours)h", "\(mins)m"]
+            return pair(hours, mins, "H", "M")
         }
-        return ["\(mins)m", "\(secs)s"]
+        return pair(mins, secs, "M", "S")
     }
 
     /// Remainder fraction within the floored unit of `dealTimeoutStack`:
@@ -92,6 +103,19 @@ public enum RemainingTime {
         if remaining >= day { return ["\(Int(remaining / day))", "d"] }
         if remaining >= hour { return ["\(Int(remaining / hour))", "h"] }
         return ["\(Int(remaining / minute))", "m"]
+    }
+
+    /// Menu-bar beside label: the trailing time unit prints capital,
+    /// deal-print style (`5d` → `5D`, Codex window `5h` → `5H`, a lone
+    /// deal unit `d` → `D`). `RingIcon` adds the small digit–unit gap,
+    /// matching `01D`. Anything else (percents, placeholders, detailed
+    /// multi-part labels) passes through untouched, so panel strings
+    /// keep the lowercase `format` output.
+    public static func menuBarLabel(_ label: String) -> String {
+        guard let unit = label.last, "dhmsDHMS".contains(unit) else { return label }
+        let prefix = label.dropLast()
+        guard prefix.isEmpty || prefix.allSatisfy(\.isNumber) else { return label }
+        return String(prefix) + unit.uppercased()
     }
 
     private static func labeled(_ remaining: TimeInterval, roundingUp: Bool) -> String {

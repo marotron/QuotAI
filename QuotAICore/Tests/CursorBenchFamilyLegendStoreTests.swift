@@ -2,8 +2,8 @@ import XCTest
 @testable import QuotAICore
 
 final class CursorBenchFamilyLegendStoreTests: XCTestCase {
-    func testEncodeDecodeRoundTripKeepsConnectAndOff() {
-        let modes: [CursorBenchModelFamily: CursorBenchLegendMode] = [.claude: .connect, .meta: .off]
+    func testEncodeDecodeRoundTripKeepsConnectHideAndOff() {
+        let modes: [CursorBenchModelFamily: CursorBenchLegendMode] = [.claude: .connect, .gpt: .hide, .meta: .off]
         let raw = CursorBenchFamilyLegendStore.encode(modes)
         XCTAssertEqual(CursorBenchFamilyLegendStore.decode(raw), modes)
     }

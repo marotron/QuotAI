@@ -116,6 +116,23 @@ public enum IconLook: String, CaseIterable, Hashable, Sendable {
     }
 }
 
+/// User setting: size of the text beside menu-bar ring dials and motifs
+/// (Settings → Display → Menu bar text size; Rings only).
+public enum MenuBarTextSize: String, CaseIterable, Hashable, Sendable {
+    case small
+    case large
+
+    public static let storageKey = "menuBarTextSize"
+
+    /// Beside-text size in points: canonical Small is 10pt, Large is 12pt.
+    public var pointSize: Double {
+        switch self {
+        case .small: return 10
+        case .large: return 12
+        }
+    }
+}
+
 /// What (if anything) is drawn in the hollow of a ring dial.
 public enum RingCenterContent: String, CaseIterable, Hashable, Sendable {
     case none

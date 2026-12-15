@@ -26,7 +26,7 @@ struct DealTagMotifPreviewView: View {
     @State private var separateDials = false
     @State private var darkBar = true
     @State private var showOrdinary = true
-    @State private var tagVerticalOffset: Double = 0
+    @State private var tagVerticalOffset: Double = -0.5
     @State private var textVerticalOffset: Double = -0.2
     @State private var contentHorizontalOffset: Double = 1.5
     @State private var motifGap: Double = 0

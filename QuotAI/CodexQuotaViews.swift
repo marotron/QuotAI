@@ -106,6 +106,7 @@ struct CodexDisplaySettings: View {
 
     @AppStorage(RingIcon.Reading.codexSplitKey) private var combineRings = true
     @AppStorage(RingIcon.Reading.codexExpandIdleKey) private var expandIdleWeeklyRing = true
+    @AppStorage(RingIcon.WaitMotifStyle.storageKey) private var waitMotifStyle: RingIcon.WaitMotifStyle = .mugCountdown
 
     var body: some View {
         if store.enabled || showsRings {
@@ -114,6 +115,17 @@ struct CodexDisplaySettings: View {
                     Toggle("Show Codex windows in menu bar", isOn: $store.showInMenuBar)
                     settingsRow(help: "Keep the 5-hour window out of the menu bar and dropdown until the last quota read shows used % > 0 or remaining under ≈5 hours (local countdown alone does not count).") {
                         Toggle("Hide 5-hour window until started", isOn: $store.hideUnstartedFiveHourWindow)
+                    }
+                    settingsRow(help: "How an exhausted 5-hour window renders in Rings: the mug wait motif with its beside countdown, the mug alone, or the ordinary dial.") {
+                        LabeledContent("5-hour wait motif") {
+                            Picker("5-hour wait motif", selection: $waitMotifStyle) {
+                                ForEach(RingIcon.WaitMotifStyle.allCases, id: \.self) { style in
+                                    Text(style.pickerTitle).tag(style)
+                                }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                        }
                     }
                 }
                 if showsRings {

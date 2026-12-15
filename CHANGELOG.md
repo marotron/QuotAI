@@ -1,5 +1,59 @@
 # Changelog
 
+## [Unreleased]
+
+## 0.29.5 — 2026-12-15
+
+### Fixed
+
+- Rankings model dots stay clickable after selection, and drag-to-zoom works while the model card is open. Double-clicking empty plot resets zoom without interfering with rapid model switching.
+
+## 0.29.4 — 2026-12-15
+
+### Added
+
+- Forcing a Rankings refresh now summarises what changed against the previous top-80 list in a dismissible strip under the meta line: new models, models that dropped out, and models whose score or cost/task moved (names capped at three per category, with a `+N more` tail). A refresh that changes nothing says so; the first-ever download and automatic due refreshes stay silent.
+- The Rankings “Click a model for details…” hint now hugs a single line and gains a **Dismiss** button. Dismissing hides it for the session; hovering the chart then shows a small ⓘ button in the plot’s bottom-right corner that brings the hint back. While the hint is visible the ⓘ button never appears, and it returns on the next launch.
+
+### Changed
+
+- Clicking an empty part of the Rankings plot now clears the selected model and hides its detail card, returning to the hint strip (or to nothing if the hint was dismissed); ending a brush-drag zoom never counts as an empty click. The hover ⓘ button also appears while a model card is showing, and clicking it clears the selection and brings the hint back.
+- Rankings legend pills gain a fourth state, **Hide** (cycle: Show → Connect → Hide → Off). A hidden lab’s models leave the chart entirely — no dots, lines or deal halos, no hover, and the score axis recomputes from visible models only — while its pill keeps the lab name with no dots icon. The choice persists across relaunches like the other states.
+- Rankings legend pills in Show and Connect now carry a washed vendor-colour fill (Connect keeps its vendor border); Hide and Off stay clear and fade to 0.4 opacity — Hide’s name only, Off’s icon and name.
+
+### Fixed
+
+- Rankings hover tooltips, the hover ⓘ button and the zoom Reset badge expansion had stopped responding: the chart’s hover tracking cancelled itself ~5 ms after each first move event (the state it set rebuilt the overlay and tore the tracking down, clearing the hover it had just reported). Hover is now tracked by a stable AppKit tracking area that survives overlay rebuilds, and double-click zoom-reset is handled by the same location-based tap gesture as model selection, since the old double-tap recogniser no longer fired next to it.
+- The Rankings zoom badge’s “Reset” label flipped between gray and blue depending on whether the pointer was exactly on the button; it is now always blue while the expanded Reset button is shown. The ghost ×N badge stays gray, and the blue/red ×N while brush-dragging still previews a valid or too-small selection.
+- Rankings chart clicks stopped working once the pointer had crossed the hover ⓘ button: its button-hover state stuck true and swallowed every later tap, so models could neither be selected nor cleared by clicking empty plot. Chart taps are now location-based (`SpatialTapGesture` resolving the nearest model from the click point), the ⓘ’s visibility depends only on continuous chart hover, and a tap that travelled is treated as a brush drag rather than a click.
+
+## 0.29.3 — 2026-12-14
+
+### Added
+
+- Settings → Display → Codex gains a **5-hour wait motif** picker (Rings): **Mug + countdown** (default, the 0.29.2 look), **Mug only**, or **Ordinary dial** (no motif while the 5-hour window is exhausted).
+- Settings → Display gains a **Menu bar text size** picker (Rings): **Small** (10pt, default) or **Large** (12pt) for the text beside the dials and motifs. Deal-tag timeout values scale too, with their unit letters rounded to 10pt at Large.
+
+### Changed
+
+- The coloured menu-bar option is renamed from “By pace” to **Color** (Settings → Display → Color mode); stored preferences are unchanged.
+- Menu-bar beside readings in Rings now all print in the true monospaced light font (`.AppleSystemUIFontMonospaced-Light`) — percentages, remaining time (`5D`), Codex window prefixes (`5H`), lockout countdown and deal values alike, with capital time units after a small digit–unit gap. Only the deal tag's `FREE` lettering keeps its semibold system font. Panel time strings keep their lowercase units.
+- The Rings digit–unit gap tightens from 1.6pt to 1.2pt and `%` takes the same space as a unit letter (`38 %`); the Bars style is unchanged.
+- Ordinary Rings units — `%` and time letters alike — now dim to white@0.62 in both Color and Monochrome, the same unit shade as the deal and lockout units in Monochrome, while their digits keep the full or faded line ink. Unit ink now uniformly follows the associated reading: deal/lockout units take their thing's colour (green/red in Color, dimmed white in Monochrome); ordinary units take dimmed white.
+- The menu-bar deal tag and Codex lockout countdown drop their zero padding when both stacked values are single-digit (`01D` / `04H` → `1D` / `4H`); a mixed stack keeps the alignment zeros.
+
+### Fixed
+
+- The menu-bar deal indicator (FREE tag, timeout values and green-text style) now follows Monochrome instead of staying green.
+- The Codex lockout countdown gains a small gap between digits and unit letter; in Monochrome the mug's coffee fill is white against the `#9e9e9e` glass, steam waves shade grey at the edges and white inside, unit letters print in `#fc8780` (Color) / `#9e9e9e` (Monochrome), and leading zeros print in the lighter `#9e9e9e` grey in both color modes. The whole mug glyph sits lifted in its slot, steam nearly touching the top without cropping.
+- The deal indicator shares the lockout print: the same small gap before its unit letters, unit letters in the main tag green `#2db84e` (Color) / `#9e9e9e` (Monochrome), leading zeros in `#9e9e9e` in both modes, and the FREE tag nudged 0.5pt up so it sits optically centred with its values.
+
+## 0.29.2 — 2026-12-14
+
+### Changed
+
+- The Codex 5-hour lockout wait face drops the stopwatch disk, crown and pie reveal: the dial now shows a tall glass mug in dial-critical red (grey in Monochrome) whose coffee level sinks from full to empty and whose steam waves fall from five to none as the wait runs down. The countdown beside it now prints like the deal tag — zero-padded values with uppercase units (`01H` over `49M`) — all in a monospaced font set close to the mug — significant digits print white, leading zeros stay grey, and the unit letter is thin and red. The deal timeout print now uses the same monospaced font.
+
 ## 0.29.1 — 2026-12-14
 
 ### Added

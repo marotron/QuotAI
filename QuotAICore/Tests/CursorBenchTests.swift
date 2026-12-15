@@ -188,6 +188,7 @@ final class CursorBenchCatalogStoreTests: XCTestCase {
             fetchFull: { seeded }
         )
         XCTAssertEqual(first.lastFullRefreshAt, t0)
+        XCTAssertNil(first.changes) // baseline download: nothing to diff against
 
         var fetchCount = 0
         let forced = await store.resolve(
@@ -206,6 +207,9 @@ final class CursorBenchCatalogStoreTests: XCTestCase {
         XCTAssertTrue(forced.refreshed)
         XCTAssertEqual(forced.full.models.map(\.model), ["Fresh"])
         XCTAssertEqual(forced.lastFullRefreshAt, t0.addingTimeInterval(100))
+        XCTAssertEqual(forced.changes?.added.map(\.model), ["Fresh"])
+        XCTAssertEqual(forced.changes?.removed.map(\.model), ["Seeded"])
+        XCTAssertTrue(forced.changes?.changed.isEmpty == true)
     }
 
     func testFailedForceRefreshKeepsPreviousCacheAndTimestamp() async throws {
@@ -242,6 +246,7 @@ final class CursorBenchCatalogStoreTests: XCTestCase {
         XCTAssertFalse(failed.refreshed)
         XCTAssertEqual(failed.full.models.map(\.model), ["Seeded"])
         XCTAssertEqual(failed.lastFullRefreshAt, t0)
+        XCTAssertNil(failed.changes)
     }
 
     func testNextFullRefreshAt() {
@@ -257,6 +262,58 @@ final class CursorBenchCatalogStoreTests: XCTestCase {
         XCTAssertNil(CursorBenchCatalogStore.nextFullRefreshAt(lastFullRefreshAt: nil, intervalDays: 7))
         XCTAssertNil(
             CursorBenchCatalogStore.nextFullRefreshAt(lastFullRefreshAt: .distantPast, intervalDays: 7)
+        )
+    }
+}
+
+final class CursorBenchCatalogChangesTests: XCTestCase {
+    private func model(_ name: String, _ score: Double, _ cost: Double, rank: Int? = nil) -> CursorBenchModel {
+        CursorBenchModel(rank: rank, model: name, score: score, costPerTask: cost)
+    }
+
+    func testDiffCategorizesAddedRemovedChanged() {
+        let previous = [
+            model("Alpha", 50, 1, rank: 2),
+            model("Beta", 40, 2, rank: 3),
+            model("Gamma", 30, 3, rank: 4),
+            model("Delta", 20, 4, rank: 5),
+        ]
+        let current = [
+            model("Newcomer", 60, 1, rank: 1),
+            model("Beta", 40, 2, rank: 2), // rank-only move: unchanged
+            model("Alpha", 52, 1, rank: 3), // score changed
+            model("Delta", 20, 4.5, rank: 4), // cost changed
+        ]
+        let changes = CursorBenchCatalogChanges.diff(previous: previous, current: current)
+        XCTAssertEqual(changes.added.map(\.model), ["Newcomer"])
+        XCTAssertEqual(changes.removed.map(\.model), ["Gamma"])
+        XCTAssertEqual(changes.changed.map(\.model), ["Alpha", "Delta"])
+        XCTAssertEqual(changes.changed.first?.previous.score, 50)
+        XCTAssertEqual(changes.changed.first?.current.score, 52)
+        XCTAssertFalse(changes.isEmpty)
+    }
+
+    func testDiffEmptyWhenListsMatchByName() {
+        let models = [model("Alpha", 50, 1), model("Beta", 40, 2)]
+        let changes = CursorBenchCatalogChanges.diff(previous: models, current: models)
+        XCTAssertTrue(changes.isEmpty)
+        XCTAssertEqual(changes.summaryText, "no changes")
+    }
+
+    func testSummaryTextCapsNamesAtThree() {
+        let changes = CursorBenchCatalogChanges(
+            added: ["N1", "N2", "N3", "N4"].map { model($0, 60, 1) },
+            removed: [model("Old", 10, 9)],
+            changed: ["C1", "C2", "C3", "C4"].map {
+                CursorBenchCatalogChanges.ChangedModel(
+                    previous: model($0, 40, 1),
+                    current: model($0, 41, 1)
+                )
+            }
+        )
+        XCTAssertEqual(
+            changes.summaryText,
+            "4 new: N1, N2, N3 +1 more · 1 removed: Old · 4 changed: C1, C2, C3 +1 more"
         )
     }
 }

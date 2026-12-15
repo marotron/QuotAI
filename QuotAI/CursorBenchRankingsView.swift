@@ -2,6 +2,95 @@ import Charts
 import SwiftUI
 import QuotAICore
 
+/// Keep pointer input on one AppKit view across chart overlay updates.
+private struct RankingsPointerTracker: NSViewRepresentable {
+    var acceptsPress: (CGPoint) -> Bool
+    var onMove: (CGPoint) -> Void
+    var onExit: () -> Void
+    var onClick: (CGPoint, Int) -> Void
+    var onDrag: (CGPoint, CGPoint) -> Void
+    var onDragEnd: () -> Void
+
+    func makeNSView(context: Context) -> RankingsPointerView {
+        RankingsPointerView()
+    }
+
+    func updateNSView(_ view: RankingsPointerView, context: Context) {
+        view.handlers = self
+    }
+}
+
+private final class RankingsPointerView: NSView {
+    var handlers: RankingsPointerTracker?
+    private var trackingArea: NSTrackingArea?
+    private var pressLocation: CGPoint?
+    private var isDragging = false
+
+    override var isFlipped: Bool { true }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea {
+            removeTrackingArea(trackingArea)
+        }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .mouseMoved, .activeInKeyWindow, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        // Leave the SwiftUI controls and the area outside the plot to the host.
+        guard let hit = super.hitTest(point),
+              let superview,
+              handlers?.acceptsPress(convert(point, from: superview)) == true
+        else { return nil }
+        return hit
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        handlers?.onMove(location(of: event))
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        handlers?.onExit()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        pressLocation = location(of: event)
+        isDragging = false
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let start = pressLocation else { return }
+        let point = location(of: event)
+        guard isDragging || hypot(point.x - start.x, point.y - start.y) >= 4 else { return }
+        isDragging = true
+        handlers?.onDrag(start, point)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard let start = pressLocation else { return }
+        let point = location(of: event)
+        pressLocation = nil
+        if isDragging || hypot(point.x - start.x, point.y - start.y) >= 4 {
+            isDragging = false
+            handlers?.onDrag(start, point)
+            handlers?.onDragEnd()
+        } else if handlers?.acceptsPress(point) == true {
+            handlers?.onClick(point, event.clickCount)
+        }
+    }
+
+    private func location(of event: NSEvent) -> CGPoint {
+        convert(event.locationInWindow, from: nil)
+    }
+}
+
 /// Cursor card body: CursorBench score × cost/task scatter (cached / filtered fixture).
 struct CursorBenchRankingsView: View {
     @Environment(\.colorScheme) private var colorScheme
@@ -18,6 +107,8 @@ struct CursorBenchRankingsView: View {
     @State private var fixture: CursorBenchFixture?
     @State private var fullFixture: CursorBenchFixture?
     @State private var lastRefreshedAt: Date?
+    /// Change summary from the last explicit (button) refresh; nil otherwise.
+    @State private var refreshChanges: CursorBenchCatalogChanges?
     @State private var isRefreshingCatalog = false
     @State private var catalogLoadID: UUID?
     @State private var requestedRefresh: UUID?
@@ -33,6 +124,14 @@ struct CursorBenchRankingsView: View {
     @State private var zoomBadgeHovered = false
     /// Pointer inside the badge approach zone — expands the ghost badge to the Reset button.
     @State private var zoomBadgeZoneHovered = false
+    /// "Click a model…" hint under the chart; Dismiss hides it for the session and the
+    /// chart's bottom-right ⓘ button (hover only) brings it back. Shown on every launch.
+    @State private var showsDetailHint = true
+    /// Continuous chart hover — sole driver of the ⓘ button's visibility. (A separate
+    /// button-hover flag once stuck true and swallowed every tap; never reintroduce it.)
+    @State private var isChartHovered = false
+    /// Last chart tap, for double-click zoom-reset inside the SpatialTap handler.
+    @State private var lastChartClickWasEmpty = false
     @State private var expandedFavoriteID: String?
     @State private var isFavoritesListEditing = false
     @AppStorage(CursorBenchPreferences.showBestOverallKey) private var showBestOverall = true
@@ -139,7 +238,12 @@ struct CursorBenchRankingsView: View {
 
     private func rankingsContent(_ fixture: CursorBenchFixture) -> some View {
         let inScope = scopedModels(from: fixture)
-        let plotted = inScope
+        // Hide state: the family's models leave the chart entirely (no marks, no
+        // hover, and the score domain recomputes from visible models only).
+        let modes = familyModes
+        let plotted = inScope.filter {
+            modes[CursorBenchModelFamily.classify($0.model)] != .hide
+        }
         let scores = plotted.map(\.score)
         let yDomain = CursorBenchChartZoom.scoreDomain(scores: scores)
         let xTicks = CursorBenchChartZoom.xAxisTickValues(domain: xDomain, fullCost: costCeiling)
@@ -156,6 +260,10 @@ struct CursorBenchRankingsView: View {
                     .foregroundStyle(secondaryText)
                 Spacer(minLength: 8)
                 rankingsMeta(fixture)
+            }
+
+            if let refreshChanges {
+                refreshChangesStrip(refreshChanges)
             }
 
             HStack(spacing: 6) {
@@ -245,6 +353,38 @@ struct CursorBenchRankingsView: View {
         }
     }
 
+    /// Post-force-refresh summary vs the previous list (new / removed / changed
+    /// names, capped). Session-only: any later non-forced reload clears it.
+    private func refreshChangesStrip(_ changes: CursorBenchCatalogChanges) -> some View {
+        HStack(alignment: .top, spacing: 6) {
+            Image(systemName: "arrow.clockwise")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(Self.tertiary)
+                .padding(.top, 1)
+            Text("Refreshed · \(changes.summaryText)")
+                .font(.system(size: 9))
+                .foregroundStyle(secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                refreshChanges = nil
+            } label: {
+                Text("Dismiss")
+                    .font(.system(size: 9))
+                    .foregroundStyle(secondaryText)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .help("Dismiss refresh summary")
+            .accessibilityLabel("Dismiss refresh summary")
+        }
+        .cursorBenchSubCard(minHeight: 0)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Rankings refreshed. \(changes.summaryText)")
+    }
+
     private var refreshHelpText: String {
         guard let lastRefreshedAt else { return "Refresh rankings now" }
         let now = Date()
@@ -277,22 +417,25 @@ struct CursorBenchRankingsView: View {
     private func familyState(for family: CursorBenchModelFamily) -> RankingFamilyState {
         switch familyModes[family] {
         case .connect: return .connect
+        case .hide: return .hide
         case .off: return .off
         case nil: return .show
         }
     }
 
-    /// One click on a vendor pill: Show → Connect → Off → Show. The state persists across relaunches.
+    /// One click on a vendor pill: Show → Connect → Hide → Off → Show. The state persists across relaunches.
     private func cycleFamily(_ family: CursorBenchModelFamily) {
         let next: RankingFamilyState
         switch familyState(for: family) {
         case .show: next = .connect
-        case .connect: next = .off
+        case .connect: next = .hide
+        case .hide: next = .off
         case .off: next = .show
         }
         var modes = familyModes
         switch next {
         case .connect: modes[family] = .connect
+        case .hide: modes[family] = .hide
         case .off: modes[family] = .off
         case .show: modes[family] = nil
         }
@@ -454,6 +597,25 @@ struct CursorBenchRankingsView: View {
                     return CGRect(origin: .zero, size: geo.size)
                 }()
                 ZStack(alignment: .topLeading) {
+                    RankingsPointerTracker(
+                        acceptsPress: { location in
+                            acceptsChartPress(at: location, plotRect: plotRect)
+                        },
+                        onMove: { location in
+                            updateChartHover(location, plotRect: plotRect, proxy: proxy, plotted: plotted)
+                        },
+                        onExit: { clearChartHover() },
+                        onClick: { location, clickCount in
+                            selectChartPoint(at: location, clickCount: clickCount,
+                                             plotRect: plotRect, proxy: proxy, plotted: plotted)
+                        },
+                        onDrag: { start, current in
+                            updateBrush(from: start, to: current, proxy: proxy, plotRect: plotRect)
+                        },
+                        onDragEnd: { finishBrush() }
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
                     ForEach(yTicks, id: \.self) { tick in
                         if let y = proxy.position(forY: tick) {
                             yTickLabel(tick, mid: yMid)
@@ -468,64 +630,6 @@ struct CursorBenchRankingsView: View {
 
                     brushOverlay(proxy: proxy, plotRect: plotRect)
 
-                    Rectangle()
-                        .fill(Color.clear)
-                        .contentShape(Rectangle())
-                        .onContinuousHover { phase in
-                            guard brush == nil else {
-                                hoverID = nil
-                                hoverPoint = nil
-                                zoomBadgeZoneHovered = false
-                                return
-                            }
-                            switch phase {
-                            case .active(let location):
-                                guard plotRect.contains(location) else {
-                                    hoverID = nil
-                                    hoverPoint = nil
-                                    zoomBadgeZoneHovered = false
-                                    return
-                                }
-                                let inBadgeZone = zoomBadgeZoneContains(location, plotRect: plotRect)
-                                if inBadgeZone != zoomBadgeZoneHovered {
-                                    zoomBadgeZoneHovered = inBadgeZone
-                                }
-                                guard !inBadgeZone else {
-                                    hoverID = nil
-                                    hoverPoint = nil
-                                    return
-                                }
-                                let nearest = nearestModelID(
-                                    at: location,
-                                    plotRect: plotRect,
-                                    proxy: proxy,
-                                    plotted: plotted
-                                )
-                                hoverID = nearest
-                                if let nearest,
-                                   let model = plotted.first(where: { $0.id == nearest }),
-                                   let px = proxy.position(forX: model.costPerTask),
-                                   let py = proxy.position(forY: model.score) {
-                                    hoverPoint = CGPoint(x: plotRect.minX + px, y: plotRect.minY + py)
-                                } else {
-                                    hoverPoint = nil
-                                }
-                            case .ended:
-                                hoverID = nil
-                                hoverPoint = nil
-                                zoomBadgeZoneHovered = false
-                            }
-                        }
-                        .simultaneousGesture(brushDragGesture(proxy: proxy, plotRect: plotRect))
-                        .onTapGesture(count: 2) {
-                            resetZoom()
-                        }
-                        .onTapGesture {
-                            if let hoverID {
-                                focusedID = (focusedID == hoverID) ? nil : hoverID
-                            }
-                        }
-
                     if let hoverModel = model(id: hoverID, in: plotted),
                        let hoverPoint,
                        focusedID != hoverModel.id {
@@ -538,6 +642,47 @@ struct CursorBenchRankingsView: View {
                     zoomBadge
                         .padding(.leading, plotRect.minX + 8)
                         .padding(.top, plotRect.minY + 8)
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    // ⓘ returns the detail area to the hint: it reopens a dismissed
+                    // hint, and while a model card is showing it clears that model
+                    // and brings the hint back. Shown only while hovering the chart,
+                    // and never while the hint itself is already on screen unfocused.
+                    if brush == nil, isChartHovered,
+                       !showsDetailHint || focusedID != nil {
+                        Button {
+                            focusedID = nil
+                            showsDetailHint = true
+                            hoverID = nil
+                            hoverPoint = nil
+                        } label: {
+                            Image(systemName: "info.circle")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(secondaryText)
+                                .frame(width: 22, height: 22)
+                                .background(
+                                    Capsule()
+                                        .fill(Color(nsColor: .windowBackgroundColor).opacity(reduceTransparency ? 1 : 0.92))
+                                        .shadow(color: .black.opacity(0.10), radius: 5, y: 2)
+                                )
+                                .overlay(
+                                    Capsule()
+                                        .strokeBorder(Color.secondary.opacity(0.25), lineWidth: 0.5)
+                                )
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .onHover { hovering in
+                            if hovering {
+                                hoverID = nil
+                                hoverPoint = nil
+                            }
+                        }
+                        .help(focusedID == nil ? "Show chart hint" : "Clear selection and show chart hint")
+                        .accessibilityLabel(focusedID == nil ? "Show chart hint" : "Clear selection and show chart hint")
+                        .padding(.trailing, geo.size.width - plotRect.maxX + 8)
+                        .padding(.bottom, geo.size.height - plotRect.maxY + 8)
+                    }
                 }
             }
         }
@@ -572,6 +717,71 @@ struct CursorBenchRankingsView: View {
                 .foregroundStyle(Self.tertiary)
                 .shadow(color: Color(nsColor: .windowBackgroundColor).opacity(0.55), radius: 0.75)
         }
+    }
+
+    private func acceptsChartPress(at location: CGPoint, plotRect: CGRect) -> Bool {
+        guard plotRect.contains(location),
+              !zoomBadgeZoneContains(location, plotRect: plotRect) else { return false }
+        let hasHintButton = !showsDetailHint || focusedID != nil
+        return !hasHintButton || !detailHintZoneContains(location, plotRect: plotRect)
+    }
+
+    private func selectChartPoint(
+        at location: CGPoint,
+        clickCount: Int,
+        plotRect: CGRect,
+        proxy: ChartProxy,
+        plotted: [CursorBenchModel]
+    ) {
+        let nearest = nearestModelID(at: location, plotRect: plotRect, proxy: proxy, plotted: plotted)
+        let resetsZoom = clickCount == 2 && nearest == nil && lastChartClickWasEmpty
+        lastChartClickWasEmpty = nearest == nil && !resetsZoom
+        focusedID = focusedID == nearest ? nil : nearest
+        if resetsZoom { resetZoom() }
+    }
+    private func updateChartHover(
+        _ location: CGPoint,
+        plotRect: CGRect,
+        proxy: ChartProxy,
+        plotted: [CursorBenchModel]
+    ) {
+        guard brush == nil else {
+            clearChartHover()
+            return
+        }
+        guard plotRect.contains(location) else {
+            clearChartHover()
+            return
+        }
+        isChartHovered = true
+        let inBadgeZone = zoomBadgeZoneContains(location, plotRect: plotRect)
+        if inBadgeZone != zoomBadgeZoneHovered {
+            zoomBadgeZoneHovered = inBadgeZone
+        }
+        let inHintZone = (!showsDetailHint || focusedID != nil)
+            && detailHintZoneContains(location, plotRect: plotRect)
+        guard !inBadgeZone, !inHintZone else {
+            hoverID = nil
+            hoverPoint = nil
+            return
+        }
+        let nearest = nearestModelID(at: location, plotRect: plotRect, proxy: proxy, plotted: plotted)
+        hoverID = nearest
+        if let nearest,
+           let model = plotted.first(where: { $0.id == nearest }),
+           let px = proxy.position(forX: model.costPerTask),
+           let py = proxy.position(forY: model.score) {
+            hoverPoint = CGPoint(x: plotRect.minX + px, y: plotRect.minY + py)
+        } else {
+            hoverPoint = nil
+        }
+    }
+
+    private func clearChartHover() {
+        hoverID = nil
+        hoverPoint = nil
+        zoomBadgeZoneHovered = false
+        isChartHovered = false
     }
 
     private func nearestModelID(
@@ -632,34 +842,21 @@ struct CursorBenchRankingsView: View {
         }
     }
 
-    private func brushDragGesture(proxy: ChartProxy, plotRect: CGRect) -> some Gesture {
-        DragGesture(minimumDistance: 4)
-            .onChanged { value in
-                guard plotRect.contains(value.startLocation) else { return }
-                let startLocal = value.startLocation.x - plotRect.origin.x
-                let curLocal = value.location.x - plotRect.origin.x
-                guard let a: Double = proxy.value(atX: startLocal),
-                      let b: Double = proxy.value(atX: curLocal) else { return }
-                hoverID = nil
-                hoverPoint = nil
-                let next = BrushSelection(
-                    a: clampToDomain(a),
-                    b: clampToDomain(b),
-                    fullCost: costCeiling
-                )
-                if let brush,
-                   abs(brush.a - next.a) < 0.02,
-                   abs(brush.b - next.b) < 0.02 {
-                    return
-                }
-                brush = next
-            }
-            .onEnded { _ in
-                defer { brush = nil }
-                guard let brush else { return }
-                guard brush.isValid else { return }
-                xDomain = CursorBenchChartZoom.clamp(brush.lo...brush.hi, fullCost: costCeiling)
-            }
+    private func updateBrush(from start: CGPoint, to current: CGPoint, proxy: ChartProxy, plotRect: CGRect) {
+        lastChartClickWasEmpty = false
+        let startLocal = start.x - plotRect.minX
+        let currentLocal = current.x - plotRect.minX
+        guard let a: Double = proxy.value(atX: startLocal),
+              let b: Double = proxy.value(atX: currentLocal) else { return }
+        hoverID = nil
+        hoverPoint = nil
+        brush = BrushSelection(a: clampToDomain(a), b: clampToDomain(b), fullCost: costCeiling)
+    }
+
+    private func finishBrush() {
+        defer { brush = nil }
+        guard let brush, brush.isValid else { return }
+        xDomain = CursorBenchChartZoom.clamp(brush.lo...brush.hi, fullCost: costCeiling)
     }
 
     @ViewBuilder
@@ -727,7 +924,11 @@ struct CursorBenchRankingsView: View {
                 ? Color(red: 0xff / 255, green: 0x69 / 255, blue: 0x61 / 255)
                 : Color(red: 0xd7 / 255, green: 0x00 / 255, blue: 0x15 / 255)
         }()
-        let resetInk: Color = resetHovered ? Color.accentColor : ink.opacity(0.55)
+        // "Reset" is the affordance: always accent blue while the expanded
+        // button is shown (rc.8 made it blue only under the pointer, which
+        // read as inconsistent gray/blue flicker). `resetHovered` is kept in
+        // the signature so call sites stay unchanged; it no longer recolours.
+        let resetInk: Color = Color.accentColor
         return HStack(spacing: 6) {
             Text(text)
                 .monospacedDigit()
@@ -754,6 +955,7 @@ struct CursorBenchRankingsView: View {
 
     private func resetZoom() {
         brush = nil
+        lastChartClickWasEmpty = false
         zoomBadgeHovered = false
         zoomBadgeZoneHovered = false
         xDomain = CursorBenchChartZoom.fullDomain(fullCost: costCeiling)
@@ -762,6 +964,11 @@ struct CursorBenchRankingsView: View {
     /// Approach zone around the top-leading badge (expanded frame + ~6pt margin).
     private func zoomBadgeZoneContains(_ location: CGPoint, plotRect: CGRect) -> Bool {
         CGRect(x: plotRect.minX + 2, y: plotRect.minY + 2, width: 102, height: 34).contains(location)
+    }
+
+    /// Approach zone around the bottom-trailing ⓘ button, so no model tooltip pops up over it.
+    private func detailHintZoneContains(_ location: CGPoint, plotRect: CGRect) -> Bool {
+        CGRect(x: plotRect.maxX - 34, y: plotRect.maxY - 34, width: 32, height: 32).contains(location)
     }
 
     private func clampToDomain(_ cost: Double) -> Double {
@@ -780,14 +987,17 @@ struct CursorBenchRankingsView: View {
         }
     }
 
-    /// One pill per vendor (variant D): zig-zag motif + name. Click cycles Show → Connect → Off.
+    /// One pill per vendor (variant D): zig-zag motif + name (Hide drops the icon entirely).
+    /// Click cycles Show → Connect → Hide → Off.
     private func vendorPill(for family: CursorBenchModelFamily, present: Bool) -> some View {
         let state = familyState(for: family)
         return Button {
             cycleFamily(family)
         } label: {
             HStack(spacing: 4) {
-                RankingConnectIcon(lineVisible: state == .connect, tint: color(for: family), size: 10)
+                if state != .hide {
+                    RankingConnectIcon(lineVisible: state == .connect, tint: color(for: family), size: 10)
+                }
                 Text(family.label)
                     .font(.system(size: 10))
                     .foregroundStyle(color(for: family))
@@ -885,13 +1095,31 @@ struct CursorBenchRankingsView: View {
                     .padding(.leading, 20)
                 }
                 .cursorBenchSubCard()
-            } else {
-                Text("Click a model for details · hover for tip · drag to zoom X")
-                    .font(.system(size: 10))
-                    .foregroundStyle(Self.tertiary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .cursorBenchSubCard()
+            } else if showsDetailHint {
+                HStack(spacing: 6) {
+                    Text("Click a model for details · hover for tip · drag to zoom X")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Self.tertiary)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button {
+                        showsDetailHint = false
+                    } label: {
+                        Text("Dismiss")
+                            .font(.system(size: 9))
+                            .foregroundStyle(secondaryText)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Dismiss hint")
+                    .accessibilityLabel("Dismiss hint")
+                }
+                .cursorBenchSubCard(minHeight: 0)
             }
+            // Dismissed and no model focused: no strip at all — the ⓘ button on
+            // chart hover (bottom-right of the plot) brings the hint back.
         }
         .accessibilityElement(children: .combine)
     }
@@ -1064,12 +1292,14 @@ struct CursorBenchRankingsView: View {
             fixture = nil
             fullFixture = nil
             lastRefreshedAt = nil
+            refreshChanges = nil
             loadFailed = true
             return
         }
         fixture = resolved.filtered
         fullFixture = resolved.full
         lastRefreshedAt = resolved.lastFullRefreshAt
+        refreshChanges = resolved.changes
         xDomain = CursorBenchChartZoom.clamp(xDomain, fullCost: costCeiling)
         let encoded = CursorBenchFavoritesStore.encode(
             CursorBenchFavoritesStore.decode(favoriteModelsRaw)
@@ -1087,22 +1317,26 @@ private struct RankingLine: Identifiable {
     let points: [CursorBenchModel]
 }
 
-/// Per-vendor legend state: dots only (default), dots joined by model lines, or washed-out dots.
+/// Per-vendor legend state: dots only (default), dots joined by model lines, models
+/// absent from the chart entirely, or washed-out dots. Cycle: Show → Connect → Hide → Off.
 private enum RankingFamilyState: Equatable {
     case show
     case connect
+    case hide
     case off
 
     var title: String {
         switch self {
         case .show: return "Show"
         case .connect: return "Connect"
+        case .hide: return "Hide"
         case .off: return "Off"
         }
     }
 }
 
-/// Legend pill (variant D): Show = no fill or border; Connect = vendor border, lines on; Off = faded. Hover never fills.
+/// Legend pill (variant D): Show / Connect carry a washed vendor fill; Connect adds the
+/// vendor border on top; Hide and Off stay clear and fade to 0.4 (Hide: name only).
 private struct RankingVendorPillStyle: ButtonStyle {
     var state: RankingFamilyState
     var tint: Color
@@ -1112,13 +1346,18 @@ private struct RankingVendorPillStyle: ButtonStyle {
         return configuration.label
             .padding(.horizontal, 6)
             .frame(height: 16)
+            .background {
+                if state == .show || state == .connect {
+                    shape.fill(tint.opacity(0.14))
+                }
+            }
             .overlay {
                 if state == .connect {
                     shape.strokeBorder(tint.opacity(0.6), lineWidth: 1)
                 }
             }
             .contentShape(shape)
-            .opacity(state == .off ? 0.4 : 1)
+            .opacity(state == .off || state == .hide ? 0.4 : 1)
     }
 }
 

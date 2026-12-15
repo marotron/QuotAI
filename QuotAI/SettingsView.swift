@@ -20,6 +20,7 @@ struct SettingsView: View {
     @AppStorage(AppearancePreferences.reduceTransparencyKey) private var reduceTransparency = false
     @AppStorage(IconLook.nestCursorRingsKey) private var nestCursorRings = true
     @AppStorage(RingIcon.DealBesideStyle.storageKey) private var dealBesideStyle: RingIcon.DealBesideStyle = .verticalTag
+    @AppStorage(MenuBarTextSize.storageKey) private var menuBarTextSize: MenuBarTextSize = .small
     @AppStorage(CursorBenchPreferences.maxCostPerTaskKey)
     private var cursorBenchMaxCostPerTask = CursorBenchPreferences.defaultMaxCostPerTask
     @AppStorage(CursorBenchPreferences.modelCountKey)
@@ -148,7 +149,7 @@ struct SettingsView: View {
 
     private var iconHelp: String {
         if iconLook == .bars {
-            return "Show icons beside the tracks. In By pace mode, the Cursor icon can alternate when Models and Other Models have opposing pace alerts."
+            return "Show icons beside the tracks. In Color mode, the Cursor icon can alternate when Models and Other Models have opposing pace alerts."
         }
         return "Show icons beside the dials or inside them when Center is set to Icon."
     }
@@ -189,6 +190,13 @@ struct SettingsView: View {
                 menuPicker("Color mode", selection: $iconColorMode) {
                     ForEach(IconColorMode.allCases, id: \.self) { mode in
                         Text(mode.pickerTitle).tag(mode)
+                    }
+                }
+                settingsRow(help: "Size of the text beside the dials and motifs in the menu bar (Rings only). Small is 10pt and Large is 12pt.") {
+                    menuPicker("Menu bar text size", selection: $menuBarTextSize) {
+                        ForEach(MenuBarTextSize.allCases, id: \.self) { size in
+                            Text(size.pickerTitle).tag(size)
+                        }
                     }
                 }
                 settingsRow(help: "Use solid backgrounds throughout QuotAI.") {
@@ -344,7 +352,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    settingsRow(help: "In By pace mode, the nested Cursor icon can alternate when Models and Other Models have opposing pace alerts.") {
+                    settingsRow(help: "In Color mode, the nested Cursor icon can alternate when Models and Other Models have opposing pace alerts.") {
                         menuPicker("Center", selection: $ringCenterContent) {
                             ForEach(RingCenterContent.allCases, id: \.self) { content in
                                 Text(content.pickerTitle).tag(content)
@@ -684,7 +692,7 @@ struct SettingsView: View {
             }
 
             Section {
-                settingsRow(help: "In By pace mode, on-pace quotas are green, under pace is blue, over pace is orange, and exhausted is red. Failed or unavailable readings are grey.") {
+                settingsRow(help: "In Color mode, on-pace quotas are green, under pace is blue, over pace is orange, and exhausted is red. Failed or unavailable readings are grey.") {
                     Toggle("Use corridor alerts", isOn: $useSmartPaceAlerts)
                 }
 
