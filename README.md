@@ -4,7 +4,7 @@ macOS menu-bar app for Cursor, Grok Bot, and optional Codex subscription quotas.
 
 ## Install
 
-**[Download QuotAI-0.29.5.dmg](https://github.com/marotron/QuotAI/releases/download/v0.29.5/QuotAI-0.29.5.dmg)** · [latest release](https://github.com/marotron/QuotAI/releases/latest)
+**[Download QuotAI-0.29.6.dmg](https://github.com/marotron/QuotAI/releases/download/v0.29.6/QuotAI-0.29.6.dmg)** · [latest release](https://github.com/marotron/QuotAI/releases/latest)
 
 1. Open the disk image (install steps are on the window background).
 2. Drag **QuotAI** → **Applications**, then double-click **Open QuotAI** (or open it from Applications). It lives in the menu bar.
@@ -80,7 +80,7 @@ Version links open that release’s notes on GitHub.
 
 ## Requirements
 
-macOS 14 or later. Cursor must be signed in on this Mac, or paste a token under Settings → Account.
+Apple Silicon Mac with macOS 14 or later. Cursor must be signed in on this Mac, or paste a token under Settings → Account.
 
 ## Troubleshooting
 

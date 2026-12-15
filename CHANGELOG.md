@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## 0.29.6 — 2026-12-15
+
+### Fixed
+
+- Release DMGs contain only Apple Silicon binaries, avoiding the extra download size of the Intel slices included in 0.29.5.
+
 ## 0.29.5 — 2026-12-15
 
 ### Fixed
