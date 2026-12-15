@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build a Release QuotAI.app and wrap it in a compressed DMG for GitHub Releases.
+# Build an Apple Silicon Release QuotAI.app and wrap it in a compressed DMG for GitHub Releases.
 #
 # Optional (set when Developer ID + notary profile exist):
 #   QUOTAI_SIGN_IDENTITY   e.g. "Developer ID Application: Your Name (TEAMID)"
@@ -67,7 +67,7 @@ fi
 DIST_DIR="$ROOT/dist"
 STAGE_DIR="$DIST_DIR/stage"
 RW_DMG="$DIST_DIR/${APP_NAME}-${VERSION}-rw.dmg"
-DMG_PATH="$DIST_DIR/${APP_NAME}-${VERSION}.dmg"
+DMG_PATH="$DIST_DIR/${APP_NAME}-${VERSION}-arm64.dmg"
 
 sign_app_bundle() {
   local app_path="$1"
@@ -110,6 +110,7 @@ xcodebuild \
   -configuration "$CONFIG" \
   -destination "$DESTINATION" \
   -derivedDataPath "$DERIVED_DATA" \
+  ARCHS=arm64 \
   ENABLE_HARDENED_RUNTIME="$HARDENED_RUNTIME" \
   build
 
@@ -118,6 +119,14 @@ if [[ ! -d "$APP_PATH" ]]; then
   echo "error: ${APP_PATH} not found after build" >&2
   exit 1
 fi
+
+for binary in "Contents/MacOS/$APP_NAME" "Contents/Frameworks/QuotAICore.framework/Versions/A/QuotAICore"; do
+  archs="$(xcrun lipo -archs "$APP_PATH/$binary")"
+  if [[ "$archs" != arm64 ]]; then
+    echo "error: ${binary} must contain only arm64, found ${archs}" >&2
+    exit 1
+  fi
+done
 
 echo "→ codesign (${SIGN_IDENTITY})"
 sign_app_bundle "$APP_PATH" "$SIGN_IDENTITY"

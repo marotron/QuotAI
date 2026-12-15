@@ -158,6 +158,8 @@ Activity-interval matching requires valid same-meter readings before activity an
 
 Settings cover account/auth, refresh, display, menu pins/density, pace alerts, and optional discrepancy detection/notifications. Distribution is GitHub Releases with DMGs and manual updates; builds are ad-hoc signed unless signing/notarization is configured. See [CI/CD](agents/ci-cd.md).
 
+Decision 2026-12-15, 0.29.6-rc.1. Release DMGs target Apple Silicon Macs only. The same policy applies to both CI and locally packaged releases.
+
 Decision 2026-11-14, 0.20.0: Settings separates **Account** (Cursor authentication, spending link, and activity diagnostics) from **Refresh** (status, manual refresh, cadence, and automatic refresh policies). The implementation is pending running-app layout verification; see [automatic refresh](automatic-refresh.md).
 
 Decision 2026-11-25, 0.25.0-rc.7: Account’s shared auth block (Re-auth / Paste token / Open Spending) uses the section label **Cursor & Grok Bot**, matching Codex’s labeled section; Grok Bot has no separate credentials.

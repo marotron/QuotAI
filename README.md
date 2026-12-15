@@ -4,7 +4,7 @@ macOS menu-bar app for Cursor, Grok Bot, and optional Codex subscription quotas.
 
 ## Install
 
-**[Download QuotAI-0.29.5.dmg](https://github.com/marotron/QuotAI/releases/download/v0.29.5/QuotAI-0.29.5.dmg)** · [latest release](https://github.com/marotron/QuotAI/releases/latest)
+**[Download QuotAI-0.29.6-arm64.dmg](https://github.com/marotron/QuotAI/releases/download/v0.29.6/QuotAI-0.29.6-arm64.dmg)** · [latest release](https://github.com/marotron/QuotAI/releases/latest)
 
 1. Open the disk image (install steps are on the window background).
 2. Drag **QuotAI** → **Applications**, then double-click **Open QuotAI** (or open it from Applications). It lives in the menu bar.
@@ -80,7 +80,7 @@ Version links open that release’s notes on GitHub.
 
 ## Requirements
 
-macOS 14 or later. Cursor must be signed in on this Mac, or paste a token under Settings → Account.
+Apple Silicon Mac with macOS 14 or later. Cursor must be signed in on this Mac, or paste a token under Settings → Account.
 
 ## Troubleshooting
 
@@ -111,7 +111,7 @@ The app is `QuotAI/` and `QuotAICore/`. Paths under `.scratch/` are not part of 
 Development uses `X.Y.Z-rc.N` candidates. Each product/test/Unreleased update increments RC and build together; About and the panel show the candidate label. Notes stay under Unreleased and public download links stay on the shipped version. Shipping clears the candidate to zero, increments build, promotes the notes, and updates the relevant README claims. See [versioning](.cursor/rules/versioning.mdc).
 
 ```bash
-make dmg        # package only → dist/QuotAI-<version>.dmg
+make dmg        # package only → dist/QuotAI-<version>-arm64.dmg
 make release    # run tests, then package
 ```
 

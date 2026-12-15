@@ -1,6 +1,6 @@
 ## Install
 
-1. Download `QuotAI-*.dmg` below.
+1. Download the `QuotAI-*-arm64.dmg` below for Apple Silicon Macs.
 2. Open the disk image — the window shows drag-to-Applications plus Keychain / Gatekeeper notes.
 3. Drag **QuotAI** → **Applications**, then open QuotAI from Applications. Menu bar only — no Dock icon by default.
 4. When Keychain asks for your login password, enter it and press **Always Allow**.
@@ -26,5 +26,5 @@ Notarized builds (Developer ID + Apple notarization) will remove this step when 
 
 ## Requirements
 
-- macOS 14+
+- Apple Silicon Mac with macOS 14+
 - Cursor signed in on this Mac, or a token under Settings → Account
