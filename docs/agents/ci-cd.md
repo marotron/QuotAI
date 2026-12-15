@@ -71,7 +71,7 @@ Tag must be plain `vX.Y.Z` equal to `MARKETING_VERSION`, with candidate 0. `Scri
 
 1. Checkout (`fetch-depth: 0`).
 2. Install XcodeGen.
-3. **`make dmg`** with `RELEASE_TAG` set → `dist/QuotAI-<version>.dmg`. The packaging script builds and verifies Apple Silicon-only binaries for both CI and local releases. Optional secrets are `QUOTAI_SIGN_IDENTITY` and `QUOTAI_NOTARY_PROFILE` (otherwise ad-hoc sign).
+3. **`make dmg`** with `RELEASE_TAG` set → `dist/QuotAI-<version>-arm64.dmg`. The packaging script builds and verifies Apple Silicon-only binaries for both CI and local releases. Optional secrets are `QUOTAI_SIGN_IDENTITY` and `QUOTAI_NOTARY_PROFILE` (otherwise ad-hoc sign).
 4. **`Scripts/release/notes.sh`** → `dist/RELEASE_NOTES.md` (every CHANGELOG section since the previous tag + [`.github/RELEASE_BODY.md`](../../.github/RELEASE_BODY.md)).
 5. **`softprops/action-gh-release`** — full release titled **`QuotAI X.Y.Z`**, attach DMG, `prerelease: false`.
 
@@ -101,7 +101,7 @@ Scripts/release/queue-wait.sh
 
 ```bash
 make dmg        # package only
-make release    # test then package → dist/QuotAI-<version>.dmg
+make release    # test then package → dist/QuotAI-<version>-arm64.dmg
 ```
 
 Optional signing locally:

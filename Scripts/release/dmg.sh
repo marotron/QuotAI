@@ -67,7 +67,7 @@ fi
 DIST_DIR="$ROOT/dist"
 STAGE_DIR="$DIST_DIR/stage"
 RW_DMG="$DIST_DIR/${APP_NAME}-${VERSION}-rw.dmg"
-DMG_PATH="$DIST_DIR/${APP_NAME}-${VERSION}.dmg"
+DMG_PATH="$DIST_DIR/${APP_NAME}-${VERSION}-arm64.dmg"
 
 sign_app_bundle() {
   local app_path="$1"
