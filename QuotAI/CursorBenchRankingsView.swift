@@ -2,37 +2,29 @@ import Charts
 import SwiftUI
 import QuotAICore
 
-/// AppKit tracking-area hover tracker for the Rankings plot overlay.
-///
-/// SwiftUI `onContinuousHover` on the overlay rectangle proved fragile: the
-/// state it sets (hover model, ⓘ visibility, badge expansion) rebuilds the
-/// overlay and tears the tracking area down, firing `.ended` ~5 ms later and
-/// clearing the hover it just reported (rc.7 traces: 215 of 218 hovers were a
-/// single `active` immediately followed by `ended`). An `NSTrackingArea` on a
-/// stable platform view does not rebuild with SwiftUI state, so move/exit
-/// survive overlay changes. The view never accepts hits (`hitTest` returns
-/// nil) — brush drags and taps stay on the SwiftUI rectangle above it.
-private struct RankingsHoverTracker: NSViewRepresentable {
+/// Keep pointer input on one AppKit view across chart overlay updates.
+private struct RankingsPointerTracker: NSViewRepresentable {
+    var acceptsPress: (CGPoint) -> Bool
     var onMove: (CGPoint) -> Void
     var onExit: () -> Void
+    var onClick: (CGPoint, Int) -> Void
+    var onDrag: (CGPoint, CGPoint) -> Void
+    var onDragEnd: () -> Void
 
-    func makeNSView(context: Context) -> RankingsHoverView {
-        let view = RankingsHoverView()
-        view.onMove = onMove
-        view.onExit = onExit
-        return view
+    func makeNSView(context: Context) -> RankingsPointerView {
+        RankingsPointerView()
     }
 
-    func updateNSView(_ nsView: RankingsHoverView, context: Context) {
-        nsView.onMove = onMove
-        nsView.onExit = onExit
+    func updateNSView(_ view: RankingsPointerView, context: Context) {
+        view.handlers = self
     }
 }
 
-private final class RankingsHoverView: NSView {
-    var onMove: ((CGPoint) -> Void)?
-    var onExit: (() -> Void)?
+private final class RankingsPointerView: NSView {
+    var handlers: RankingsPointerTracker?
     private var trackingArea: NSTrackingArea?
+    private var pressLocation: CGPoint?
+    private var isDragging = false
 
     override var isFlipped: Bool { true }
 
@@ -51,14 +43,51 @@ private final class RankingsHoverView: NSView {
         trackingArea = area
     }
 
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        // Leave the SwiftUI controls and the area outside the plot to the host.
+        guard let hit = super.hitTest(point),
+              let superview,
+              handlers?.acceptsPress(convert(point, from: superview)) == true
+        else { return nil }
+        return hit
+    }
 
     override func mouseMoved(with event: NSEvent) {
-        onMove?(convert(event.locationInWindow, from: nil))
+        handlers?.onMove(location(of: event))
     }
 
     override func mouseExited(with event: NSEvent) {
-        onExit?()
+        handlers?.onExit()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        pressLocation = location(of: event)
+        isDragging = false
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let start = pressLocation else { return }
+        let point = location(of: event)
+        guard isDragging || hypot(point.x - start.x, point.y - start.y) >= 4 else { return }
+        isDragging = true
+        handlers?.onDrag(start, point)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard let start = pressLocation else { return }
+        let point = location(of: event)
+        pressLocation = nil
+        if isDragging || hypot(point.x - start.x, point.y - start.y) >= 4 {
+            isDragging = false
+            handlers?.onDrag(start, point)
+            handlers?.onDragEnd()
+        } else if handlers?.acceptsPress(point) == true {
+            handlers?.onClick(point, event.clickCount)
+        }
+    }
+
+    private func location(of event: NSEvent) -> CGPoint {
+        convert(event.locationInWindow, from: nil)
     }
 }
 
@@ -102,8 +131,7 @@ struct CursorBenchRankingsView: View {
     /// button-hover flag once stuck true and swallowed every tap; never reintroduce it.)
     @State private var isChartHovered = false
     /// Last chart tap, for double-click zoom-reset inside the SpatialTap handler.
-    @State private var lastChartTapAt: Date?
-    @State private var lastChartTapLocation: CGPoint = .zero
+    @State private var lastChartClickWasEmpty = false
     @State private var expandedFavoriteID: String?
     @State private var isFavoritesListEditing = false
     @AppStorage(CursorBenchPreferences.showBestOverallKey) private var showBestOverall = true
@@ -569,17 +597,24 @@ struct CursorBenchRankingsView: View {
                     return CGRect(origin: .zero, size: geo.size)
                 }()
                 ZStack(alignment: .topLeading) {
-                    // Hover tracking lives on a non-hit-testing AppKit view below
-                    // everything (see RankingsHoverTracker): state changes from
-                    // moves below rebuild this overlay but cannot kill tracking.
-                    RankingsHoverTracker(
+                    RankingsPointerTracker(
+                        acceptsPress: { location in
+                            acceptsChartPress(at: location, plotRect: plotRect)
+                        },
                         onMove: { location in
                             updateChartHover(location, plotRect: plotRect, proxy: proxy, plotted: plotted)
                         },
-                        onExit: { clearChartHover() }
+                        onExit: { clearChartHover() },
+                        onClick: { location, clickCount in
+                            selectChartPoint(at: location, clickCount: clickCount,
+                                             plotRect: plotRect, proxy: proxy, plotted: plotted)
+                        },
+                        onDrag: { start, current in
+                            updateBrush(from: start, to: current, proxy: proxy, plotRect: plotRect)
+                        },
+                        onDragEnd: { finishBrush() }
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .allowsHitTesting(false)
 
                     ForEach(yTicks, id: \.self) { tick in
                         if let y = proxy.position(forY: tick) {
@@ -595,54 +630,6 @@ struct CursorBenchRankingsView: View {
 
                     brushOverlay(proxy: proxy, plotRect: plotRect)
 
-                    Rectangle()
-                        .fill(Color.clear)
-                        .contentShape(Rectangle())
-                        .simultaneousGesture(brushDragGesture(proxy: proxy, plotRect: plotRect))
-                        // Location-based tap: works from the click point itself, with no
-                        // dependence on hover state. A brush drag is a DragGesture, so
-                        // ending a zoom never reaches this handler as a tap.
-                        // (SpatialTapGesture.Value has no startLocation to measure
-                        // travel against, so tap recognition itself is the guard.)
-                        // Double-click zoom-reset lives here too: the old
-                        // `.onTapGesture(count: 2)` stopped firing alongside the
-                        // simultaneous SpatialTap/Drag gestures.
-                        .simultaneousGesture(
-                            SpatialTapGesture()
-                                .onEnded { value in
-                                    guard plotRect.contains(value.location) else { return }
-                                    // Double-click resets zoom. Written with explicit
-                                    // bindings: the shorthand multi-condition form
-                                    // crashed the Swift frontend (bisected rc.8).
-                                    let now = Date()
-                                    let elapsed: TimeInterval = lastChartTapAt.map { now.timeIntervalSince($0) } ?? .infinity
-                                    let tapDistance = hypot(value.location.x - lastChartTapLocation.x,
-                                                              value.location.y - lastChartTapLocation.y)
-                                    if elapsed < 0.35, tapDistance < 24 {
-                                        lastChartTapAt = nil
-                                        resetZoom()
-                                        return
-                                    }
-                                    lastChartTapAt = now
-                                    lastChartTapLocation = value.location
-                                    guard !zoomBadgeZoneContains(value.location, plotRect: plotRect) else { return }
-                                    let inHintZone = (!showsDetailHint || focusedID != nil)
-                                        && detailHintZoneContains(value.location, plotRect: plotRect)
-                                    guard !inHintZone else { return }
-                                    if let nearest = nearestModelID(
-                                        at: value.location,
-                                        plotRect: plotRect,
-                                        proxy: proxy,
-                                        plotted: plotted
-                                    ) {
-                                        focusedID = (focusedID == nearest) ? nil : nearest
-                                    } else {
-                                        // Empty plot click: hide the model detail card.
-                                        focusedID = nil
-                                    }
-                                }
-                        )
-
                     if let hoverModel = model(id: hoverID, in: plotted),
                        let hoverPoint,
                        focusedID != hoverModel.id {
@@ -655,7 +642,8 @@ struct CursorBenchRankingsView: View {
                     zoomBadge
                         .padding(.leading, plotRect.minX + 8)
                         .padding(.top, plotRect.minY + 8)
-
+                }
+                .overlay(alignment: .bottomTrailing) {
                     // ⓘ returns the detail area to the hint: it reopens a dismissed
                     // hint, and while a model card is showing it clears that model
                     // and brings the hint back. Shown only while hovering the chart,
@@ -684,7 +672,6 @@ struct CursorBenchRankingsView: View {
                                 .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
-                        .position(x: plotRect.maxX - 19, y: plotRect.maxY - 19)
                         .onHover { hovering in
                             if hovering {
                                 hoverID = nil
@@ -693,6 +680,8 @@ struct CursorBenchRankingsView: View {
                         }
                         .help(focusedID == nil ? "Show chart hint" : "Clear selection and show chart hint")
                         .accessibilityLabel(focusedID == nil ? "Show chart hint" : "Clear selection and show chart hint")
+                        .padding(.trailing, geo.size.width - plotRect.maxX + 8)
+                        .padding(.bottom, geo.size.height - plotRect.maxY + 8)
                     }
                 }
             }
@@ -730,8 +719,26 @@ struct CursorBenchRankingsView: View {
         }
     }
 
-    /// Hover move handler fed by `RankingsHoverTracker` (AppKit tracking area).
-    /// Named out of the chart overlay closure to keep that closure thin.
+    private func acceptsChartPress(at location: CGPoint, plotRect: CGRect) -> Bool {
+        guard plotRect.contains(location),
+              !zoomBadgeZoneContains(location, plotRect: plotRect) else { return false }
+        let hasHintButton = !showsDetailHint || focusedID != nil
+        return !hasHintButton || !detailHintZoneContains(location, plotRect: plotRect)
+    }
+
+    private func selectChartPoint(
+        at location: CGPoint,
+        clickCount: Int,
+        plotRect: CGRect,
+        proxy: ChartProxy,
+        plotted: [CursorBenchModel]
+    ) {
+        let nearest = nearestModelID(at: location, plotRect: plotRect, proxy: proxy, plotted: plotted)
+        let resetsZoom = clickCount == 2 && nearest == nil && lastChartClickWasEmpty
+        lastChartClickWasEmpty = nearest == nil && !resetsZoom
+        focusedID = focusedID == nearest ? nil : nearest
+        if resetsZoom { resetZoom() }
+    }
     private func updateChartHover(
         _ location: CGPoint,
         plotRect: CGRect,
@@ -835,34 +842,21 @@ struct CursorBenchRankingsView: View {
         }
     }
 
-    private func brushDragGesture(proxy: ChartProxy, plotRect: CGRect) -> some Gesture {
-        DragGesture(minimumDistance: 4)
-            .onChanged { value in
-                guard plotRect.contains(value.startLocation) else { return }
-                let startLocal = value.startLocation.x - plotRect.origin.x
-                let curLocal = value.location.x - plotRect.origin.x
-                guard let a: Double = proxy.value(atX: startLocal),
-                      let b: Double = proxy.value(atX: curLocal) else { return }
-                hoverID = nil
-                hoverPoint = nil
-                let next = BrushSelection(
-                    a: clampToDomain(a),
-                    b: clampToDomain(b),
-                    fullCost: costCeiling
-                )
-                if let brush,
-                   abs(brush.a - next.a) < 0.02,
-                   abs(brush.b - next.b) < 0.02 {
-                    return
-                }
-                brush = next
-            }
-            .onEnded { _ in
-                defer { brush = nil }
-                guard let brush else { return }
-                guard brush.isValid else { return }
-                xDomain = CursorBenchChartZoom.clamp(brush.lo...brush.hi, fullCost: costCeiling)
-            }
+    private func updateBrush(from start: CGPoint, to current: CGPoint, proxy: ChartProxy, plotRect: CGRect) {
+        lastChartClickWasEmpty = false
+        let startLocal = start.x - plotRect.minX
+        let currentLocal = current.x - plotRect.minX
+        guard let a: Double = proxy.value(atX: startLocal),
+              let b: Double = proxy.value(atX: currentLocal) else { return }
+        hoverID = nil
+        hoverPoint = nil
+        brush = BrushSelection(a: clampToDomain(a), b: clampToDomain(b), fullCost: costCeiling)
+    }
+
+    private func finishBrush() {
+        defer { brush = nil }
+        guard let brush, brush.isValid else { return }
+        xDomain = CursorBenchChartZoom.clamp(brush.lo...brush.hi, fullCost: costCeiling)
     }
 
     @ViewBuilder
@@ -961,6 +955,7 @@ struct CursorBenchRankingsView: View {
 
     private func resetZoom() {
         brush = nil
+        lastChartClickWasEmpty = false
         zoomBadgeHovered = false
         zoomBadgeZoneHovered = false
         xDomain = CursorBenchChartZoom.fullDomain(fullCost: costCeiling)

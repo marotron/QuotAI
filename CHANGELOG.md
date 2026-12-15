@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## 0.29.5 — 2026-12-15
+
+### Fixed
+
+- Rankings model dots stay clickable after selection, and drag-to-zoom works while the model card is open. Double-clicking empty plot resets zoom without interfering with rapid model switching.
+
 ## 0.29.4 — 2026-12-15
 
 ### Added
