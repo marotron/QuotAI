@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		008DAC9A853421695DA0D5D0 /* CursorBenchChartZoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = B16B470BA984DC65DCECB294 /* CursorBenchChartZoom.swift */; };
+		00AD6CD171736821126CF774 /* CursorBenchCatalogChanges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C13727E32325617D54AC179 /* CursorBenchCatalogChanges.swift */; };
 		00C117EFAB41BF4BB5016213 /* RefreshScheduleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38C2B193AFD31A76A03414C6 /* RefreshScheduleTests.swift */; };
 		019FD9A045BBF96B149024EB /* ElapsedCorridorRegions.swift in Sources */ = {isa = PBXBuildFile; fileRef = D54D3E8E011A35550DE39784 /* ElapsedCorridorRegions.swift */; };
 		024577DA90225EFD45F3BC7E /* MenuBarWindowPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 177F1B250D9995BAEA6FE038 /* MenuBarWindowPanel.swift */; };
@@ -428,6 +429,7 @@
 		51C52E96AE8F83C02E350B70 /* CursorBenchHTMLParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CursorBenchHTMLParser.swift; sourceTree = "<group>"; };
 		59AAAE5EDF7EA2DA84B33E25 /* PaceHistorySeriesFilterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaceHistorySeriesFilterTests.swift; sourceTree = "<group>"; };
 		5BCD6BD67F062EB51D2E62F2 /* QuotAI.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = QuotAI.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5C13727E32325617D54AC179 /* CursorBenchCatalogChanges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CursorBenchCatalogChanges.swift; sourceTree = "<group>"; };
 		5C43130568DD9233B80DB58F /* EmailAlertService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmailAlertService.swift; sourceTree = "<group>"; };
 		5CEBE9E92786A7AC37318BAF /* ElapsedCorridorRegionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElapsedCorridorRegionsTests.swift; sourceTree = "<group>"; };
 		5D26DF255599A7ECF1FE384A /* PanelNoticeDismissals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelNoticeDismissals.swift; sourceTree = "<group>"; };
@@ -771,6 +773,7 @@
 				9897B5B715052044B987DFAB /* CodexWindowObservationStore.swift */,
 				630916A2AD68FC1DCB2AC5A4 /* CursorActivity.swift */,
 				D7727541E2852CC1FED26F89 /* CursorAvailableModels.swift */,
+				5C13727E32325617D54AC179 /* CursorBenchCatalogChanges.swift */,
 				ED0F2AB2136085B76AE7D37C /* CursorBenchCatalogStore.swift */,
 				B16B470BA984DC65DCECB294 /* CursorBenchChartZoom.swift */,
 				82581B91072D7030B9ED4C27 /* CursorBenchFamilyLegendStore.swift */,
@@ -1079,6 +1082,7 @@
 				A00BF38BB5BCF0D0366EFDE0 /* CodexWindowObservationStore.swift in Sources */,
 				6D50B528A8A98709232433AA /* CursorActivity.swift in Sources */,
 				C6A27DA78E0D9BCF39855F79 /* CursorAvailableModels.swift in Sources */,
+				00AD6CD171736821126CF774 /* CursorBenchCatalogChanges.swift in Sources */,
 				9A1BBA2A14611DB006F57C50 /* CursorBenchCatalogStore.swift in Sources */,
 				008DAC9A853421695DA0D5D0 /* CursorBenchChartZoom.swift in Sources */,
 				1856722673AE12CDA8B9DE1D /* CursorBenchFamilyLegendStore.swift in Sources */,
@@ -1557,19 +1561,19 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 522;
+				CURRENT_PROJECT_VERSION = 533;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = QuotAI;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSUIElement = YES;
-				INFOPLIST_KEY_QuotAIReleaseCandidate = 0;
+				INFOPLIST_KEY_QuotAIReleaseCandidate = 11;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.29.3;
+				MARKETING_VERSION = 0.29.4;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.marotron.QuotAI;
 				SDKROOT = macosx;
 			};
@@ -1597,19 +1601,19 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 522;
+				CURRENT_PROJECT_VERSION = 533;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = QuotAI;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSUIElement = YES;
-				INFOPLIST_KEY_QuotAIReleaseCandidate = 0;
+				INFOPLIST_KEY_QuotAIReleaseCandidate = 11;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.29.3;
+				MARKETING_VERSION = 0.29.4;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.marotron.QuotAI;
 				SDKROOT = macosx;
 			};

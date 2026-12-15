@@ -72,9 +72,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.marotron.QuotAI
-        MARKETING_VERSION: "0.29.3"
-        CURRENT_PROJECT_VERSION: 522
-        INFOPLIST_KEY_QuotAIReleaseCandidate: 0
+        MARKETING_VERSION: "0.29.4"
+        CURRENT_PROJECT_VERSION: 533
+        INFOPLIST_KEY_QuotAIReleaseCandidate: 11
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: QuotAI
         INFOPLIST_KEY_LSUIElement: YES

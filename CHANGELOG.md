@@ -1,5 +1,24 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Forcing a Rankings refresh now summarises what changed against the previous top-80 list in a dismissible strip under the meta line: new models, models that dropped out, and models whose score or cost/task moved (names capped at three per category, with a `+N more` tail). A refresh that changes nothing says so; the first-ever download and automatic due refreshes stay silent.
+- The Rankings “Click a model for details…” hint now hugs a single line and gains a **Dismiss** button. Dismissing hides it for the session; hovering the chart then shows a small ⓘ button in the plot’s bottom-right corner that brings the hint back. While the hint is visible the ⓘ button never appears, and it returns on the next launch.
+
+### Changed
+
+- Clicking an empty part of the Rankings plot now clears the selected model and hides its detail card, returning to the hint strip (or to nothing if the hint was dismissed); ending a brush-drag zoom never counts as an empty click. The hover ⓘ button also appears while a model card is showing, and clicking it clears the selection and brings the hint back.
+- Rankings legend pills gain a fourth state, **Hide** (cycle: Show → Connect → Hide → Off). A hidden lab’s models leave the chart entirely — no dots, lines or deal halos, no hover, and the score axis recomputes from visible models only — while its pill keeps the lab name with no dots icon. The choice persists across relaunches like the other states.
+- Rankings legend pills in Show and Connect now carry a washed vendor-colour fill (Connect keeps its vendor border); Hide and Off stay clear and fade to 0.4 opacity — Hide’s name only, Off’s icon and name.
+
+### Fixed
+
+- Rankings hover tooltips, the hover ⓘ button and the zoom Reset badge expansion had stopped responding: the chart’s hover tracking cancelled itself ~5 ms after each first move event (the state it set rebuilt the overlay and tore the tracking down, clearing the hover it had just reported). Hover is now tracked by a stable AppKit tracking area that survives overlay rebuilds, and double-click zoom-reset is handled by the same location-based tap gesture as model selection, since the old double-tap recogniser no longer fired next to it.
+- The Rankings zoom badge’s “Reset” label flipped between gray and blue depending on whether the pointer was exactly on the button; it is now always blue while the expanded Reset button is shown. The ghost ×N badge stays gray, and the blue/red ×N while brush-dragging still previews a valid or too-small selection.
+- Rankings chart clicks stopped working once the pointer had crossed the hover ⓘ button: its button-hover state stuck true and swallowed every later tap, so models could neither be selected nor cleared by clicking empty plot. Chart taps are now location-based (`SpatialTapGesture` resolving the nearest model from the click point), the ⓘ’s visibility depends only on continuous chart hover, and a tap that travelled is treated as a brush drag rather than a click.
+
 ## 0.29.3 — 2026-12-14
 
 ### Added
